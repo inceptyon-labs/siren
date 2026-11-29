@@ -28,7 +28,7 @@ final class SirenRequests {
 
   func connect(url: URL, token: String) async throws {
     guard let profile = SirenProfiles.shared.activeID else { return }
-    let account = RequestsAccount(url: url, token: token)
+    let account = RequestsAccount(url: url, token: token, headers: Self.serverHeaders(for: url))
     let client = ReadMeABook(account: account)
     let user = try await client.me()
     guard SirenProfiles.shared.activeID == profile else { return }
@@ -37,6 +37,17 @@ final class SirenRequests {
     loadedProfile = profile
     self.client = client
     await refresh()
+  }
+
+  /// The Audiobookshelf server's custom headers when ReadMeABook is on the same domain, so one
+  /// proxy sign-in (a Cloudflare Access service token) covers both. Elsewhere none go.
+  static func serverHeaders(for url: URL) -> [String: String] {  // SIREN
+    guard let server = Audiobookshelf.shared.authentication.server, !server.customHeaders.isEmpty,
+      let host = url.host()?.lowercased()
+    else { return [:] }
+    func domain(_ host: String) -> String { host.split(separator: ".").suffix(2).joined(separator: ".") }
+    let serverHosts = [server.baseURL, server.alternativeURL].compactMap { $0?.host()?.lowercased() }
+    return serverHosts.contains { domain($0) == domain(host) } ? server.customHeaders : [:]
   }
 
   func disconnect() {
@@ -183,7 +194,7 @@ struct SirenRequestsSettingsView: View {
         } footer: {
           VStack(alignment: .leading, spacing: 6) {
             Text(
-              "Make a token in ReadMeABook under Profile › API Tokens, then paste it here. Each person uses their own."
+              "Make a token in ReadMeABook under Profile › API Tokens, then paste it here. Each person uses their own. On the same domain as your server, Siren sends your server's custom headers too."
             )
             if let page = tokenPage {
               Link("Open ReadMeABook", destination: page)
@@ -212,6 +223,7 @@ struct SirenRequestsSettingsView: View {
           }
         }
       }
+      SirenAthenaSettingsSection()
     }
     .scrollContentBackground(.hidden)
     .background(SirenTheme.ground)

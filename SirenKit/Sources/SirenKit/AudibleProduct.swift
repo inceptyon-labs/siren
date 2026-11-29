@@ -18,7 +18,7 @@ public struct AudibleProduct: Codable, Sendable, Hashable, Identifiable {
 
 /// Audible's product lookups.
 @MainActor
-enum AudibleProducts {
+public enum AudibleProducts {
   /// The response groups that fill in an `AudibleProduct`.
   static let responseGroups = "product_desc,contributors,media,rating,product_attrs"
 
@@ -38,6 +38,36 @@ enum AudibleProducts {
       let response = try? AudibleCatalog.decoder().decode(Response.self, from: data)
     else { return nil }
     return response.products.compactMap(\.product)
+  }
+
+  /// The book Audible lists first for a title and author; nil when it has none or can't be
+  /// reached. A translation, or one whose title doesn't start the same way, doesn't count.
+  public static func find(title: String, author: String) async -> AudibleProduct? {
+    struct Response: Decodable {
+      let products: [Raw]
+    }
+    guard
+      let data = try? await AudibleCatalog.get(
+        "catalog/products",
+        query: [
+          URLQueryItem(name: "title", value: title),
+          URLQueryItem(name: "author", value: author),
+          URLQueryItem(name: "num_results", value: "5"),
+          URLQueryItem(name: "products_sort_by", value: "Relevance"),
+          URLQueryItem(name: "response_groups", value: responseGroups),
+        ]
+      ),
+      let response = try? AudibleCatalog.decoder().decode(Response.self, from: data)
+    else { return nil }
+    // Lowercased letters and digits only, so punctuation and spacing don't matter.
+    func key(_ text: String) -> String {
+      String(text.lowercased().unicodeScalars.filter(CharacterSet.alphanumerics.contains).map(Character.init))
+    }
+    let wanted = key(title)
+    return response.products.lazy
+      .filter { $0.authors?.contains { $0.name.contains("—") } != true }
+      .compactMap(\.product)
+      .first { key($0.title).hasPrefix(wanted) || wanted.hasPrefix(key($0.title)) }
   }
 
   /// A product as Audible sends it.

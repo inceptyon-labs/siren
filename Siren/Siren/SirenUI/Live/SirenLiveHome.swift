@@ -90,6 +90,7 @@ struct SirenLiveHome: View {
     }
     .task(id: libraries.current?.id) { await loadYear() }
     .task(id: libraries.current?.id) { await SirenRecommendations.shared.refresh() }
+    .task(id: libraries.current?.id) { await SirenAthenaPicks.shared.refresh() }
     // Saved smart playlists (and so a pinned one) follow the library.
     .task(id: libraries.current?.id) { await SmartPlaylists.shared.syncSaved() }
     .task(id: heroKey) { await loadHeroDetail() }
@@ -158,8 +159,12 @@ struct SirenLiveHome: View {
           .id("\(libraryID)/\(username)")
       }
 
+      // Athena's picks, from the library; with Athena not set up, nothing shows.
+      SirenAthenaPicksShelf { open($0.id) }
+
       // Requests are off in a kids profile, and these are all books to request.
       if !profiles.isKidsActive {
+        SirenAthenaSuggestionsShelf { router.homePath.append(SirenRoute.requests) }
         SirenBecauseYouLikedShelf { router.homePath.append(SirenRoute.requests) }
         SirenComingSoonShelf { router.homePath.append(SirenRoute.requests) }
       }

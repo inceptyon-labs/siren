@@ -4,7 +4,9 @@ import SirenKit
 import SwiftUI
 
 /// An admin signs a household member in on their own phone: pick or create their Audiobookshelf
-/// account, then show a QR code that signs Siren in as them with an API key. No password.
+/// account, then show a QR code that signs Siren in as them with an API key. No password. The
+/// same code sets up the rest of the household's services: both server addresses and their proxy
+/// headers, Athena for Picks for You, and a ReadMeABook account of their own for Book Requests.
 struct SirenInviteView: View {
   @Environment(\.dismiss) private var dismiss
   @ObservedObject private var authentication = Audiobookshelf.shared.authentication
@@ -16,6 +18,9 @@ struct SirenInviteView: View {
   @State private var isCreating = false
   @State private var error: String?
   @State private var invite: Invite?
+  @State private var requests = SirenRequests.shared
+  @State private var includeRequests = true
+  @State private var requestsPassword = ""
 
   private enum Choice: Hashable {
     case new
@@ -89,6 +94,22 @@ struct SirenInviteView: View {
         )
       }
 
+      if canSetUpRequests {
+        Section {
+          Toggle("Set Up Book Requests", isOn: $includeRequests)
+          if includeRequests {
+            SecureField("Your ReadMeABook password", text: $requestsPassword)
+              .textContentType(.password)
+          }
+        } header: {
+          Text("ReadMeABook")
+        } footer: {
+          Text(
+            "Siren makes them a ReadMeABook account if they don't have one, with a token of their own. ReadMeABook only lets an admin's sign-in do that, so it needs your password this once; it isn't kept."
+          )
+        }
+      }
+
       if let error {
         Section {
           Label(error, systemImage: "exclamationmark.triangle")
@@ -98,7 +119,13 @@ struct SirenInviteView: View {
     }
     .scrollContentBackground(.hidden)
     .background(SirenTheme.ground)
+    .task { await requests.refresh() }
   }
+
+  /// You're connected to ReadMeABook as one of its admins.
+  private var canSetUpRequests: Bool { requests.client != nil && requests.user?.isAdmin == true }
+
+  private var wantsRequests: Bool { canSetUpRequests && includeRequests }
 
   private func choiceRow(_ value: Choice, title: String, detail: String? = nil) -> some View {
     Button {
@@ -136,7 +163,7 @@ struct SirenInviteView: View {
   }
 
   private var canCreate: Bool {
-    !isCreating && (choice != .new || !trimmedName.isEmpty)
+    !isCreating && (choice != .new || !trimmedName.isEmpty) && (!wantsRequests || !requestsPassword.isEmpty)
   }
 
   private func loadMembers() async {
@@ -166,19 +193,57 @@ struct SirenInviteView: View {
         case .member(let existing): member = existing
         }
         let date = Date.now.formatted(date: .abbreviated, time: .omitted)
-        let key = try await HouseholdAdmin.makeKey(for: member, name: "Siren invite for \(member.username), \(date)")
+        let name = "Siren invite for \(member.username), \(date)"
+        let key = try await HouseholdAdmin.makeKey(for: member, name: name)
+        // SIREN: their own ReadMeABook account and token, in the same code
+        var requestsInvite: DeepLinkManager.ExportConnection.RequestsInvite?
+        if wantsRequests, let client = requests.client {
+          guard let admin = requests.user?.username else {
+            error = "ReadMeABook didn't say which account you're signed in as."
+            return
+          }
+          do {
+            let token = try await client.makeToken(
+              for: member.username,
+              tokenName: name,
+              adminUsername: admin,
+              adminPassword: requestsPassword
+            )
+            // The same headers as the server's go once, as the server's: the code stays small.
+            let headers = client.account.headers
+            requestsInvite = .init(
+              url: client.account.url,
+              token: token,
+              headers: headers == server.customHeaders ? nil : headers
+            )
+            requestsPassword = ""
+          } catch {
+            self.error = "Couldn't set up ReadMeABook. \(error.localizedDescription)"
+            return
+          }
+        }
         let connection = Connection(
           serverURL: server.baseURL,
           token: .apiKey(key: key),
           customHeaders: server.customHeaders,
-          alias: server.alias
+          alias: server.alias,
+          alternativeURL: server.alternativeURL  // SIREN: works at home and away
         )
-        guard let url = DeepLinkManager.createConnectionDeepLink(from: connection, includeToken: true) else {
+        guard
+          let url = DeepLinkManager.createConnectionDeepLink(
+            from: connection,
+            includeToken: true,
+            athenaURL: Athena.saved?.url,  // SIREN: Picks for You set up on their phone too
+            requests: requestsInvite
+          )
+        else {
           error = "Couldn't build the invite link."
           return
         }
-        let host = server.baseURL.host().map { host in server.baseURL.port.map { "\(host):\($0)" } ?? host }
-        invite = Invite(name: member.username, url: url, host: host ?? server.baseURL.absoluteString)
+        let hosts = [server.baseURL, server.alternativeURL].compactMap { address in
+          address?.host().map { host in address?.port.map { "\(host):\($0)" } ?? host }
+        }
+        invite = Invite(name: member.username, url: url, host: hosts.joined(separator: " or "))
       } catch {
         self.error = "Couldn't create the invite. \(error.localizedDescription)"
       }
@@ -227,7 +292,7 @@ struct SirenInviteCode: View {
         .buttonStyle(.plain)
 
         VStack(alignment: .leading, spacing: 8) {
-          Label("Connects to \(host). It works wherever that address is reachable.", systemImage: "network")
+          Label("Connects to \(host). It works wherever one of those is reachable.", systemImage: "network")
           Label("Anyone with this code or link can sign in as \(name). Send it only to them.", systemImage: "lock")
         }
         .font(.footnote)

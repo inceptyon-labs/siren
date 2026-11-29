@@ -7,10 +7,14 @@ import Security
 public struct RequestsAccount: Sendable, Equatable {
   public let url: URL
   public let token: String
+  /// Sent with every request, for a proxy in front of ReadMeABook (a Cloudflare Access service
+  /// token, say). Kept in the Keychain beside the token.
+  public let headers: [String: String]  // SIREN
 
-  public init(url: URL, token: String) {
+  public init(url: URL, token: String, headers: [String: String] = [:]) {
     self.url = url
     self.token = token
+    self.headers = headers
   }
 
   private static let service = "com.inceptyon.siren.readmeabook"
@@ -22,18 +26,30 @@ public struct RequestsAccount: Sendable, Equatable {
       let url = URL(string: address),
       let token = readToken(profileID)
     else { return nil }
-    return RequestsAccount(url: url, token: token)
+    let headers = readToken(headersKey(profileID))
+      .flatMap { try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) }
+    return RequestsAccount(url: url, token: token, headers: headers ?? [:])
   }
 
   public func save(profileID: String) throws {
     UserDefaults.standard.set(url.absoluteString, forKey: Self.urlKey(profileID))
     try Self.writeToken(token, profileID: profileID)
+    if headers.isEmpty {
+      SecItemDelete(Self.query(Self.headersKey(profileID)) as CFDictionary)
+    } else {
+      let json = String(decoding: try JSONEncoder().encode(headers), as: UTF8.self)
+      try Self.writeToken(json, profileID: Self.headersKey(profileID))
+    }
   }
 
   public static func remove(profileID: String) {
     UserDefaults.standard.removeObject(forKey: urlKey(profileID))
     SecItemDelete(query(profileID) as CFDictionary)
+    SecItemDelete(query(headersKey(profileID)) as CFDictionary)
   }
+
+  /// The Keychain account the headers are kept under.
+  private static func headersKey(_ profileID: String) -> String { "\(profileID).headers" }
 
   private static func query(_ profileID: String) -> [String: Any] {
     [

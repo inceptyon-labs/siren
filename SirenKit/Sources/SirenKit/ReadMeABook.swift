@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 /// A client for ReadMeABook, which finds and downloads requested audiobooks into the
 /// Audiobookshelf library. It signs in with a person's own API token (`rmab_...`, made under
@@ -229,6 +230,77 @@ public struct ReadMeABook: Sendable {
     return response.requests
   }
 
+  // MARK: Accounts for others
+
+  /// An API token for `username`, making them a ReadMeABook account first when there isn't one.
+  /// ReadMeABook lets only an admin's web session create users and tokens, not an API token, so
+  /// this signs in with the admin's password (`POST /api/auth/admin/login`); the password and the
+  /// session are used for these calls only and not kept. A new account gets a random password:
+  /// the person signs in with the token, and the admin can set a password in ReadMeABook.
+  public func makeToken(
+    for username: String,
+    tokenName: String,
+    adminUsername: String,
+    adminPassword: String
+  ) async throws -> String {
+    struct Login: Encodable {
+      let username: String
+      let password: String
+    }
+    struct Session: Decodable { let accessToken: String }
+    let session: Session = try await send(
+      "api/auth/admin/login",
+      method: "POST",
+      body: Login(username: adminUsername, password: adminPassword),
+      bearer: nil
+    )
+
+    struct Users: Decodable {
+      struct User: Decodable {
+        let id: String
+        let plexUsername: String?
+      }
+      let users: [User]
+    }
+    let users: Users = try await send("api/admin/users", bearer: session.accessToken)
+    let wanted = username.lowercased()
+    let userID: String
+    if let existing = users.users.first(where: { $0.plexUsername?.lowercased() == wanted }) {
+      userID = existing.id
+    } else {
+      struct Created: Decodable {
+        struct User: Decodable { let id: String }
+        let user: User
+      }
+      let created: Created = try await send(
+        "api/admin/users",
+        method: "POST",
+        body: Login(username: username, password: Self.randomPassword()),
+        bearer: session.accessToken
+      )
+      userID = created.user.id
+    }
+
+    struct NewToken: Encodable {
+      let name: String
+      let userId: String
+    }
+    struct Made: Decodable { let fullToken: String }
+    let made: Made = try await send(
+      "api/admin/api-tokens",
+      method: "POST",
+      body: NewToken(name: tokenName, userId: userID),
+      bearer: session.accessToken
+    )
+    return made.fullToken
+  }
+
+  private static func randomPassword() -> String {
+    var bytes = [UInt8](repeating: 0, count: 24)
+    _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+    return Data(bytes).base64EncodedString()
+  }
+
   /// `POST /api/requests/:id/cancel`.
   public func cancel(_ request: Request) async throws {
     let _: Ignored = try await send("api/requests/\(request.id)/cancel", method: "POST")
@@ -249,11 +321,25 @@ public struct ReadMeABook: Sendable {
     query: [URLQueryItem] = [],
     body: (any Encodable)? = nil
   ) async throws -> Response {
+    try await send(path, method: method, query: query, body: body, bearer: account.token)
+  }
+
+  /// `bearer` is the API token, an admin session's access token, or nil to send none.
+  private func send<Response: Decodable>(
+    _ path: String,
+    method: String = "GET",
+    query: [URLQueryItem] = [],
+    body: (any Encodable)? = nil,
+    bearer: String?
+  ) async throws -> Response {
     var url = account.url.appending(path: path)
     if !query.isEmpty { url.append(queryItems: query) }
     var request = URLRequest(url: url, timeoutInterval: 30)
     request.httpMethod = method
-    request.setValue("Bearer \(account.token)", forHTTPHeaderField: "Authorization")
+    for (key, value) in account.headers {  // SIREN: a proxy's headers, before ReadMeABook's own
+      request.setValue(value, forHTTPHeaderField: key)
+    }
+    if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     if let body {
       request.httpBody = try JSONEncoder().encode(body)
