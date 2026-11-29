@@ -4,6 +4,10 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 
 ## [Unreleased]
 
+### Added
+- Siren Pro, a one-time purchase shared through Family Sharing, for Send, profiles, book requests, recommendations, and server admin and invites
+- Privacy manifests for the app, the Watch app and the widgets
+
 ### Changed
 - Siren's name, icon and alternate icons replace the inherited ones
 - The home screen shows "Siren Books" ("Siren" is taken on the App Store); Siri still answers to "Siren"

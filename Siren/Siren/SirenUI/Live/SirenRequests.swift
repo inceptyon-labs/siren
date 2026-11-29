@@ -16,9 +16,9 @@ final class SirenRequests {
 
   var isConnected: Bool { client != nil }
 
-  /// Loads the active profile's account when the profile changed.
+  /// Loads the active profile's account when the profile changed. Without Pro there is none.
   func sync() {
-    let profile = SirenProfiles.shared.activeID
+    let profile = SirenPro.shared.isUnlocked ? SirenProfiles.shared.activeID : nil
     guard profile != loadedProfile else { return }
     loadedProfile = profile
     client = profile.flatMap(RequestsAccount.load(profileID:)).map(ReadMeABook.init(account:))

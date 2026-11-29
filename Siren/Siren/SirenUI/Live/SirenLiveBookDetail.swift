@@ -109,7 +109,7 @@ struct SirenLiveBookDetail: View {
       }
     }
     .sheet(isPresented: $showingSend) {
-      SirenLiveSendSheet(book: book, onSent: model.onAppear)
+      SirenProGate(inSheet: true) { SirenLiveSendSheet(book: book, onSent: model.onAppear) }
         .presentationDetents([.fraction(0.75), .large])
         .presentationDragIndicator(.visible)
     }

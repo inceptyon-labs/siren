@@ -45,8 +45,8 @@ extension View {
       switch route {
       case .book(let id): SirenLiveBookDetail(bookID: id)
       case .progressArt: SirenProgressArtSettingsView()
-      case .profiles: SirenProfilesView()
-      case .requests: SirenRequestsSettingsView()
+      case .profiles: SirenProGate { SirenProfilesView() }
+      case .requests: SirenProGate { SirenRequestsSettingsView() }
       case .smartPlaylist(let id): SirenSmartPlaylistView(id: id)
       }
     }

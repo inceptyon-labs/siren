@@ -1,0 +1,36 @@
+{
+  "identifier" : "5E0C7A1D",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : true,
+      "internalID" : "5E0C7A1E",
+      "localizations" : [
+        {
+          "description" : "Send books, profiles, requests, recommendations and server admin.",
+          "displayName" : "Siren Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.inceptyon.siren.pro",
+      "referenceName" : "Siren Pro",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

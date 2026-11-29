@@ -15,6 +15,8 @@ enum SirenDemoScreen: String, CaseIterable {
   case tour
   case tourCovers = "tour-covers"
   case tourPlayer = "tour-player"
+  /// The Siren Pro page as someone without Pro sees it (the in-app purchase's review screenshot).
+  case pro
 
   /// The tour page a tour screen opens on.
   var tourPage: SirenTour.Page? {
@@ -79,6 +81,8 @@ struct SirenRootSwitch: View {
           .frame(height: 3000)
           .offset(y: -UserDefaults.standard.double(forKey: "SirenPreviewOffset"))
       }
+    } else if SirenDemoScreen.requested == .pro {
+      NavigationStack { SirenProPitch() }.tint(SirenTheme.tint)
     } else if SirenDemoScreen.requested == .settings {
       SettingsView(model: SettingsViewModel()).tint(SirenTheme.tint)
     } else if let screen = SirenDemoScreen.requested {
@@ -175,7 +179,7 @@ struct SirenDemoRoot: View {
     case .playerMap: open(.map)
     case .playerVoice: open(.voice)
     case .settingsArt: homePath = [.progressArt]
-    case .tour, .tourCovers, .tourPlayer, .settings, .liveHome: break  // SirenRootSwitch shows these itself.
+    case .tour, .tourCovers, .tourPlayer, .settings, .liveHome, .pro: break  // SirenRootSwitch shows these itself.
     }
   }
 

@@ -27,6 +27,8 @@ struct SirenLiveHome: View {
   @State private var showingAdmin = false
   @State private var sentRefresh = 0
   @State private var profiles = SirenProfiles.shared
+  @State private var pro = SirenPro.shared
+  @State private var showingPro = false
   /// The full-width cover is under the status bar, which then needs light text.
   @State private var overCover = true
 
@@ -79,7 +81,7 @@ struct SirenLiveHome: View {
     .refreshable {
       sentRefresh += 1
       // Not awaited: a first run asks Audible about the whole library.
-      Task { await SirenRecommendations.shared.refresh(force: true) }
+      if pro.isUnlocked { Task { await SirenRecommendations.shared.refresh(force: true) } }
       Task { await SmartPlaylists.shared.syncSaved(force: true) }
       await model.refresh()
       await loadYear()
@@ -89,8 +91,14 @@ struct SirenLiveHome: View {
       sentRefresh += 1
     }
     .task(id: libraries.current?.id) { await loadYear() }
-    .task(id: libraries.current?.id) { await SirenRecommendations.shared.refresh() }
-    .task(id: libraries.current?.id) { await SirenAthenaPicks.shared.refresh() }
+    .task(id: proKey) {
+      guard pro.isUnlocked else { return }
+      await SirenRecommendations.shared.refresh()
+    }
+    .task(id: proKey) {
+      guard pro.isUnlocked else { return }
+      await SirenAthenaPicks.shared.refresh()
+    }
     // Saved smart playlists (and so a pinned one) follow the library.
     .task(id: libraries.current?.id) { await SmartPlaylists.shared.syncSaved() }
     .task(id: heroKey) { await loadHeroDetail() }
@@ -107,12 +115,21 @@ struct SirenLiveHome: View {
         .displaySheetScaled()
     }
     .sheet(isPresented: $showingInvite) {
-      SirenInviteView()
+      SirenProGate(inSheet: true) { SirenInviteView() }
     }
     .sheet(isPresented: $showingAdmin) {
-      SirenServerAdminView()
+      SirenProGate(inSheet: true) { SirenServerAdminView() }
+    }
+    .sheet(isPresented: $showingPro) {
+      SirenProGate(inSheet: true) { EmptyView() }
+    }
+    .onChange(of: pro.isUnlocked) { _, unlocked in
+      if unlocked { showingPro = false }
     }
   }
+
+  /// Recommendations load when the library changes or Pro turns on.
+  private var proKey: String { "\(libraries.current?.id ?? "")|\(pro.isUnlocked)" }
 
   /// On iPhone the book you're in leads Home full width, up under the status bar.
   private var bleeds: Bool { sizeClass != .regular && hero != nil }
@@ -152,23 +169,28 @@ struct SirenLiveHome: View {
         }
       }
 
-      SirenRequestsShelf(refreshID: sentRefresh)
+      if pro.isUnlocked {
+        SirenRequestsShelf(refreshID: sentRefresh)
+      }
 
       if let username = authentication.server?.username, let libraryID = libraries.current?.id {
         SirenSentShelf(username: username, libraryID: libraryID, refreshID: sentRefresh) { open($0.id) }
           .id("\(libraryID)/\(username)")
       }
 
-      // Athena's picks, from the library; with Athena not set up, nothing shows.
-      SirenAthenaPicksShelf { open($0.id) }
+      // Recommendations are Pro.
+      if pro.isUnlocked {
+        // Athena's picks, from the library; with Athena not set up, nothing shows.
+        SirenAthenaPicksShelf { open($0.id) }
 
-      // Requests are off in a kids profile, and these are all books to request.
-      if !profiles.isKidsActive {
-        SirenAthenaSuggestionsShelf { router.homePath.append(SirenRoute.requests) }
-        SirenBecauseYouLikedShelf { router.homePath.append(SirenRoute.requests) }
-        SirenComingSoonShelf { router.homePath.append(SirenRoute.requests) }
+        // Requests are off in a kids profile, and these are all books to request.
+        if !profiles.isKidsActive {
+          SirenAthenaSuggestionsShelf { router.homePath.append(SirenRoute.requests) }
+          SirenBecauseYouLikedShelf { router.homePath.append(SirenRoute.requests) }
+          SirenComingSoonShelf { router.homePath.append(SirenRoute.requests) }
+        }
+        SirenHighlyRatedShelf { open($0.id) }
       }
-      SirenHighlyRatedShelf { open($0.id) }
 
       ForEach(model.sections, id: \.id) { section in
         shelf(section)
@@ -470,6 +492,11 @@ struct SirenLiveHome: View {
           Section {
             Button("Invite to Siren…", systemImage: "qrcode") { showingInvite = true }
             Button("Server Admin", systemImage: "wrench.and.screwdriver") { showingAdmin = true }
+          }
+        }
+        if !pro.isUnlocked {
+          Section {
+            Button("Siren Pro", systemImage: "sparkles") { showingPro = true }
           }
         }
         Section {

@@ -57,7 +57,7 @@ struct SirenLivePlayer: View {
     .animation(.snappy, value: recaps.pending)
     .modifier(SirenPlayerSheets(model: model))
     .sheet(isPresented: $showingSend) {
-      SirenLiveSendSheet(book: SirenBook(player: model))
+      SirenProGate(inSheet: true) { SirenLiveSendSheet(book: SirenBook(player: model)) }
         .presentationDetents([.fraction(0.75), .large])
         .presentationDragIndicator(.visible)
     }

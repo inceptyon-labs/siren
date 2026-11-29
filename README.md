@@ -8,7 +8,7 @@ Siren is coming to the App Store as **Siren Audiobooks**. Support and the privac
 
 ## Status
 
-Early. Siren's name, icon, identifiers and signing are in, and the inherited tip jar is out. The app still runs the inherited screens; Siren's new screens are in `Siren/Siren/SirenUI/` with demo data, waiting to be wired to the server.
+Getting ready for 1.0 on the App Store. Siren's own screens are in `Siren/Siren/SirenUI/` and run against a real server; podcast libraries still use the inherited screens. Siren is free, and Siren Pro, a one-time purchase shared through Family Sharing, unlocks the household features: Send, profiles, book requests, recommendations, and server admin and invites.
 
 ## Requirements
 
@@ -18,7 +18,9 @@ An [Audiobookshelf](https://www.audiobookshelf.org) server. iOS and iPadOS 17 or
 
 Xcode 26 or later. Open `Siren/Siren.xcodeproj` and run the `Siren` scheme. Signing uses the Inceptyon Labs team from `Siren/Signing.xcconfig`; put your own team in `Siren/Local.xcconfig` (copy `Local.xcconfig.example`) to build elsewhere.
 
-The demo screens open with a launch argument: `-SirenDemo home` (also `home-sarah`, `household`, `library`, `book`, `send`, `request`, `car`, `player-cover`, `player-map`, `player-voice`, `settings-art`).
+Debug runs from Xcode use `Siren/Siren.storekit`, so Siren Pro purchases there are local test purchases.
+
+The demo screens open with a launch argument: `-SirenDemo home` (also `home-sarah`, `household`, `library`, `book`, `send`, `request`, `car`, `player-cover`, `player-map`, `player-voice`, `settings-art`, `pro`).
 
 Signing in with OpenID Connect needs `siren://oauth` in the server's **Allowed Mobile Redirect URIs** (Settings → Authentication).
 

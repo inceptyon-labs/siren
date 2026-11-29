@@ -34,4 +34,6 @@ enum SirenSettings {
   static let recaps = "siren.player.recaps"
   /// The welcome tour has been seen (or skipped) on this device.
   static let tourSeen = "siren.tour.seen"
+  /// Siren Pro was owned at the last check (StoreKit's answer, cached for launch).
+  static let proUnlocked = "siren.pro.unlocked"
 }
