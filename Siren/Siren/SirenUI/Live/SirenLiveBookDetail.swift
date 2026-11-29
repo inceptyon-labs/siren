@@ -79,6 +79,12 @@ struct SirenLiveBookDetail: View {
       }
     }
     .onAppear(perform: model.onAppear)
+    #if DEBUG
+    .onChange(of: model.isLoading) { _, isLoading in
+      // SIREN: -SirenScreenshotSheet send raises the Send sheet once the book has loaded
+      if !isLoading, SirenScreenshotMode.raisesSend(bookID: model.bookID) { showingSend = true }
+    }
+    #endif
     .task(id: model.series.first?.id) {
       guard let series = model.series.first else {
         ownedSeries = []

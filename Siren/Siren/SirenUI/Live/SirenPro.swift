@@ -19,7 +19,12 @@ final class SirenPro {
 
   private var updates: Task<Void, Never>?
 
-  private init() {}
+  private init() {
+    #if DEBUG
+    // SIREN: -SirenScreenshotPro YES unlocks Pro for App Store screenshots, without storing it
+    if SirenScreenshotMode.unlocksPro { isUnlocked = true }
+    #endif
+  }
 
   /// Checks the purchase and listens for ones made elsewhere: another device, a family member,
   /// an approved Ask to Buy, or a refund. Call once at launch.
@@ -94,6 +99,9 @@ final class SirenPro {
   }
 
   private func set(_ owned: Bool) {
+    #if DEBUG
+    if SirenScreenshotMode.unlocksPro { return }  // SIREN: screenshots keep Pro on
+    #endif
     guard owned != isUnlocked else { return }
     isUnlocked = owned
     UserDefaults.standard.set(owned, forKey: SirenSettings.proUnlocked)

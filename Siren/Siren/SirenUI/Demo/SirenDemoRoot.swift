@@ -95,6 +95,9 @@ struct SirenRootSwitch: View {
           SirenLiveRoot()
         }
       }
+      #if DEBUG
+      .modifier(SirenScreenshotGate())  // SIREN: -SirenScreenshotServer signs in before the app's startup checks
+      #endif
       // Above both roots, so a podcast library can't skip a profile's Face ID check.
       .overlay { SirenProfileGate() }
     }
