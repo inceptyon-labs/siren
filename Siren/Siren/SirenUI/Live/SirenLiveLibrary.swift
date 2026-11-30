@@ -60,21 +60,22 @@ struct SirenLiveLibrary: View {
       case .playlists: SirenPlaylistsList()
       }
     }
-    .safeAreaInset(edge: .top, spacing: 0) {
-      Picker("Browse by", selection: $scope) {
-        ForEach(SirenLibraryScope.allCases) { option in
-          Text(option.title).tag(option)
-        }
-      }
-      .pickerStyle(.segmented)
-      .labelsHidden()
-      .padding(.horizontal, 20)
-      .padding(.vertical, 8)
-      .background(SirenTheme.ground)
-    }
+    .modifier(UnderLibraryTitle { scopePicker })
     .background(SirenTheme.ground)
     .navigationTitle("Library")
     .navigationBarTitleDisplayMode(.large)
+  }
+
+  private var scopePicker: some View {
+    Picker("Browse by", selection: $scope) {
+      ForEach(SirenLibraryScope.allCases) { option in
+        Text(option.title).tag(option)
+      }
+    }
+    .pickerStyle(.segmented)
+    .labelsHidden()
+    .padding(.horizontal, 20)
+    .padding(.vertical, 8)
   }
 
   private var booksGrid: some View {
@@ -174,6 +175,22 @@ struct SirenLiveLibrary: View {
     }
     // No pull-down arrow on the Mac.
     .menuIndicator(.hidden)
+  }
+}
+
+/// Pins `bar` under the navigation bar. A background that runs up behind the navigation bar would
+/// cover the large title.
+private struct UnderLibraryTitle<Bar: View>: ViewModifier {
+  @ViewBuilder var bar: Bar
+
+  func body(content: Content) -> some View {
+    if #available(iOS 26.0, *) {
+      content.safeAreaBar(edge: .top, spacing: 0) { bar }
+    } else {
+      content.safeAreaInset(edge: .top, spacing: 0) {
+        bar.background(SirenTheme.ground, ignoresSafeAreaEdges: .horizontal)
+      }
+    }
   }
 }
 

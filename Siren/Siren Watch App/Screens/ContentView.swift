@@ -21,6 +21,16 @@ struct ContentView: View {
             RemotePlayerView()
           }
         }
+        #if DEBUG
+      // SIREN: -SirenScreenshotPlayer YES opens the first book's player for App Store screenshots
+      .onChange(of: connectivityManager.continueListeningBooks.first?.id, initial: true) { _, id in
+        if id != nil, UserDefaults.standard.bool(forKey: "SirenScreenshotPlayer"),
+          let book = connectivityManager.continueListeningBooks.first
+        {
+          playerManager.open(book)
+        }
+      }
+        #endif
         .onChange(of: playerManager.isShowingFullPlayer) { _, newValue in
           if newValue, let model = playerManager.presented {
             self.player = model

@@ -15,5 +15,9 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - Settings links to Siren's source code on GitHub
 - Sign-in with OpenID Connect uses `siren://oauth`
 
+### Fixed
+- Library shows its title again
+- On iPhone, the status bar text over Home's cover is white, and the profile button keeps its color
+
 ### Removed
 - Tip jar

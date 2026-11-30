@@ -537,11 +537,11 @@ private struct CoverUnderStatusBar: ViewModifier {
   func body(content: Content) -> some View {
     if #available(iOS 26.0, *) {
       tracked(content)
-        .toolbarColorScheme(active && overCover ? .dark : nil, for: .navigationBar)
+        .background { LightStatusBar(isOn: active && overCover) }
         .scrollEdgeEffectHidden(active && overCover, for: .top)
     } else {
       tracked(content)
-        .toolbarColorScheme(active && overCover ? .dark : nil, for: .navigationBar)
+        .background { LightStatusBar(isOn: active && overCover) }
     }
   }
 
@@ -556,5 +556,66 @@ private struct CoverUnderStatusBar: ViewModifier {
     } else {
       content
     }
+  }
+}
+
+/// Light status bar text while this view is on screen. `toolbarColorScheme` doesn't reach the
+/// status bar, so a clear window that takes no touches asks for it.
+private struct LightStatusBar: UIViewControllerRepresentable {
+  let isOn: Bool
+
+  func makeUIViewController(context: Context) -> Controller { Controller() }
+
+  func updateUIViewController(_ controller: Controller, context: Context) {
+    controller.isOn = isOn
+  }
+
+  static func dismantleUIViewController(_ controller: Controller, coordinator: ()) {
+    controller.isOn = false
+  }
+
+  final class Controller: UIViewController {
+    var isOn = false {
+      didSet { if isOn != oldValue { update() } }
+    }
+    private var isShown = false
+    private var overlay: UIWindow?
+
+    override func viewWillAppear(_ animated: Bool) {
+      super.viewWillAppear(animated)
+      isShown = true
+      update()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+      super.viewDidAppear(animated)
+      update()  // The first time, there's no window scene until now.
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+      super.viewWillDisappear(animated)
+      isShown = false
+      update()
+    }
+
+    private func update() {
+      guard isOn, isShown else {
+        overlay?.isHidden = true
+        overlay = nil
+        return
+      }
+      guard overlay == nil, let scene = view.window?.windowScene else { return }
+      let window = UIWindow(windowScene: scene)
+      window.windowLevel = .normal + 1
+      window.isUserInteractionEnabled = false
+      window.accessibilityElementsHidden = true
+      window.rootViewController = LightContent()
+      window.isHidden = false
+      overlay = window
+    }
+  }
+
+  private final class LightContent: UIViewController {
+    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
   }
 }
