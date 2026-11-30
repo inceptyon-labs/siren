@@ -509,13 +509,14 @@ struct SirenLiveHome: View {
         }
       }
     } label: {
-      Text(initial)
-        .font(.system(size: 15, weight: .semibold))
-        .foregroundStyle(.white)
-        .frame(width: 32, height: 32)
-        .background(plate, in: Circle())
+      // An image with a title: iPhone Duo's side bar doesn't take custom views.
+      Label {
+        Text("Profile and settings")
+      } icon: {
+        Image(uiImage: plateImage)
+      }
     }
-    .accessibilityLabel("Profile and settings")
+    .tint(plate)
   }
 
   /// Household plates: the server admin is slate, other listeners plum, until Phase 2 lets
@@ -530,22 +531,50 @@ struct SirenLiveHome: View {
     let name = authentication.server?.username ?? ""
     return name.first.map { String($0).uppercased() } ?? "S"
   }
+
+  /// A circle with the initial cut out. Bars draw icons in one color (here the plate's, through
+  /// the tint), so a white letter on the plate would disappear.
+  private var plateImage: UIImage {
+    let size = CGSize(width: 30, height: 30)
+    let image = UIGraphicsImageRenderer(size: size).image { context in
+      UIColor.black.setFill()
+      UIBezierPath(ovalIn: CGRect(origin: .zero, size: size)).fill()
+      let text = NSAttributedString(
+        string: initial,
+        attributes: [.font: UIFont.systemFont(ofSize: 16, weight: .bold), .foregroundColor: UIColor.black]
+      )
+      let bounds = text.size()
+      context.cgContext.setBlendMode(.destinationOut)
+      text.draw(at: CGPoint(x: (size.width - bounds.width) / 2, y: (size.height - bounds.height) / 2))
+    }
+    return image.withRenderingMode(.alwaysTemplate)
+  }
 }
 
 /// Light status bar text, and no scroll edge blur, while the full-width cover is under the bar.
 private struct CoverUnderStatusBar: ViewModifier {
   let active: Bool
   @Binding var overCover: Bool
+  /// False where the status bar has its own column beside the cover: iPhone Duo's outer display.
+  @State private var spansWidth = true
 
   func body(content: Content) -> some View {
     if #available(iOS 26.0, *) {
-      tracked(content)
-        .background { LightStatusBar(isOn: active && overCover) }
+      lit(content)
         .scrollEdgeEffectHidden(active && overCover, for: .top)
     } else {
-      tracked(content)
-        .background { LightStatusBar(isOn: active && overCover) }
+      lit(content)
     }
+  }
+
+  private func lit(_ content: Content) -> some View {
+    tracked(content)
+      .background { LightStatusBar(isOn: active && overCover && spansWidth) }
+      .onGeometryChange(for: Bool.self) { proxy in
+        proxy.safeAreaInsets.leading == 0 && proxy.safeAreaInsets.trailing == 0
+      } action: {
+        spansWidth = $0
+      }
   }
 
   @ViewBuilder private func tracked(_ content: Content) -> some View {

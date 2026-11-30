@@ -25,6 +25,7 @@ struct SirenLiveRoot: View {
     tabs
       // A profile switch rebuilds every screen on the new person's data.
       .id(profiles.activeID)
+      .observesHinge()
       .tint(SirenTheme.tint)
       .sheet(item: $endOfBook.card) { card in
         SirenEndOfBookSheet(card: card)

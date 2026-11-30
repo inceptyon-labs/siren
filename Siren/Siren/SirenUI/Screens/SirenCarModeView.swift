@@ -17,17 +17,42 @@ struct SirenCarModeView: View {
   private var hasChapters: Bool { book.chapterCount > 1 && !book.chapterRemaining.isEmpty }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      topBar
-      nowPlaying
-        .padding(.top, 16)
-      clock
-        .padding(.top, 20)
-      Spacer(minLength: 20)
-      controls
-        .layoutPriority(1)
-      footer
-        .padding(.top, 14)
+    GeometryReader { geo in
+      // Partly folded, iPhone Duo keeps the big buttons off the fold.
+      if let leading = geo.leadingPanelWidth {
+        HStack(spacing: 0) {
+          VStack(alignment: .leading, spacing: 0) {
+            details
+            Spacer(minLength: 14)
+            footer
+          }
+          .padding(.trailing, 16)
+          .frame(width: leading)
+          controls
+            .padding(.leading, 16)
+        }
+      } else if let top = geo.topPanelHeight {
+        VStack(spacing: 0) {
+          details
+            .padding(.bottom, 16)
+            .frame(height: top, alignment: .top)
+          controls
+            .padding(.top, 16)
+          Spacer(minLength: 0)
+          footer
+            .padding(.top, 14)
+        }
+      } else {
+        VStack(alignment: .leading, spacing: 0) {
+          details
+          Spacer(minLength: 20)
+          controls
+            .layoutPriority(1)
+          footer
+            .padding(.top, 14)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+      }
     }
     .padding(.horizontal, 16)
     .padding(.top, 8)
@@ -37,6 +62,16 @@ struct SirenCarModeView: View {
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     .environment(\.colorScheme, .dark)
     .preferredColorScheme(.dark)
+  }
+
+  private var details: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      topBar
+      nowPlaying
+        .padding(.top, 16)
+      clock
+        .padding(.top, 20)
+    }
   }
 
   private var topBar: some View {

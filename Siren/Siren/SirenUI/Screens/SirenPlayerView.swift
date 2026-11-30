@@ -47,7 +47,32 @@ struct SirenPlayerView<MoreMenu: View>: View {
 
   var body: some View {
     GeometryReader { geo in
-      if geo.size.width > geo.size.height * 1.1 {
+      // Partly folded, iPhone Duo keeps the art on one side of the fold and the controls on the other.
+      if let leading = geo.leadingPanelWidth {
+        HStack(spacing: 0) {
+          VStack(spacing: 14) {
+            artArea(side: min(geo.size.height - 120, leading - 56))
+            pageDots
+          }
+          .frame(width: leading)
+          controls
+            .frame(maxWidth: 460)
+            .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else if let top = geo.topPanelHeight {
+        let side = min(geo.size.width - 48, top - 64)
+        VStack(spacing: 0) {
+          VStack(spacing: 14) {
+            artArea(side: side)
+            pageDots
+          }
+          .frame(height: top)
+          controls
+            .frame(maxWidth: max(side, 354))
+        }
+        .frame(maxWidth: .infinity)
+      } else if geo.size.width > geo.size.height * 1.1 {
         HStack(spacing: 40) {
           VStack(spacing: 14) {
             artArea(side: min(geo.size.height - 120, geo.size.width * 0.48))

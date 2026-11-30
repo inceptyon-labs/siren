@@ -169,17 +169,22 @@ private struct SirenTourWelcome: View {
       message:
         "Listen to the books on your Audiobookshelf server, pick up where you left off on any device, and send a book to anyone who shares the server."
     ) {
-      ZStack {
-        RevealCover(book: Demo.harborOfBells, progress: 1, resolution: .large)
-          .frame(width: 150)
-          .rotationEffect(.degrees(-7))
-          .offset(x: -106, y: 16)
-        RevealCover(book: Demo.ninthTide, progress: 0, resolution: .large)
-          .frame(width: 150)
-          .rotationEffect(.degrees(7))
-          .offset(x: 106, y: 16)
-        RevealCover(book: Demo.saltRoad, progress: 0.57, resolution: .large)
-          .frame(width: 200)
+      GeometryReader { geo in
+        ZStack {
+          RevealCover(book: Demo.harborOfBells, progress: 1, resolution: .large)
+            .frame(width: 150)
+            .rotationEffect(.degrees(-7))
+            .offset(x: -106, y: 16)
+          RevealCover(book: Demo.ninthTide, progress: 0, resolution: .large)
+            .frame(width: 150)
+            .rotationEffect(.degrees(7))
+            .offset(x: 106, y: 16)
+          RevealCover(book: Demo.saltRoad, progress: 0.57, resolution: .large)
+            .frame(width: 200)
+        }
+        // The three covers are 380 pt across.
+        .scaleEffect(min(1, geo.size.width / 380))
+        .frame(width: geo.size.width, height: geo.size.height)
       }
       .accessibilityHidden(true)
     } controls: {

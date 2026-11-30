@@ -250,7 +250,8 @@ struct SirenNowHeader: View {
         .padding(.top, 18)
         .padding(.bottom, 22)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(bandColor)
+        // As wide as the cover, so iPhone Duo's status bar column stays plain.
+        .background(bandColor, ignoresSafeAreaEdges: [])
     }
     .animation(.easeOut(duration: 0.35), value: band)
     .task(id: book.id) {

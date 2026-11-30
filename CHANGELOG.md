@@ -7,6 +7,7 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 ### Added
 - Siren Pro, a one-time purchase shared through Family Sharing, for Send, profiles, book requests, recommendations, and server admin and invites
 - Privacy manifests for the app, the Watch app and the widgets
+- iPhone Duo: partly folded, the player and car mode keep the controls on one side of the fold
 
 ### Changed
 - Siren's name, icon and alternate icons replace the inherited ones
@@ -18,6 +19,8 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 ### Fixed
 - Library shows its title again
 - On iPhone, the status bar text over Home's cover is white, and the profile button keeps its color
+- On iPhone Duo's outer display, the status bar beside Home's cover is readable, and the profile button is in the side bar
+- The welcome tour's covers fit on narrow screens
 
 ### Removed
 - Tip jar
