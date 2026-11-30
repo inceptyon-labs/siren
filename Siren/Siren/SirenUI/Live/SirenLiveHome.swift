@@ -73,6 +73,9 @@ struct SirenLiveHome: View {
     }
     .ignoresSafeArea(edges: bleeds ? .top : [])
     .modifier(CoverUnderStatusBar(active: bleeds, overCover: $overCover))
+    #if DEBUG
+    .modifier(SirenScreenshotScroll())
+    #endif
     .background(SirenTheme.ground)
     .sirenHomeTitle()
     .toolbar {

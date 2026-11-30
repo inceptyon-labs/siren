@@ -18,6 +18,9 @@ import SwiftUI
 /// | `-SirenScreenshotArt cover\|map\|voice` | Sets Settings › Progress Art › Player first (this one is stored) |
 /// | `-SirenScreenshotSheet send\|car` | `send`: the book page raises its Send sheet; `car`: Car Mode over the player |
 /// | `-SirenScreenshotSendTo <usernames>` | Comma-separated recipients to preselect in the Send sheet |
+/// | `-SirenScreenshotRequests <url>` | Connects Book Requests to a local stand-in for ReadMeABook (this one is stored) |
+/// | `-SirenScreenshotRecap YES` | Shows a sample "Previously on" card over the player |
+/// | `-SirenScreenshotScroll <points>` | Scrolls Home down once its shelves have loaded (iOS 18) |
 ///
 /// Nothing here exists in Release builds.
 @MainActor
@@ -32,6 +35,9 @@ enum SirenScreenshotMode {
     static let art = "SirenScreenshotArt"
     static let sheet = "SirenScreenshotSheet"
     static let sendTo = "SirenScreenshotSendTo"
+    static let requests = "SirenScreenshotRequests"
+    static let recap = "SirenScreenshotRecap"
+    static let scroll = "SirenScreenshotScroll"
   }
 
   enum Sheet: String { case send, car }
@@ -92,7 +98,17 @@ enum SirenScreenshotMode {
       }
     }
     await SirenProfiles.ensureLibrary()
+    if let url = string(Key.requests).flatMap(URL.init(string:)) {
+      do {
+        try await SirenRequests.shared.connect(url: url, token: "screenshot")
+      } catch {
+        AppLogger.general.error("Screenshot requests failed: \(error.localizedDescription)")
+      }
+    }
   }
+
+  /// Points to scroll Home down, or 0.
+  static var scroll: Double { defaults.double(forKey: Key.scroll) }
 
   /// Opens the requested tab, book and player once the app's root is on screen.
   static func route() async {
@@ -103,6 +119,19 @@ enum SirenScreenshotMode {
     if let bookID { router.push(NavigationDestination.book(id: bookID)) }
     if let playerID {
       await PlayerManager.shared.open(playerID)
+      if defaults.bool(forKey: Key.recap), let current = PlayerManager.shared.current,
+        let server = Audiobookshelf.shared.authentication.server
+      {
+        SirenRecaps.shared.pending = SirenRecaps.Recap(
+          scope: "\(server.id)",
+          bookID: current.id,
+          title: current.title,
+          summaries: [
+            "The pirates attacked the stockade and were driven off, but Captain Smollett was badly wounded. Jim slipped away alone, found Ben Gunn's small boat and set out after dark to cut the Hispaniola loose."
+          ],
+          language: nil
+        )
+      }
       if sheet == .car, PlayerManager.shared.current != nil {
         SirenCarMode.shared.isPresented = true
       }
@@ -124,6 +153,32 @@ enum SirenScreenshotMode {
 
   private static func matches(_ a: URL, _ b: URL) -> Bool {
     a.host == b.host && a.port == b.port && a.scheme == b.scheme
+  }
+}
+
+/// Scrolls Home by `-SirenScreenshotScroll` once its shelves have had time to load.
+struct SirenScreenshotScroll: ViewModifier {
+  func body(content: Content) -> some View {
+    if #available(iOS 18.0, *), SirenScreenshotMode.scroll > 0 {
+      content.modifier(Offset(y: SirenScreenshotMode.scroll))
+    } else {
+      content
+    }
+  }
+
+  @available(iOS 18.0, *)
+  private struct Offset: ViewModifier {
+    let y: Double
+    @State private var position = ScrollPosition()
+
+    func body(content: Content) -> some View {
+      content
+        .scrollPosition($position)
+        .task {
+          try? await Task.sleep(for: .seconds(6))
+          position.scrollTo(y: y)
+        }
+    }
   }
 }
 
