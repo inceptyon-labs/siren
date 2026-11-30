@@ -47,20 +47,23 @@ struct SirenPlayerView<MoreMenu: View>: View {
   @Binding var art: PlayerArt
   @ViewBuilder var moreMenu: () -> MoreMenu
 
+  /// Keeps the controls together beside the art, and grows with the text size.
+  @ScaledMetric private var splitControlsHeight: CGFloat = 380
+
   var body: some View {
     GeometryReader { geo in
       let splitPoint = splitPoint(geo)
-      Group {
+      // One recap card for every layout: folding mustn't replace it, which would stop Read Aloud.
+      ZStack(alignment: .topLeading) {
         if let splitPoint {
           HStack(spacing: 0) {
             VStack(spacing: 14) {
               artArea(side: splitSide(geo.size, at: splitPoint))
-                .overlay(alignment: .top) { recapCard(inset: 16) }
               pageDots
             }
             .frame(width: splitPoint)
             controls
-              .frame(maxWidth: 460, maxHeight: 380)
+              .frame(maxWidth: 460, maxHeight: splitControlsHeight)
               .frame(maxWidth: .infinity)
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -98,12 +101,15 @@ struct SirenPlayerView<MoreMenu: View>: View {
           }
           .frame(maxWidth: .infinity)
         }
-      }
-      .overlay(alignment: .top) {
-        if splitPoint == nil {
-          // Inside the art, which is inset 24 pt and starts 28 pt down.
-          recapCard(inset: 36)
-            .padding(.top, 4)
+
+        if let recap {
+          // 12 pt inside the art. Stacked, the art is inset 24 pt and starts 28 pt down; split, it's
+          // inset 20 pt and centered.
+          SirenRecapCard(recap: recap)
+            .padding(.horizontal, splitPoint == nil ? 36 : 32)
+            .padding(.top, splitPoint.map { splitArtTop(geo.size, at: $0) + 12 } ?? 40)
+            .frame(width: splitPoint ?? geo.size.width)
+            .transition(.move(edge: .top).combined(with: .opacity))
         }
       }
     }
@@ -128,13 +134,9 @@ struct SirenPlayerView<MoreMenu: View>: View {
 
   private func stackedSide(_ size: CGSize) -> CGFloat { min(size.width - 48, size.height - 400, 720) }
 
-  @ViewBuilder private func recapCard(inset: CGFloat) -> some View {
-    if let recap {
-      SirenRecapCard(recap: recap)
-        .padding(.horizontal, inset)
-        .padding(.top, inset)
-        .transition(.move(edge: .top).combined(with: .opacity))
-    }
+  private func splitArtTop(_ size: CGSize, at x: CGFloat) -> CGFloat {
+    let dots: CGFloat = pages.count > 1 ? 21 : 0
+    return (size.height - splitSide(size, at: x) - 8 - dots) / 2 + 4
   }
 
   private var byline: String {
