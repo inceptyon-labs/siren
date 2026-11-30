@@ -26,6 +26,7 @@ struct SirenLiveHome: View {
   @State private var showingInvite = false
   @State private var showingAdmin = false
   @State private var sentRefresh = 0
+  @State private var fold: CGFloat?
   @State private var profiles = SirenProfiles.shared
   @State private var pro = SirenPro.shared
   @State private var showingPro = false
@@ -155,15 +156,23 @@ struct SirenLiveHome: View {
       }
 
       if sizeClass == .regular {
-        HStack(alignment: .top, spacing: 28) {
+        // Partly folded, iPhone Duo keeps each column on its own side of the 40 pt fold.
+        let hasGoal = showGoal && year != nil
+        HStack(alignment: .top, spacing: fold == nil ? 28 : 40) {
           continueListening
-            .frame(maxWidth: .infinity, alignment: .leading)
-          if showGoal, year != nil {
+            .frame(maxWidth: hasGoal ? fold.map { $0 - 20 } ?? .infinity : .infinity, alignment: .leading)
+          if hasGoal {
             SirenHomeSection(title: "Your \(String(Calendar.current.component(.year, from: .now)))", divided: false) {
               goalCard
             }
             .frame(maxWidth: 460)
           }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat?.self) {
+          $0.leadingPanelWidth
+        } action: {
+          fold = $0
         }
       } else {
         VStack(alignment: .leading, spacing: 14) {
