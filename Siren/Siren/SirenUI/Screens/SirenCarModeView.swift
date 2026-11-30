@@ -36,8 +36,9 @@ struct SirenCarModeView: View {
           details
             .padding(.bottom, 16)
             .frame(height: top, alignment: .top)
+          // Below the 40 pt fold.
           controls
-            .padding(.top, 16)
+            .padding(.top, 40)
           Spacer(minLength: 0)
           footer
             .padding(.top, 14)

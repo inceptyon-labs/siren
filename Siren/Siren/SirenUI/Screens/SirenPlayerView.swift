@@ -75,7 +75,9 @@ struct SirenPlayerView<MoreMenu: View>: View {
               pageDots
             }
             .frame(height: top)
+            // With their own 18 pt, the controls start below the 40 pt fold.
             controls
+              .padding(.top, 22)
               .frame(maxWidth: max(side, 354))
           }
           .frame(maxWidth: .infinity)
