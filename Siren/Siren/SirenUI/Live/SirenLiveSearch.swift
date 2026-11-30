@@ -44,7 +44,13 @@ struct SirenLiveSearch: View {
     .background(SirenTheme.ground)
     .scrollDismissesKeyboard(.interactively)
     .navigationTitle("Search")
-    .searchable(text: $model.searchText, prompt: scope == .request ? "Title or author" : "Books, authors, series")
+    // On iPhone, the automatic placement hides the field until you pull down. iPad's is in the top bar.
+    .searchable(
+      text: $model.searchText,
+      placement: UIDevice.current.userInterfaceIdiom == .phone
+        ? .navigationBarDrawer(displayMode: .always) : .automatic,
+      prompt: scope == .request ? "Title or author" : "Books, authors, series"
+    )
     .onChange(of: scope) { _, scope in
       if scope == .library { model.onSearchChanged(model.searchText) }
     }
