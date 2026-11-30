@@ -20,6 +20,7 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 ### Fixed
 - Library shows its title again
 - On iPhone, including iPhone Duo, Search always shows its search field
+- Home uses one column when two don't fit, as on iPhone Duo in portrait, so nothing runs off the screen
 - On iPhone, the status bar text over Home's cover is white, and the profile button keeps its color
 - On iPhone Duo's outer display, the status bar beside Home's cover is readable, and the profile button is in the side bar
 - The welcome tour's covers fit on narrow screens

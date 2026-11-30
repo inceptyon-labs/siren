@@ -27,6 +27,9 @@ struct SirenLiveHome: View {
   @State private var showingAdmin = false
   @State private var sentRefresh = 0
   @State private var fold: CGFloat?
+  @State private var fitsColumns = true
+  /// Two 320 pt columns, the least the Continue Listening card needs, with their gap and margins.
+  @ScaledMetric private var twoColumnWidth: CGFloat = 708
   @State private var profiles = SirenProfiles.shared
   @State private var pro = SirenPro.shared
   @State private var showingPro = false
@@ -71,6 +74,11 @@ struct SirenLiveHome: View {
         }
         content
       }
+    }
+    .onGeometryChange(for: Bool.self) {
+      $0.size.width >= twoColumnWidth
+    } action: {
+      fitsColumns = $0
     }
     .ignoresSafeArea(edges: bleeds ? .top : [])
     .modifier(CoverUnderStatusBar(active: bleeds, overCover: $overCover))
@@ -155,7 +163,7 @@ struct SirenLiveHome: View {
           .padding(.bottom, 14)
       }
 
-      if sizeClass == .regular {
+      if sizeClass == .regular, fitsColumns {
         // Partly folded, iPhone Duo keeps each column on its own side of the 40 pt fold.
         let hasGoal = showGoal && year != nil
         HStack(alignment: .top, spacing: fold == nil ? 28 : 40) {
