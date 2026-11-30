@@ -42,62 +42,99 @@ struct SirenPlayerView<MoreMenu: View>: View {
   var voiceRidges: [[Double]?]?
   /// Set for a streamed book: the voice print needs its audio on the device.
   var voiceDownload: VoicePrintView.Download?
+  /// The "Previously on" card, shown over the art.
+  var recap: SirenRecaps.Recap?
   @Binding var art: PlayerArt
   @ViewBuilder var moreMenu: () -> MoreMenu
 
   var body: some View {
     GeometryReader { geo in
-      // Partly folded, iPhone Duo keeps the art on one side of the fold and the controls on the other.
-      if let leading = geo.leadingPanelWidth {
-        HStack(spacing: 0) {
-          VStack(spacing: 14) {
-            artArea(side: min(geo.size.height - 120, leading - 56))
-            pageDots
+      let splitPoint = splitPoint(geo)
+      Group {
+        if let splitPoint {
+          HStack(spacing: 0) {
+            VStack(spacing: 14) {
+              artArea(side: splitSide(geo.size, at: splitPoint))
+                .overlay(alignment: .top) { recapCard(inset: 16) }
+              pageDots
+            }
+            .frame(width: splitPoint)
+            controls
+              .frame(maxWidth: 460, maxHeight: 380)
+              .frame(maxWidth: .infinity)
           }
-          .frame(width: leading)
-          controls
-            .frame(maxWidth: 460)
-            .frame(maxWidth: .infinity)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-      } else if let top = geo.topPanelHeight {
-        let side = min(geo.size.width - 48, top - 64)
-        VStack(spacing: 0) {
-          VStack(spacing: 14) {
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let top = geo.topPanelHeight {
+          let side = min(geo.size.width - 48, top - 64)
+          VStack(spacing: 0) {
+            VStack(spacing: 14) {
+              artArea(side: side)
+              pageDots
+            }
+            .frame(height: top)
+            controls
+              .frame(maxWidth: max(side, 354))
+          }
+          .frame(maxWidth: .infinity)
+        } else if isWide(geo.size) {
+          HStack(spacing: 40) {
+            VStack(spacing: 14) {
+              artArea(side: min(geo.size.height - 120, geo.size.width * 0.48))
+              pageDots
+            }
+            controls
+              .frame(maxWidth: 460)
+          }
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+          let side = stackedSide(geo.size)
+          VStack(spacing: 0) {
             artArea(side: side)
+              .padding(.top, 28)
             pageDots
+              .padding(.top, 14)
+            controls
+              .frame(maxWidth: max(side, 354))
           }
-          .frame(height: top)
-          controls
-            .frame(maxWidth: max(side, 354))
+          .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity)
-      } else if geo.size.width > geo.size.height * 1.1 {
-        HStack(spacing: 40) {
-          VStack(spacing: 14) {
-            artArea(side: min(geo.size.height - 120, geo.size.width * 0.48))
-            pageDots
-          }
-          controls
-            .frame(maxWidth: 460)
+      }
+      .overlay(alignment: .top) {
+        if splitPoint == nil {
+          // Inside the art, which is inset 24 pt and starts 28 pt down.
+          recapCard(inset: 36)
+            .padding(.top, 4)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-      } else {
-        let side = min(geo.size.width - 48, geo.size.height - 400, 720)
-        VStack(spacing: 0) {
-          artArea(side: side)
-            .padding(.top, 28)
-          pageDots
-            .padding(.top, 14)
-          controls
-            .frame(maxWidth: max(side, 354))
-        }
-        .frame(maxWidth: .infinity)
       }
     }
     .background(SirenTheme.ground)
     .environment(\.colorScheme, .dark)
     .tint(SirenTheme.tint)
+  }
+
+  /// Where the player divides into art on the left and controls on the right. Partly folded, that's
+  /// iPhone Duo's fold. Fully open, its player is almost square, and halves leave more room for the
+  /// art than stacking.
+  private func splitPoint(_ geo: GeometryProxy) -> CGFloat? {
+    if let fold = geo.leadingPanelWidth { return fold }
+    let half = geo.size.width / 2
+    guard geo.topPanelHeight == nil, !isWide(geo.size), half >= 324 else { return nil }
+    return splitSide(geo.size, at: half) > stackedSide(geo.size) ? half : nil
+  }
+
+  private func isWide(_ size: CGSize) -> Bool { size.width > size.height * 1.1 }
+
+  private func splitSide(_ size: CGSize, at x: CGFloat) -> CGFloat { min(size.height - 120, x - 40) }
+
+  private func stackedSide(_ size: CGSize) -> CGFloat { min(size.width - 48, size.height - 400, 720) }
+
+  @ViewBuilder private func recapCard(inset: CGFloat) -> some View {
+    if let recap {
+      SirenRecapCard(recap: recap)
+        .padding(.horizontal, inset)
+        .padding(.top, inset)
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
   }
 
   private var byline: String {

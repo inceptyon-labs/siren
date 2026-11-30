@@ -8,6 +8,7 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - Siren Pro, a one-time purchase shared through Family Sharing, for Send, profiles, book requests, recommendations, and server admin and invites
 - Privacy manifests for the app, the Watch app and the widgets
 - iPhone Duo: partly folded, the player and car mode keep the controls on one side of the fold
+- iPhone Duo: fully open, the player puts larger art beside the controls, and Home starts at the top of the screen
 
 ### Changed
 - Siren's name, icon and alternate icons replace the inherited ones

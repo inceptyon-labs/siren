@@ -28,6 +28,7 @@ struct SirenLivePlayer: View {
       flags: flags,
       voiceRidges: voiceRidges,
       voiceDownload: voiceDownload,
+      recap: recap,
       art: $art
     ) {
       moreMenu
@@ -45,15 +46,6 @@ struct SirenLivePlayer: View {
     .onChange(of: preferences.keepScreenAwakeInPlayer) { _, newValue in
       UIApplication.shared.isIdleTimerDisabled = newValue
     }
-    .overlay(alignment: .top) {
-      if recapsOn, let recap = recaps.pending, recap.bookID == model.id {
-        // Inside the art, which is inset 24 pt and starts 28 pt down.
-        SirenRecapCard(recap: recap)
-          .padding(.horizontal, 36)
-          .padding(.top, 40)
-          .transition(.move(edge: .top).combined(with: .opacity))
-      }
-    }
     .animation(.snappy, value: recaps.pending)
     .modifier(SirenPlayerSheets(model: model))
     .sheet(isPresented: $showingSend) {
@@ -61,6 +53,11 @@ struct SirenLivePlayer: View {
         .presentationDetents([.fraction(0.75), .large])
         .presentationDragIndicator(.visible)
     }
+  }
+
+  private var recap: SirenRecaps.Recap? {
+    guard recapsOn, let recap = recaps.pending, recap.bookID == model.id else { return nil }
+    return recap
   }
 
   /// With Map or Voice print chosen the player opens on it, and the cover is a swipe away.

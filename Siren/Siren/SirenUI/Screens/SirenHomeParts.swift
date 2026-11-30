@@ -28,14 +28,19 @@ struct SirenHomeSection<Content: View>: View {
 
 extension View {
   /// The tab bar already says Home, so the page opens on what you're listening to, not a title.
-  func sirenHomeTitle() -> some View {
-    navigationTitle("Home")
+  @ViewBuilder func sirenHomeTitle() -> some View {
+    let titled = navigationTitle("Home")
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
+    if #available(iOS 18.0, *) {
+      // A clear title view would hold an empty bar open above Home on iPhone Duo.
+      titled.toolbar(removing: .title)
+    } else {
+      titled.toolbar {
         ToolbarItem(placement: .principal) {
           Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
         }
       }
+    }
   }
 }
 
