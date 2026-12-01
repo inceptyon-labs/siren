@@ -1,6 +1,6 @@
 # Siren Privacy Policy
 
-**Last updated: November 28, 2026**
+**Last updated: November 30, 2026**
 
 Siren is an app for listening to audiobooks from your own Audiobookshelf server. It is made by Inceptyon Labs LLC. Siren sends nothing to Inceptyon Labs: no analytics, no ads, no tracking, and no account with us.
 
