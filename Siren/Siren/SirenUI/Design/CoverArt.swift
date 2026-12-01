@@ -761,9 +761,12 @@ struct RevealCover: View {
 
   private func load() async {
     let wash = washes
-    guard let url = book.coverURL,
-      CoverStore.shared.cachedImages(for: url, resolution: resolution, wash: wash) == nil
-    else { return }
+    guard let url = book.coverURL else { return }
+    // Another view may have loaded this cover since `body` last ran, so show it now.
+    if let images = CoverStore.shared.cachedImages(for: url, resolution: resolution, wash: wash) {
+      loaded = (url, wash, images)
+      return
+    }
     let images =
       await CoverStore.shared.images(for: url, resolution: resolution, wash: wash)
       ?? CoverStore.shared.images(for: book.cover, wash: wash)

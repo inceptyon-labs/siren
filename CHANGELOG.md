@@ -21,6 +21,7 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 ### Fixed
 - With larger text, the player's cover shrinks so its bottom row of buttons fits, and the player scrolls if that isn't enough
 - The NFC prompt says what Siren uses it for
+- Covers no longer stay blank when another part of the screen loads them first, as on Home's goal card
 - Library shows its title again
 - On iPhone, including iPhone Duo, Search always shows its search field
 - Home uses one column when two don't fit, as on iPhone Duo in portrait, so nothing runs off the screen
