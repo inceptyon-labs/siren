@@ -2,7 +2,7 @@
 
 # Siren
 
-An Audiobookshelf client for iPhone, iPad and Apple Watch, for a household that shares one server. It plays, downloads and syncs books from your own Audiobookshelf server, and is growing into the rest of the loop: request a book you don't have, see when it arrives, send it to someone in your house, and know what to listen to next.
+An Audiobookshelf client for iPhone, iPad and Apple Watch, for a household that shares one server. It plays, downloads and syncs books from your own Audiobookshelf server. It also requests books you don't have and shows when they arrive, sends a book to someone in your house, and suggests what to listen to next.
 
 Siren is coming to the App Store as **Siren Audiobooks**. Support and the privacy policy are at [inceptyon.io/siren](https://inceptyon.io/siren/support).
 
@@ -16,17 +16,17 @@ An [Audiobookshelf](https://www.audiobookshelf.org) server. iOS and iPadOS 17 or
 
 ## Build it
 
-Xcode 26 or later. Open `Siren/Siren.xcodeproj` and run the `Siren` scheme. Signing uses the Inceptyon Labs team from `Siren/Signing.xcconfig`; put your own team in `Siren/Local.xcconfig` (copy `Local.xcconfig.example`) to build elsewhere.
+Xcode 27.1 or later (the project uses Xcode 27's project format and the iOS 27.1 SDK). Open `Siren/Siren.xcodeproj` and run the `Siren` scheme. Signing uses the Inceptyon Labs team from `Siren/Signing.xcconfig`; put your own team in `Siren/Local.xcconfig` (copy `Local.xcconfig.example`) to build elsewhere.
 
 Debug runs from Xcode use `Siren/Siren.storekit`, so Siren Pro purchases there are local test purchases.
 
-The demo screens open with a launch argument: `-SirenDemo home` (also `home-sarah`, `household`, `library`, `book`, `send`, `request`, `car`, `player-cover`, `player-map`, `player-voice`, `settings-art`, `pro`).
+In Debug builds, the demo screens open with a launch argument: `-SirenDemo home` (also `home-sarah`, `household`, `invite`, `library`, `book`, `send`, `request`, `car`, `player-cover`, `player-map`, `player-voice`, `settings`, `settings-art`, `live-home`, `tour`, `tour-covers`, `tour-player`, `pro`). Release builds don't include them.
 
 Signing in with OpenID Connect needs `siren://oauth` in the server's **Allowed Mobile Redirect URIs** (Settings → Authentication).
 
 ## Layout
 
-- `Siren/`: the Xcode project, with the app, Watch app and widget targets.
+- `Siren/`: the Xcode project, with the app, Watch app, widget and Apple TV targets.
 - `Siren/Siren/SirenUI/`: Siren's new screens.
 - `SirenKit/`: Siren's own logic (ReadMeABook, Audible catalog, server admin, household, recommendations).
 - `API/`, `Models/`, `PlayerIntents/`: packages inherited from upstream.

@@ -1,0 +1,677 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Siren: playback, household services and devices",
+    "output": ".archify/architecture-siren-overview-20261130-211857/siren-overview.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "git@github.com:inceptyon-labs/siren.git",
+      "link_mode": "local-only",
+      "revision": "7f7c68b4f40c756be23e6a31725d013761cec2a3"
+    }
+  },
+  "components": [
+    {
+      "id": "app",
+      "type": "frontend",
+      "label": "Siren app",
+      "sublabel": "SwiftUI screens · CarPlay · prefs",
+      "explanation": "The iPhone app target (Siren/Siren): SirenUI screens and the inherited screens, the CarPlay scene, UserPreferences (iCloud key-value sync), SirenPro (StoreKit) and the iPhone side of WatchConnectivity. Tapping Play calls PlayerManager.setCurrent and play.",
+      "sources": [
+        {
+          "path": "Siren/Siren/Screens/BookDetails/BookDetailsViewModel.swift",
+          "line": 566,
+          "end_line": 592,
+          "label": "Play → PlayerManager"
+        },
+        {
+          "path": "Siren/Siren/CarPlay/CarPlayController.swift",
+          "line": 4,
+          "end_line": 21,
+          "label": "CarPlay scene"
+        },
+        {
+          "path": "Siren/Siren/Services/WatchConnectivityManager.swift",
+          "line": 188,
+          "end_line": 200,
+          "label": "context to Watch"
+        }
+      ],
+      "pos": [
+        850,
+        220
+      ],
+      "size": [
+        200,
+        64
+      ]
+    },
+    {
+      "id": "player",
+      "type": "backend",
+      "label": "Player",
+      "sublabel": "PlayerManager · AVQueuePlayer",
+      "sources": [
+        {
+          "path": "Siren/Siren/Services/PlayerManager.swift",
+          "line": 265,
+          "end_line": 292,
+          "label": "start a book"
+        },
+        {
+          "path": "Siren/Siren/Screens/BookPlayer/BookPlayerModel.swift",
+          "line": 570,
+          "end_line": 596,
+          "label": "ensureSession, syncProgress"
+        },
+        {
+          "path": "Siren/Siren/Screens/BookPlayer/AudioPlayer.swift",
+          "line": 276,
+          "end_line": 287,
+          "label": "stream item per track"
+        }
+      ],
+      "pos": [
+        500,
+        380
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "session",
+      "type": "backend",
+      "label": "SessionManager",
+      "sublabel": "play sessions · progress sync",
+      "sources": [
+        {
+          "path": "Siren/Siren/Services/SessionManager.swift",
+          "line": 62,
+          "end_line": 140,
+          "label": "local or server session"
+        },
+        {
+          "path": "Siren/Siren/Services/SessionManager.swift",
+          "line": 208,
+          "end_line": 222,
+          "label": "save PlaybackSession"
+        },
+        {
+          "path": "Siren/Siren/Services/SessionManager.swift",
+          "line": 364,
+          "end_line": 400,
+          "label": "sync progress"
+        }
+      ],
+      "pos": [
+        500,
+        540
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API package",
+      "sublabel": "Audiobookshelf client",
+      "sources": [
+        {
+          "path": "API/Sources/API/Audiobookshelf.swift",
+          "line": 6,
+          "end_line": 60,
+          "label": "services + bearer headers"
+        },
+        {
+          "path": "API/Sources/API/Services/SessionService.swift",
+          "line": 106,
+          "end_line": 130,
+          "label": "POST /api/items/:id/play"
+        },
+        {
+          "path": "API/Sources/API/Services/AuthenticationService.swift",
+          "line": 6,
+          "end_line": 33,
+          "label": "sign-ins in Keychain"
+        }
+      ],
+      "pos": [
+        850,
+        540
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "sirenkit",
+      "type": "backend",
+      "label": "SirenKit",
+      "sublabel": "Audible · ReadMeABook · Athena",
+      "sources": [
+        {
+          "path": "SirenKit/Sources/SirenKit/AudibleCatalog.swift",
+          "line": 3,
+          "end_line": 62,
+          "label": "every Audible request"
+        },
+        {
+          "path": "SirenKit/Sources/SirenKit/ReadMeABook.swift",
+          "line": 318,
+          "end_line": 355,
+          "label": "ReadMeABook calls"
+        },
+        {
+          "path": "SirenKit/Sources/SirenKit/Athena.swift",
+          "line": 197,
+          "end_line": 242,
+          "label": "Athena picks"
+        }
+      ],
+      "pos": [
+        1180,
+        380
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "App Group store",
+      "sublabel": "SwiftData per server · downloads",
+      "sources": [
+        {
+          "path": "Models/Sources/Models/ModelContextProvider.swift",
+          "line": 64,
+          "end_line": 75,
+          "label": "SwiftData container"
+        },
+        {
+          "path": "Models/Sources/Models/ModelContextProvider.swift",
+          "line": 110,
+          "end_line": 118,
+          "label": "App Group location"
+        },
+        {
+          "path": "Siren/Siren/Services/DownloadManager.swift",
+          "line": 1140,
+          "end_line": 1151,
+          "label": "downloaded files"
+        }
+      ],
+      "pos": [
+        200,
+        540
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "widgets",
+      "type": "frontend",
+      "label": "Widgets",
+      "sublabel": "WidgetKit · Live Activity",
+      "sources": [
+        {
+          "path": "Siren/SirenWidget/SirenWidget.swift",
+          "line": 4,
+          "end_line": 15,
+          "label": "widget bundle"
+        },
+        {
+          "path": "Siren/SirenWidget/SirenWidgetProvider.swift",
+          "line": 51,
+          "end_line": 56,
+          "label": "reads playbackState"
+        },
+        {
+          "path": "PlayerIntents/Sources/PlayerIntents/PausePlaybackIntent.swift",
+          "line": 4,
+          "end_line": 21,
+          "label": "pause button intent"
+        }
+      ],
+      "pos": [
+        500,
+        220
+      ],
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "watch",
+      "type": "frontend",
+      "label": "Watch app",
+      "sublabel": "watchOS · own player",
+      "sources": [
+        {
+          "path": "Siren/Siren Watch App/WatchConnectivityManager.swift",
+          "line": 540,
+          "end_line": 585,
+          "label": "via iPhone or direct"
+        },
+        {
+          "path": "Siren/Siren Watch App/WatchConnectivityManager.swift",
+          "line": 901,
+          "end_line": 923,
+          "label": "sign-in from iPhone"
+        }
+      ],
+      "pos": [
+        500,
+        40
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "abs",
+      "type": "external",
+      "label": "Audiobookshelf",
+      "sublabel": "the user's own server",
+      "sources": [
+        {
+          "path": "API/Sources/API/NetworkService.swift",
+          "line": 320,
+          "end_line": 345,
+          "label": "requests to the server"
+        },
+        {
+          "path": "Models/Sources/Models/Session.swift",
+          "line": 8,
+          "end_line": 21,
+          "label": "/public/session stream URL"
+        }
+      ],
+      "pos": [
+        850,
+        710
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "rmab",
+      "type": "external",
+      "label": "ReadMeABook",
+      "sublabel": "optional · book requests",
+      "sources": [
+        {
+          "path": "SirenKit/Sources/SirenKit/ReadMeABook.swift",
+          "line": 4,
+          "end_line": 22,
+          "label": "client, default :3030"
+        },
+        {
+          "path": "SirenKit/Sources/SirenKit/RequestsAccount.swift",
+          "line": 4,
+          "end_line": 30,
+          "label": "per-profile token"
+        }
+      ],
+      "pos": [
+        1180,
+        710
+      ],
+      "size": [
+        170,
+        60
+      ]
+    },
+    {
+      "id": "athena",
+      "type": "external",
+      "label": "Athena",
+      "sublabel": "optional · self-hosted AI",
+      "sources": [
+        {
+          "path": "SirenKit/Sources/SirenKit/Athena.swift",
+          "line": 4,
+          "end_line": 25,
+          "label": "client, default :8800"
+        },
+        {
+          "path": "SirenKit/Sources/SirenKit/Athena.swift",
+          "line": 51,
+          "end_line": 77,
+          "label": "per-profile permission"
+        }
+      ],
+      "pos": [
+        1480,
+        710
+      ],
+      "size": [
+        170,
+        60
+      ]
+    },
+    {
+      "id": "audible",
+      "type": "external",
+      "label": "Audible catalog",
+      "sublabel": "api.audible.* · no sign-in",
+      "sources": [
+        {
+          "path": "SirenKit/Sources/SirenKit/AudibleCatalog.swift",
+          "line": 53,
+          "end_line": 85,
+          "label": "region hosts"
+        }
+      ],
+      "pos": [
+        1480,
+        382
+      ],
+      "size": [
+        170,
+        60
+      ]
+    },
+    {
+      "id": "storekit",
+      "type": "cloud",
+      "label": "App Store",
+      "sublabel": "StoreKit · Siren Pro",
+      "sources": [
+        {
+          "path": "Siren/Siren/SirenUI/Live/SirenPro.swift",
+          "line": 4,
+          "end_line": 59,
+          "label": "entitlement + product"
+        }
+      ],
+      "pos": [
+        860,
+        40
+      ],
+      "size": [
+        170,
+        60
+      ]
+    },
+    {
+      "id": "icloud",
+      "type": "cloud",
+      "label": "iCloud key-value",
+      "sublabel": "settings sync",
+      "sources": [
+        {
+          "path": "Siren/Siren/Services/UserPreferences/UserPreferences+Cloud.swift",
+          "line": 102,
+          "end_line": 167,
+          "label": "sync to and from iCloud"
+        }
+      ],
+      "pos": [
+        1090,
+        40
+      ],
+      "size": [
+        170,
+        60
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "iPhone",
+      "wraps": [
+        "app",
+        "player",
+        "session",
+        "api",
+        "sirenkit",
+        "store",
+        "widgets"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Household-run servers",
+      "wraps": [
+        "abs",
+        "rmab",
+        "athena"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Apple services",
+      "wraps": [
+        "storekit",
+        "icloud"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "play",
+      "from": "app",
+      "to": "player",
+      "label": "play(book)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ensure-session",
+      "from": "player",
+      "to": "session",
+      "label": "ensureSession · sync",
+      "variant": "emphasis"
+    },
+    {
+      "id": "session-calls",
+      "from": "session",
+      "to": "api",
+      "label": "start · sync · close",
+      "variant": "emphasis"
+    },
+    {
+      "id": "rest",
+      "from": "api",
+      "to": "abs",
+      "label": "HTTPS · bearer",
+      "variant": "emphasis"
+    },
+    {
+      "id": "stream",
+      "from": "player",
+      "to": "abs",
+      "label": "stream tracks",
+      "variant": "emphasis",
+      "fromSide": "left",
+      "toSide": "left",
+      "via": [
+        [
+          120,
+          412
+        ],
+        [
+          120,
+          740
+        ]
+      ],
+      "labelSegment": 0
+    },
+    {
+      "id": "save-session",
+      "from": "session",
+      "to": "store",
+      "label": "save sessions"
+    },
+    {
+      "id": "widget-state",
+      "from": "player",
+      "to": "widgets",
+      "label": "App Group state"
+    },
+    {
+      "id": "browse",
+      "from": "app",
+      "to": "api",
+      "label": "browse library"
+    },
+    {
+      "id": "kit",
+      "from": "app",
+      "to": "sirenkit",
+      "label": "ratings · requests · picks",
+      "fromSide": "right",
+      "toSide": "top"
+    },
+    {
+      "id": "household",
+      "from": "sirenkit",
+      "to": "api",
+      "label": "send · admin"
+    },
+    {
+      "id": "catalog",
+      "from": "sirenkit",
+      "to": "audible",
+      "label": "catalog GET"
+    },
+    {
+      "id": "requests",
+      "from": "sirenkit",
+      "to": "rmab",
+      "label": "Pro · own token"
+    },
+    {
+      "id": "picks",
+      "from": "sirenkit",
+      "to": "athena",
+      "label": "after consent",
+      "variant": "security"
+    },
+    {
+      "id": "pro",
+      "from": "app",
+      "to": "storekit",
+      "label": "Pro entitlement"
+    },
+    {
+      "id": "prefs",
+      "from": "app",
+      "to": "icloud",
+      "label": "if enabled",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "wc-context",
+      "from": "app",
+      "to": "watch",
+      "label": "sign-in · progress"
+    },
+    {
+      "id": "wc-commands",
+      "from": "watch",
+      "to": "app",
+      "label": "start · play"
+    },
+    {
+      "id": "watch-direct",
+      "from": "watch",
+      "to": "abs",
+      "label": "iPhone unreachable",
+      "variant": "dashed",
+      "fromSide": "left",
+      "toSide": "bottom",
+      "via": [
+        [
+          60,
+          70
+        ],
+        [
+          60,
+          812
+        ],
+        [
+          940,
+          812
+        ]
+      ],
+      "labelSegment": 0
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Primary path: play a book",
+      "items": [
+        "Play calls PlayerManager.setCurrent and play (BookDetailsViewModel.swift:566-592).",
+        "SessionManager uses a local session for a downloaded book, otherwise POST /api/items/:id/play (SessionManager.swift:93-134).",
+        "AVQueuePlayer streams <server>/public/session/:id/track/:n, or plays the local file (PlaybackSession.swift:63-69).",
+        "Progress goes to /api/session/:id/sync after 20 s listened and 10 s since the last sync; the session is saved to SwiftData first (SessionManager.swift:364-400)."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Credentials and consent",
+      "items": [
+        "Audiobookshelf sign-ins live in the Keychain; NetworkService adds the bearer token and custom headers (AuthenticationService.swift:6-33).",
+        "Each profile's ReadMeABook token is in the Keychain, this device only; the address is in UserDefaults (RequestsAccount.swift:4-30).",
+        "Athena gets the profile's Audiobookshelf token only after that profile allows the AI service Athena reports; permission is checked again right before sending (Athena.swift:197-234).",
+        "Athena checks that token against its own Audiobookshelf (Athena.swift:4-8)."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Siren Pro gate",
+      "items": [
+        "One StoreKit purchase, com.inceptyon.siren.pro, shared through Family Sharing (SirenPro.swift:4-59).",
+        "Without Pro no ReadMeABook client loads (SirenRequests.swift:19-27), and Home skips recommendations and Athena picks (SirenLiveHome.swift:106-113, 201-210).",
+        "Kids profiles never ask Athena (SirenAthenaPicks.swift:81-102).",
+        "Playing, downloads, sync, CarPlay and the Watch stay free."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Audible catalog",
+      "items": [
+        "Ratings, series and similar books, all through AudibleCatalog.get (AudibleRatings, AudibleSeries, AudibleSimilar, AudibleProduct).",
+        "Undocumented, no sign-in, store chosen by device region.",
+        "Requests go 300 ms apart and pause for a day on 403/429 or 5 server errors in a row (AudibleCatalog.swift:17-51)."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Devices and extensions",
+      "items": [
+        "The iPhone pushes the server sign-in, progress and skip intervals to the Watch as WatchConnectivity context (WatchConnectivityManager.swift:188-200).",
+        "The Watch asks the iPhone to start sessions and play when reachable; otherwise it starts its own session with the server (Watch WatchConnectivityManager.swift:540-585).",
+        "Widgets run as a separate extension and read playbackState from the App Group (WidgetManager.swift:90-101); their buttons run PlayerIntents against PlayerManager (AppDelegate.swift:74-75).",
+        "CarPlay is a scene in the app process that drives PlayerManager (CarPlayCollectionDetails.swift:103)."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Not drawn",
+      "items": [
+        "Downloads: DownloadManager fetches /api/items/:id/file/:ino/download over a background URLSession into the App Group container (DownloadManager.swift:1336-1357, 1440-1462).",
+        "Apple TV target (Siren TV): streaming only, signs in and starts sessions through the API package (TVPlayer.swift:98-107)."
+      ]
+    }
+  ]
+}

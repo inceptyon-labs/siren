@@ -28,3 +28,16 @@ __pycache__/
 /design/logo/contact-sheet.png
 /design/logo/prompts.tsv
 /docs/app-store/
+/docs/scans/
+/docs/app-store-ready/
+
+# Archify diagram output (local, regenerated on demand)
+.archify/
+
+.env
+.beans/
+
+# AI assistant config (local-only)
+CLAUDE.md
+AGENTS.md
+.claude/
