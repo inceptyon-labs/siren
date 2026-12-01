@@ -16,6 +16,7 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - The home screen shows "Siren Books" ("Siren" is taken on the App Store); Siri still answers to "Siren"
 - Links in Settings go to Siren's support page, email and privacy policy
 - Settings links to Siren's source code on GitHub
+- Siren stops asking Audible for a day if Audible refuses its requests or has server errors 5 times in a row
 - Sign-in with OpenID Connect uses `siren://oauth`
 
 ### Fixed
