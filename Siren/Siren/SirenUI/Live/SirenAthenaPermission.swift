@@ -18,10 +18,8 @@ extension View {
           willSave(item, isAllowed)
           // Saying no to an Athena that was never saved leaves nothing to remember.
           if Athena.saved?.url == item.url {
-            Task {
-              await SirenAthenaPicks.shared.share(isAllowed, with: item, provider: provider, profileID: profile.id)
-              onAnswered()
-            }
+            SirenAthenaPicks.shared.share(isAllowed, with: item, provider: provider, profileID: profile.id)
+            onAnswered()
           }
         }
       }

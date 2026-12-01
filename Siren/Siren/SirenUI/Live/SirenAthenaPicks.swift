@@ -62,16 +62,20 @@ final class SirenAthenaPicks {
   private static func cachePrefix(_ serverID: String) -> String { "siren.athena.picks.\(serverID)." }
   private static func cacheKey(_ key: Key) -> String { cachePrefix(key.serverID) + key.libraryID }
 
-  /// Saves this profile's answer. Yes gets new picks; no deletes the saved ones.
-  func share(_ isAllowed: Bool, with athena: Athena, provider: String?, profileID: String) async {
+  /// Saves this profile's answer right away. Yes then gets new picks; no stops any request on its
+  /// way and deletes the saved picks.
+  func share(_ isAllowed: Bool, with athena: Athena, provider: String?, profileID: String) {
     athena.saveSharing(isAllowed, provider: provider, for: profileID)
+    needsPermission = false
     if !isAllowed {
+      running?.cancel()
+      clear()
       let defaults = UserDefaults.standard
       for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.cachePrefix(profileID)) {
         defaults.removeObject(forKey: key)
       }
     }
-    await refresh(force: isAllowed)
+    Task { await refresh(force: isAllowed) }
   }
 
   /// Shows the day's picks, asking Athena when there are none yet, they're a day old, or `force`.
@@ -122,7 +126,9 @@ final class SirenAthenaPicks {
     do {
       let request = await Self.request(library: library)
       guard Self.currentKey == key, !SirenProfiles.shared.isKidsActive else { return }
-      let answer = try await athena.books(request, for: key.serverID)
+      let answer = try await athena.books(request, for: key.serverID) {
+        Self.currentKey == key && !SirenProfiles.shared.isKidsActive
+      }
       // Dropped if they switched profile or said no while it was on its way.
       guard Self.currentKey == key, athena.sharing(for: key.serverID)?.isAllowed == true else { return }
       if let data = try? JSONEncoder().encode(Saved(at: Date(), answer: answer)) {
@@ -135,8 +141,10 @@ final class SirenAthenaPicks {
       needsPermission = athena.sharing(for: key.serverID) == nil
     } catch {
       AppLogger.general.error("Athena picks failed: \(error.localizedDescription)")
-      // Yesterday's picks beat none.
-      if shownKey != key, let saved { await show(saved.answer, library: library, key: key) }
+      // Yesterday's picks beat none, for a profile that still shares.
+      if Self.currentKey == key, athena.sharing(for: key.serverID)?.isAllowed == true, shownKey != key, let saved {
+        await show(saved.answer, library: library, key: key)
+      }
     }
   }
 
@@ -418,7 +426,7 @@ struct SirenAthenaSettingsSection: View {
   private func stopSharing(_ athena: Athena) {
     guard let profileID = authentication.server?.id else { return }
     isSharing = false
-    Task { await self.athena.share(false, with: athena, provider: nil, profileID: profileID) }
+    self.athena.share(false, with: athena, provider: nil, profileID: profileID)
   }
 
   private var parsedURL: URL? {

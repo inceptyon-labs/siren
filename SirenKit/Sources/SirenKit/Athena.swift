@@ -196,9 +196,14 @@ public struct Athena: Sendable, Identifiable {
 
   /// Picks and suggestions for a profile (`POST /v1/books`), if it's still the one signed in. Asks
   /// Athena which AI service it uses first, and throws `PermissionNeeded` without sending anything
-  /// unless the listener allowed that one.
+  /// unless the listener allowed that one. Getting ready takes a while, so permission, the profile
+  /// and `maySend` are checked again right before sending.
   @MainActor
-  public func books(_ body: Request, for profileID: String) async throws -> Answer {
+  public func books(
+    _ body: Request,
+    for profileID: String,
+    maySend: @MainActor () -> Bool
+  ) async throws -> Answer {
     let provider = try await health().provider
     guard let sharing = sharing(for: profileID), sharing.isAllowed else { throw PermissionNeeded() }
     guard sharing.provider == provider else {
@@ -223,6 +228,10 @@ public struct Athena: Sendable, Identifiable {
     request.setValue(token, forHTTPHeaderField: "X-Audiobookshelf-Token")
     request.httpBody = try JSONEncoder().encode(body)
 
+    try Task.checkCancellation()
+    guard let latest = self.sharing(for: profileID), latest.isAllowed, latest.provider == provider,
+      Audiobookshelf.shared.authentication.server?.id == profileID, maySend()
+    else { throw PermissionNeeded() }
     let (data, response) = try await URLSession.shared.data(for: request)
     let status = (response as? HTTPURLResponse)?.statusCode ?? 0
     guard status == 200 else {
