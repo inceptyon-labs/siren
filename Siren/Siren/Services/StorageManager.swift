@@ -139,7 +139,7 @@ final class StorageManager {
     }
 
     dataCache.removeAll()
-    dataCache.flush()
+    await dataCache.flush()
     URLCache.shared.removeAllCachedResponses()
   }
 
