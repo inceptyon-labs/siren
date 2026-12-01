@@ -50,7 +50,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.books</string>
 	<key>NFCReaderUsageDescription</key>
-	<string>Use NFC to read and write data.</string>
+	<string>Siren uses NFC to save a link to your audiobook on a tag, so tapping the tag plays that book.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

@@ -5,6 +5,7 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 ## [Unreleased]
 
 ### Added
+- Siren asks each profile before it shares anything with Athena, after showing what it would share and which AI service Athena uses, when Athena says. It asks again if the address or AI service changes. Kids profiles never share. An invite that adds Athena says so
 - Siren Pro, a one-time purchase shared through Family Sharing, for Send, profiles, book requests, recommendations, and server admin and invites
 - Privacy manifests for the app, the Watch app and the widgets
 - iPhone Duo: partly folded, the player, car mode and the top of Home stay clear of the fold
@@ -18,6 +19,8 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - Sign-in with OpenID Connect uses `siren://oauth`
 
 ### Fixed
+- With larger text, the player's cover shrinks so its bottom row of buttons fits, and the player scrolls if that isn't enough
+- The NFC prompt says what Siren uses it for
 - Library shows its title again
 - On iPhone, including iPhone Duo, Search always shows its search field
 - Home uses one column when two don't fit, as on iPhone Duo in portrait, so nothing runs off the screen
@@ -26,4 +29,5 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - The welcome tour's covers fit on narrow screens
 
 ### Removed
+- Demo screens from release builds
 - Tip jar

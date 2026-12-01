@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import SwiftUI
 
@@ -136,3 +137,4 @@ struct SirenHouseholdView: View {
 #Preview {
   NavigationStack { SirenHouseholdView() }
 }
+#endif

@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 
 /// Server-like shelves with real covers, for checking the live Home without a server.
@@ -73,3 +74,4 @@ extension HomePage.Model {
     ])
   }
 }
+#endif

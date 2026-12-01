@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import SwiftUI
 
@@ -206,3 +207,4 @@ private struct FromSenderShelf: View {
     SirenHomeView(onResume: {}, onOpenBook: { _ in }, onOpenSettings: {})
   }
 }
+#endif

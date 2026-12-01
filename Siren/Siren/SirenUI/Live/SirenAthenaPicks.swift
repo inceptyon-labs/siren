@@ -6,7 +6,8 @@ import SwiftUI
 
 /// Home's AI picks, from the household's Athena: the listener's next books from the library, with
 /// a reason each, and books to request. Each answer costs the household an AI request, so it's kept
-/// for a day per profile and library, and asked again only then or with New Picks.
+/// for a day per profile and library, and asked again only then or with New Picks. Each profile
+/// decides whether to share with Athena, and kids profiles never do.
 @MainActor @Observable
 final class SirenAthenaPicks {
   static let shared = SirenAthenaPicks()
@@ -26,6 +27,9 @@ final class SirenAthenaPicks {
   private(set) var picks: [Pick] = []
   private(set) var suggestions: [Suggestion] = []
   private(set) var isLoading = false
+  /// Athena is connected, but this profile hasn't said whether to share with it, or Athena has
+  /// changed AI service since it agreed.
+  private(set) var needsPermission = false
 
   private struct Key: Equatable {
     let serverID: String
@@ -55,12 +59,34 @@ final class SirenAthenaPicks {
     return Key(serverID: server, libraryID: library)
   }
 
-  private static func cacheKey(_ key: Key) -> String { "siren.athena.picks.\(key.serverID).\(key.libraryID)" }
+  private static func cachePrefix(_ serverID: String) -> String { "siren.athena.picks.\(serverID)." }
+  private static func cacheKey(_ key: Key) -> String { cachePrefix(key.serverID) + key.libraryID }
+
+  /// Saves this profile's answer. Yes gets new picks; no deletes the saved ones.
+  func share(_ isAllowed: Bool, with athena: Athena, provider: String?, profileID: String) async {
+    athena.saveSharing(isAllowed, provider: provider, for: profileID)
+    if !isAllowed {
+      let defaults = UserDefaults.standard
+      for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.cachePrefix(profileID)) {
+        defaults.removeObject(forKey: key)
+      }
+    }
+    await refresh(force: isAllowed)
+  }
 
   /// Shows the day's picks, asking Athena when there are none yet, they're a day old, or `force`.
   func refresh(force: Bool = false) async {
     if let running { await running.value }
-    guard Athena.saved != nil, let key = Self.currentKey else {
+    guard let athena = Athena.saved, let key = Self.currentKey, !SirenProfiles.shared.isKidsActive else {
+      clear()
+      return
+    }
+    guard let sharing = athena.sharing(for: key.serverID) else {
+      clear()
+      needsPermission = true
+      return
+    }
+    guard sharing.isAllowed else {
       clear()
       return
     }
@@ -75,6 +101,7 @@ final class SirenAthenaPicks {
     shownKey = nil
     picks = []
     suggestions = []
+    needsPermission = false
   }
 
   private func load(_ key: Key, force: Bool) async {
@@ -94,12 +121,18 @@ final class SirenAthenaPicks {
     defer { isLoading = false }
     do {
       let request = await Self.request(library: library)
-      let answer = try await athena.books(request)
-      guard Self.currentKey == key else { return }
+      guard Self.currentKey == key, !SirenProfiles.shared.isKidsActive else { return }
+      let answer = try await athena.books(request, for: key.serverID)
+      // Dropped if they switched profile or said no while it was on its way.
+      guard Self.currentKey == key, athena.sharing(for: key.serverID)?.isAllowed == true else { return }
       if let data = try? JSONEncoder().encode(Saved(at: Date(), answer: answer)) {
         UserDefaults.standard.set(data, forKey: cacheKey)
       }
       await show(answer, library: library, key: key)
+    } catch is Athena.PermissionNeeded {
+      guard Self.currentKey == key else { return }
+      clear()
+      needsPermission = athena.sharing(for: key.serverID) == nil
     } catch {
       AppLogger.general.error("Athena picks failed: \(error.localizedDescription)")
       // Yesterday's picks beat none.
@@ -144,9 +177,7 @@ final class SirenAthenaPicks {
       listening: recent.filter { !$0.isFinished && $0.progress > 0 }.compactMap { name($0.libraryItemId) }.prefix(15)
         .map { $0 }
     )
-    // Kids profiles don't request books.
-    let suggest = SirenProfiles.shared.isKidsActive ? 0 : suggestCount
-    return Athena.Request(count: pickCount, books: Array(books), taste: taste, suggest: suggest)
+    return Athena.Request(count: pickCount, books: Array(books), taste: taste, suggest: suggestCount)
   }
 
   private func show(_ answer: Athena.Answer, library: [Book], key: Key) async {
@@ -160,10 +191,6 @@ final class SirenAthenaPicks {
     }
     shownKey = key
 
-    guard !SirenProfiles.shared.isKidsActive else {
-      suggestions = []
-      return
-    }
     let ownedASINs = Set(library.compactMap(\.media.metadata.asin))
     let ownedTitles = Set(library.map { SirenText.matchKey($0.title) })
     var found: [Suggestion] = []
@@ -185,10 +212,29 @@ final class SirenAthenaPicks {
 struct SirenAthenaPicksShelf: View {
   var onOpen: (SirenBook) -> Void
   @State private var athena = SirenAthenaPicks.shared
+  /// The Athena whose sharing is being decided.
+  @State private var asking: Athena?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      if !athena.picks.isEmpty {
+      if athena.needsPermission {
+        SirenHomeSection(title: "Picks for You") {
+          VStack(alignment: .leading, spacing: 12) {
+            Text("Athena can pick your next books. First, see what Siren would share with it.")
+              .font(.subheadline)
+              .foregroundStyle(SirenTheme.ink)
+              .fixedSize(horizontal: false, vertical: true)
+            Button("Review Sharing") { asking = Athena.saved }
+              .buttonStyle(RequestSearchCapsuleStyle(filled: false))
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(16)
+          .background(
+            SirenTheme.raised,
+            in: RoundedRectangle(cornerRadius: SirenTheme.rowRadius, style: .continuous)
+          )
+        }
+      } else if !athena.picks.isEmpty {
         SirenHomeSection(title: "Picks for You") {
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: 14) {
@@ -218,6 +264,7 @@ struct SirenAthenaPicksShelf: View {
         }
       }
     }
+    .sirenAthenaPermission(for: $asking)
   }
 }
 
@@ -297,14 +344,28 @@ struct SirenAthenaSettingsSection: View {
   @State private var connected: URL? = Athena.saved?.url
   @State private var isChecking = false
   @State private var error: String?
+  @State private var athena = SirenAthenaPicks.shared
+  /// The Athena whose sharing is being decided: the saved one, or one about to be.
+  @State private var asking: Athena?
+  @State private var isSharing = false
 
   var body: some View {
     Section {
       if let connected {
         LabeledContent("Athena", value: connected.host() ?? connected.absoluteString)
+        Toggle(
+          "Share My Listening",
+          isOn: Binding(
+            get: { isSharing && !athena.needsPermission },
+            set: { isOn in
+              if isOn { asking = Athena(url: connected) } else { stopSharing(Athena(url: connected)) }
+            }
+          )
+        )
         Button("Remove", role: .destructive) {
           Athena.save(nil)
           self.connected = nil
+          isSharing = false
           Task { await SirenAthenaPicks.shared.refresh() }
         }
       } else {
@@ -330,16 +391,34 @@ struct SirenAthenaSettingsSection: View {
       Text("Picks for You")
     } footer: {
       Text(
-        "Athena, your household's AI companion, picks your next books from the library and suggests ones to request. Use an address that works away from home too."
+        "Athena, your household's AI companion, picks your next books from the library and suggests ones to request. Siren shows you what it would share and asks first, and kids profiles never share. Use an address that works away from home too."
       )
     }
     .listRowBackground(SirenTheme.raised)
+    .sirenAthenaPermission(for: $asking) { athena, isAllowed in
+      // A new Athena is saved only with a yes.
+      if isAllowed, athena.url != Athena.saved?.url { Athena.save(athena.url) }
+    } onAnswered: {
+      syncSharing()
+    }
     .onAppear {
+      syncSharing()
       if address.isEmpty, let server = authentication.server?.baseURL, let suggested = Athena.suggestedURL(near: server)
       {
         address = suggested.absoluteString
       }
     }
+  }
+
+  private func syncSharing() {
+    connected = Athena.saved?.url
+    isSharing = authentication.server.flatMap { Athena.saved?.sharing(for: $0.id) }?.isAllowed ?? false
+  }
+
+  private func stopSharing(_ athena: Athena) {
+    guard let profileID = authentication.server?.id else { return }
+    isSharing = false
+    Task { await self.athena.share(false, with: athena, provider: nil, profileID: profileID) }
   }
 
   private var parsedURL: URL? {
@@ -365,9 +444,7 @@ struct SirenAthenaSettingsSection: View {
           error = String(localized: "Athena needs Audiobookshelf and an AI model set up in its settings first.")
           return
         }
-        Athena.save(url)
-        connected = url
-        await SirenAthenaPicks.shared.refresh(force: true)
+        asking = Athena(url: url)
       } catch {
         self.error = String(localized: "Couldn't reach Athena. \(error.localizedDescription)")
       }

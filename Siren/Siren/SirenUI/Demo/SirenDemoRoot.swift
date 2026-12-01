@@ -1,3 +1,4 @@
+#if DEBUG
 import API
 import Foundation
 import SwiftUI
@@ -33,73 +34,26 @@ enum SirenDemoScreen: String, CaseIterable {
   }
 }
 
-enum PlayerArt: Int, CaseIterable, Identifiable {
-  case cover, map, voice
-  var id: Int { rawValue }
-  var label: LocalizedStringKey {
-    switch self {
-    case .cover: "Cover"
-    case .map: "Map"
-    case .voice: "Voice print"
-    }
-  }
-
-  var detail: LocalizedStringKey {
-    switch self {
-    case .cover: "The cover, large"
-    case .map: "Fog lifts along your route"
-    case .voice: "A ridge for every chapter"
-    }
-  }
-}
-
-enum SirenTab: Hashable { case home, library, household, search }
-
-enum SirenRoute: Hashable {
-  case book(String)
-  case progressArt
-  case profiles
-  case requests
-  case smartPlaylist(UUID)
-}
-
-/// Demo screens with `-SirenDemo`, upstream's screens for podcast libraries, Siren's otherwise.
-struct SirenRootSwitch: View {
-  @ObservedObject private var libraries = Audiobookshelf.shared.libraries
+/// Opens one demo screen. Only Debug builds have these.
+struct SirenDemoScreenView: View {
+  let screen: SirenDemoScreen
 
   var body: some View {
-    root.task { SirenMac.configure() }
-  }
-
-  @ViewBuilder private var root: some View {
-    if let page = SirenDemoScreen.requested?.tourPage {
+    if let page = screen.tourPage {
       SirenTour(ending: .connect, startPage: page)
-    } else if SirenDemoScreen.requested == .liveHome {
+    } else if screen == .liveHome {
       // `-SirenPreviewOffset <points>` shows further down the page, for screenshots.
       Color.clear.overlay(alignment: .top) {
         NavigationStack { SirenLiveHome(preview: .sirenPreview) }
           .frame(height: 3000)
           .offset(y: -UserDefaults.standard.double(forKey: "SirenPreviewOffset"))
       }
-    } else if SirenDemoScreen.requested == .pro {
+    } else if screen == .pro {
       NavigationStack { SirenProPitch() }.tint(SirenTheme.tint)
-    } else if SirenDemoScreen.requested == .settings {
+    } else if screen == .settings {
       SettingsView(model: SettingsViewModel()).tint(SirenTheme.tint)
-    } else if let screen = SirenDemoScreen.requested {
-      SirenDemoRoot(screen: screen)
     } else {
-      Group {
-        if libraries.current?.mediaType == .podcast {
-          ContentView()
-        } else {
-          SirenLiveRoot()
-        }
-      }
-      #if DEBUG
-      .modifier(SirenScreenshotGate())  // SIREN: -SirenScreenshotServer signs in before the app's startup checks
-      #endif
-      // Above both roots, so a podcast library can't skip a profile's Face ID check.
-      .overlay { SirenProfileGate() }
+      SirenDemoRoot(screen: screen)
     }
   }
 }
@@ -245,14 +199,4 @@ struct SirenDemoRoot: View {
     }
   }
 }
-
-extension View {
-  /// Full-page player sheet on iPad; iPhone sheets are already full height.
-  @ViewBuilder func sirenPageSizing() -> some View {
-    if #available(iOS 18.0, *) {
-      presentationSizing(.page)
-    } else {
-      self
-    }
-  }
-}
+#endif

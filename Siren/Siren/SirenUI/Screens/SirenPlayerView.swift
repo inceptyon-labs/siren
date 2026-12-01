@@ -49,6 +49,9 @@ struct SirenPlayerView<MoreMenu: View>: View {
 
   /// Keeps the controls together beside the art, and grows with the text size.
   @ScaledMetric private var splitControlsHeight: CGFloat = 380
+  /// The heights of the controls' two parts, measured, so the stacked art leaves room for them.
+  @State private var mainControlsHeight: CGFloat = 0
+  @State private var utilityRowHeight: CGFloat = 0
 
   var body: some View {
     GeometryReader { geo in
@@ -93,15 +96,20 @@ struct SirenPlayerView<MoreMenu: View>: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
           let side = stackedSide(geo.size)
-          VStack(spacing: 0) {
-            artArea(side: side)
-              .padding(.top, 28)
-            pageDots
-              .padding(.top, 14)
-            controls
-              .frame(maxWidth: max(side, 354))
+          // With very large text the controls can need more than the smallest art leaves.
+          ScrollView {
+            VStack(spacing: 0) {
+              artArea(side: side)
+                .padding(.top, 28)
+              pageDots
+                .padding(.top, 14)
+              controls
+                .frame(maxWidth: max(side, 354))
+            }
+            .frame(maxWidth: .infinity, minHeight: geo.size.height)
           }
-          .frame(maxWidth: .infinity)
+          .scrollBounceBehavior(.basedOnSize)
+          .scrollDisabled(stackedHeight(side) <= geo.size.height)
         }
 
         if let recap {
@@ -127,14 +135,27 @@ struct SirenPlayerView<MoreMenu: View>: View {
     if let fold = geo.leadingPanelWidth { return fold }
     let half = geo.size.width / 2
     guard geo.topPanelHeight == nil, !isWide(geo.size), half >= 324 else { return nil }
-    return splitSide(geo.size, at: half) > stackedSide(geo.size) ? half : nil
+    // Not the measured size: it changes with the layout, which could then flip back and forth.
+    return splitSide(geo.size, at: half) > usualStackedSide(geo.size) ? half : nil
   }
 
   private func isWide(_ size: CGSize) -> Bool { size.width > size.height * 1.1 }
 
   private func splitSide(_ size: CGSize, at x: CGFloat) -> CGFloat { min(size.height - 120, x - 40) }
 
-  private func stackedSide(_ size: CGSize) -> CGFloat { min(size.width - 48, size.height - 400, 720) }
+  private func usualStackedSide(_ size: CGSize) -> CGFloat { min(size.width - 48, size.height - 400, 720) }
+
+  /// The art leaves 400 pt for everything else, or more when larger text needs it, down to 120 pt.
+  private func stackedSide(_ size: CGSize) -> CGFloat {
+    let usual = usualStackedSide(size)
+    return max(min(usual, size.height - stackedHeight(0)), min(usual, 120))
+  }
+
+  /// The stacked layout's height with art this size: 28 pt above it and 8 pt around it, the dots,
+  /// and the controls with at least 12 pt between their parts.
+  private func stackedHeight(_ side: CGFloat) -> CGFloat {
+    side + 36 + (pages.count > 1 ? 21 : 0) + mainControlsHeight + 12 + utilityRowHeight
+  }
 
   private func splitArtTop(_ size: CGSize, at x: CGFloat) -> CGFloat {
     let dots: CGFloat = pages.count > 1 ? 21 : 0
@@ -153,7 +174,28 @@ struct SirenPlayerView<MoreMenu: View>: View {
 
   private var controls: some View {
     VStack(spacing: 0) {
+      mainControls
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          mainControlsHeight = $0
+        }
 
+      Spacer(minLength: 12)
+
+      utilityRow
+        .padding(.horizontal, 20)
+        .padding(.bottom, 8)
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          utilityRowHeight = $0
+        }
+    }
+  }
+
+  private var mainControls: some View {
+    VStack(spacing: 0) {
       VStack(alignment: .leading, spacing: 4) {
         HStack(alignment: .firstTextBaseline) {
           Text(book.title)
@@ -198,12 +240,6 @@ struct SirenPlayerView<MoreMenu: View>: View {
       transport
         .padding(.top, 18)
         .disabled(playback.isLoading)
-
-      Spacer(minLength: 12)
-
-      utilityRow
-        .padding(.horizontal, 20)
-        .padding(.bottom, 8)
     }
   }
 
@@ -271,6 +307,9 @@ struct SirenPlayerView<MoreMenu: View>: View {
       .font(.caption.weight(.medium))
       .monospacedDigit()
       .foregroundStyle(SirenTheme.secondary)
+      // With large text the labels shrink to fit; wrapping would split the times.
+      .lineLimit(1)
+      .minimumScaleFactor(0.5)
     }
   }
 
@@ -356,6 +395,8 @@ struct SirenPlayerView<MoreMenu: View>: View {
         .disabled(book.chapterCount < 2)
     }
     .foregroundStyle(SirenTheme.tint)
+    .lineLimit(1)
+    .minimumScaleFactor(0.5)
     // No bezels on the Mac.
     .buttonStyle(.borderless)
     .frame(minHeight: 44)

@@ -200,11 +200,12 @@ struct SirenLiveHome: View {
 
       // Recommendations are Pro.
       if pro.isUnlocked {
-        // Athena's picks, from the library; with Athena not set up, nothing shows.
-        SirenAthenaPicksShelf { open($0.id) }
-
-        // Requests are off in a kids profile, and these are all books to request.
         if !profiles.isKidsActive {
+          // Athena's picks, from the library, once this profile shares with it. Kids profiles
+          // never do. With Athena not set up, nothing shows.
+          SirenAthenaPicksShelf { open($0.id) }
+
+          // Requests are off in a kids profile, and these are all books to request.
           SirenAthenaSuggestionsShelf { router.homePath.append(SirenRoute.requests) }
           SirenBecauseYouLikedShelf { router.homePath.append(SirenRoute.requests) }
           SirenComingSoonShelf { router.homePath.append(SirenRoute.requests) }

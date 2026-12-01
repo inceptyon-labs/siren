@@ -71,6 +71,13 @@ class DeepLinkManager: ObservableObject {
     importConnection(exportConnection)
   }
 
+  /// SIREN: the Athena a link would add: none when this phone has one already.
+  static func newAthena(in connection: ExportConnection) -> URL? {
+    guard Athena.saved == nil, let url = connection.athenaURL, url.scheme == "https" || url.scheme == "http"
+    else { return nil }
+    return url
+  }
+
   /// The person said yes to a link that signs in.
   func confirmSignIn() {
     guard let exportConnection = pendingSignIn else { return }
@@ -129,11 +136,7 @@ class DeepLinkManager: ObservableObject {
         Audiobookshelf.shared.authentication.updateAlternativeURL(connectionID, url: alternative)
       }
       // SIREN: an invite brings the household's Athena along, unless this phone has one already
-      if Athena.saved == nil, let athena = exportConnection.athenaURL,
-        athena.scheme == "https" || athena.scheme == "http"
-      {
-        Athena.save(athena)
-      }
+      if let athena = Self.newAthena(in: exportConnection) { Athena.save(athena) }
       // SIREN: and Book Requests, with the ReadMeABook account the admin made for them
       if let requests = exportConnection.requests, requests.url.scheme == "https" || requests.url.scheme == "http" {
         let account = RequestsAccount(
@@ -257,9 +260,16 @@ struct DeepLinkHandlerModifier: ViewModifier {
         Button("Sign In") { deepLinkManager.confirmSignIn() }
         Button("Cancel", role: .cancel) { deepLinkManager.pendingSignIn = nil }
       } message: { connection in
-        Text(
-          "This link signs Siren in to \(connection.url.host() ?? connection.url.absoluteString) and switches to that sign-in. Only continue if you know who sent it."
-        )
+        let server = connection.url.host() ?? connection.url.absoluteString
+        if let athena = DeepLinkManager.newAthena(in: connection) {
+          Text(
+            "This link signs Siren in to \(server) and switches to that sign-in. It also adds Athena at \(athena.host() ?? athena.absoluteString) for book picks. Siren asks before it shares anything with Athena. Only continue if you know who sent it."
+          )
+        } else {
+          Text(
+            "This link signs Siren in to \(server) and switches to that sign-in. Only continue if you know who sent it."
+          )
+        }
       }
   }
 }

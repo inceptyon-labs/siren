@@ -4,9 +4,12 @@ import Foundation
 /// A client for Athena, the household's self-hosted AI companion (`inceptyon-labs/athena`). It
 /// picks the listener's next books from their own library and suggests ones to request. Athena
 /// holds the AI key; Siren sends the library and the listener's history, signed in with their own
-/// Audiobookshelf token, which Athena checks against its Audiobookshelf.
-public struct Athena: Sendable {
+/// Audiobookshelf token, which Athena checks against its Audiobookshelf. Nothing is sent until the
+/// listener allows it (see `Sharing`).
+public struct Athena: Sendable, Identifiable {
   public let url: URL
+
+  public var id: URL { url }
 
   public init(url: URL) {
     self.url = url
@@ -30,7 +33,14 @@ public struct Athena: Sendable {
     UserDefaults.standard.string(forKey: urlKey).flatMap(URL.init(string:)).map(Athena.init(url:))
   }
 
+  /// Saves or removes the address. Everyone is asked again about a new or removed one.
   public static func save(_ url: URL?) {
+    if url != saved?.url {
+      let defaults = UserDefaults.standard
+      for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(sharingPrefix) {
+        defaults.removeObject(forKey: key)
+      }
+    }
     if let url {
       UserDefaults.standard.set(url.absoluteString, forKey: urlKey)
     } else {
@@ -38,12 +48,55 @@ public struct Athena: Sendable {
     }
   }
 
+  // MARK: Permission
+
+  /// One listener's answer about sharing with an Athena and the AI service it used at the time.
+  public struct Sharing: Codable, Sendable, Equatable {
+    public let url: URL
+    /// The AI service Athena reported, or nil when it didn't say.
+    public let provider: String?
+    public let isAllowed: Bool
+  }
+
+  private static let sharingPrefix = "siren.athena.sharing."
+
+  /// What this profile (its server ID) answered about this Athena; nil until it's asked.
+  public func sharing(for profileID: String) -> Sharing? {
+    guard let data = UserDefaults.standard.data(forKey: Self.sharingPrefix + profileID),
+      let answer = try? JSONDecoder().decode(Sharing.self, from: data), answer.url == url
+    else { return nil }
+    return answer
+  }
+
+  public func saveSharing(_ isAllowed: Bool, provider: String?, for profileID: String) {
+    let answer = Sharing(url: url, provider: provider, isAllowed: isAllowed)
+    UserDefaults.standard.set(try? JSONEncoder().encode(answer), forKey: Self.sharingPrefix + profileID)
+  }
+
+  /// The listener hasn't allowed sharing with this Athena and the AI service it uses now.
+  public struct PermissionNeeded: Error {}
+
   // MARK: Calls
 
   public struct Health: Decodable, Sendable {
     public let service: String?
     /// Audiobookshelf connected and an AI model set up.
     public let books: Bool?
+    /// The AI service that answers: `anthropic`, `openai`, `gemini`, `xai`, `deepseek` or `local`.
+    public let provider: String?
+
+    /// The AI service's company; nil for a local model, or when Athena doesn't say.
+    public var providerName: String? {
+      switch provider {
+      case "anthropic": "Anthropic"
+      case "openai": "OpenAI"
+      case "gemini": "Google"
+      case "xai": "xAI"
+      case "deepseek": "DeepSeek"
+      case "local": nil
+      default: provider
+      }
+    }
   }
 
   public struct Failure: LocalizedError, Sendable {
@@ -141,10 +194,19 @@ public struct Athena: Sendable {
     public let suggestions: [Suggestion]
   }
 
-  /// Picks and suggestions for the signed-in listener (`POST /v1/books`).
+  /// Picks and suggestions for a profile (`POST /v1/books`), if it's still the one signed in. Asks
+  /// Athena which AI service it uses first, and throws `PermissionNeeded` without sending anything
+  /// unless the listener allowed that one.
   @MainActor
-  public func books(_ body: Request) async throws -> Answer {
-    guard let server = Audiobookshelf.shared.authentication.server else {
+  public func books(_ body: Request, for profileID: String) async throws -> Answer {
+    let provider = try await health().provider
+    guard let sharing = sharing(for: profileID), sharing.isAllowed else { throw PermissionNeeded() }
+    guard sharing.provider == provider else {
+      // Their yes was for another AI service, so it no longer counts.
+      UserDefaults.standard.removeObject(forKey: Self.sharingPrefix + profileID)
+      throw PermissionNeeded()
+    }
+    guard let server = Audiobookshelf.shared.authentication.server, server.id == profileID else {
       throw Failure(status: 401, message: String(localized: "Sign in to Audiobookshelf first."))
     }
     let token: String
