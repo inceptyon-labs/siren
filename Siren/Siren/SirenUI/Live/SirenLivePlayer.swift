@@ -11,6 +11,7 @@ struct SirenLivePlayer: View {
   @AppStorage(SirenSettings.playerArt) private var playerArt: PlayerArt = .cover
   @AppStorage(SirenSettings.voiceBoost) private var voiceBoost = false
   @AppStorage(SirenSettings.trimSilence) private var trimSilence = false
+  @AppStorage(SirenSettings.trimSilenceStrong) private var trimStrong = false
   @AppStorage(SirenSettings.trimSilenceSaved) private var trimSaved = 0.0
   @AppStorage(SirenSettings.recaps) private var recapsOn = true
   @State private var recaps = SirenRecaps.shared
@@ -120,6 +121,17 @@ struct SirenLivePlayer: View {
     SirenPlayback(player: model, preferences: preferences)
   }
 
+  private enum TrimLevel { case off, normal, strong }
+
+  private var trimLevel: Binding<TrimLevel> {
+    Binding {
+      trimSilence ? (trimStrong ? .strong : .normal) : .off
+    } set: {
+      trimSilence = $0 != .off
+      if $0 != .off { trimStrong = $0 == .strong }
+    }
+  }
+
   /// Trim silence only works on downloaded books; once it has saved a minute, it says how much.
   private var trimLabel: String {
     guard trimSaved >= 60 else { return String(localized: "Downloaded books") }
@@ -144,7 +156,14 @@ struct SirenLivePlayer: View {
     Button("Volume", systemImage: "speaker.wave.2") { model.volume.isPresented = true }
     Button("Equalizer", systemImage: "slider.vertical.3") { model.equalizer.isPresented = true }
     Toggle("Voice Boost", systemImage: "person.wave.2", isOn: $voiceBoost)
-    Toggle(isOn: $trimSilence) {
+    Menu {
+      Picker("Trim Silence", selection: trimLevel) {
+        Text("Off").tag(TrimLevel.off)
+        Text("Normal").tag(TrimLevel.normal)
+        Text("Strong").tag(TrimLevel.strong)
+      }
+      .pickerStyle(.inline)
+    } label: {
       Label {
         Text("Trim Silence")
         Text(trimLabel)

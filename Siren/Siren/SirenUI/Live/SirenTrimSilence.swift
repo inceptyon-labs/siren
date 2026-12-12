@@ -4,7 +4,9 @@ import Combine
 /// Trim silence: shortens the long pauses in downloaded books by jumping through them, using the
 /// pauses `SirenAudioScan` finds ahead of where you're listening. A jump restarts the sound after
 /// about 0.16 s (0.9 s while the equalizer or voice boost is on, which run on an audio tap), so only
-/// pauses long enough to come out ahead are trimmed. Streamed books play as they are: the player
+/// pauses long enough to come out ahead are trimmed. Normal leaves a pause about 0.75 s long and
+/// trims pauses from about 1.1 s; Strong leaves about 0.5 s and trims from about 0.6 s, with less
+/// room before the next word. Streamed books play as they are: the player
 /// can't see far enough ahead in them to cut a pause without clipping the next word.
 @MainActor
 final class SirenTrimSilence {
@@ -23,9 +25,17 @@ final class SirenTrimSilence {
   /// Listening time trim silence has saved, in seconds, across every book.
   static var saved: Double { UserDefaults.standard.double(forKey: SirenSettings.trimSilenceSaved) }
 
-  /// Silence kept at the start of a pause, and before the next word, in the book's time.
-  private static let keepStart = 0.3
-  private static let keepEnd = 0.25
+  static var isStrong: Bool { UserDefaults.standard.bool(forKey: SirenSettings.trimSilenceStrong) }
+
+  /// Silence kept at the start of a pause and before the next word (in the book's time), and the
+  /// least a jump must save (in real time).
+  private struct Level {
+    var keepStart: Double
+    var keepEnd: Double
+    var leastSaving: Double
+  }
+  private static let normal = Level(keepStart: 0.3, keepEnd: 0.25, leastSaving: 0.3)
+  private static let strong = Level(keepStart: 0.15, keepEnd: 0.15, leastSaving: 0.15)
   /// How long the sound takes to restart after a jump, without and with an audio tap.
   private static let restart = 0.16
   private static let restartWithTap = 0.9
@@ -67,15 +77,16 @@ final class SirenTrimSilence {
     let time = item.currentTime().seconds
     guard time.isFinite else { return }
     SirenAudioScan.shared.scan(file, from: time)
-    guard let pause = SirenAudioScan.shared.pause(in: file, at: time), time >= pause.lowerBound + Self.keepStart
+    let level = Self.isStrong ? Self.strong : Self.normal
+    guard let pause = SirenAudioScan.shared.pause(in: file, at: time), time >= pause.lowerBound + level.keepStart
     else { return }
     let restart = item.audioMix == nil ? Self.restart : Self.restartWithTap
-    let target = pause.upperBound - Self.keepEnd
+    let target = pause.upperBound - level.keepEnd
     // The jump is in the book's seconds; the restart is real time.
     let rate = Double(max(player.defaultRate, 0.1))
     let jump = target - time
     let saving = jump / rate - restart
-    guard saving >= 0.3 else { return }
+    guard saving >= level.leastSaving else { return }
 
     isJumping = true
     item.seek(to: CMTime(seconds: target, preferredTimescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero) {

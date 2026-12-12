@@ -28,6 +28,8 @@ enum SirenSettings {
   static let voiceBoost = "siren.player.voiceBoost"
   /// Trim silence on the player (downloaded books).
   static let trimSilence = "siren.player.trimSilence"
+  /// Trim silence cuts pauses down further and trims shorter ones.
+  static let trimSilenceStrong = "siren.player.trimSilenceStrong"
   /// Listening time trim silence has saved, in seconds.
   static let trimSilenceSaved = "siren.player.trimSilenceSaved"
   /// "Previously on" recaps when you come back to a book (on unless turned off).
