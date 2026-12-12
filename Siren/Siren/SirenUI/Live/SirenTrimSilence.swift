@@ -3,10 +3,11 @@ import Combine
 
 /// Trim silence: shortens the long pauses in downloaded books by jumping through them, using the
 /// pauses `SirenAudioScan` finds ahead of where you're listening. A jump restarts the sound after
-/// about 0.16 s (0.9 s while the equalizer or voice boost is on, which run on an audio tap), so only
-/// pauses long enough to come out ahead are trimmed. Normal leaves a pause about 0.75 s long and
-/// trims pauses from about 1.1 s; Strong leaves about 0.5 s and trims from about 0.6 s, with less
-/// room before the next word. Streamed books play as they are: the player
+/// about 0.16 s (0.9 s while the equalizer or voice boost is on, which run on an audio tap). That
+/// wait is silent and counts toward the silence kept at the start of the pause, so the jump comes
+/// sooner. Only pauses long enough to come out ahead are trimmed. Normal leaves a pause about 0.6 s
+/// long and Strong about 0.35 s, with less room before the next word; with the equalizer or voice
+/// boost on, about 1.2 s and 1.1 s. Streamed books play as they are: the player
 /// can't see far enough ahead in them to cut a pause without clipping the next word.
 @MainActor
 final class SirenTrimSilence {
@@ -39,6 +40,8 @@ final class SirenTrimSilence {
   /// How long the sound takes to restart after a jump, without and with an audio tap.
   private static let restart = 0.16
   private static let restartWithTap = 0.9
+  /// Silence always kept at the start of a pause, so the last word isn't cut short.
+  private static let leastKeepStart = 0.05
 
   private weak var player: AVQueuePlayer?
   private var timer: Timer?
@@ -78,12 +81,13 @@ final class SirenTrimSilence {
     guard time.isFinite else { return }
     SirenAudioScan.shared.scan(file, from: time)
     let level = Self.isStrong ? Self.strong : Self.normal
-    guard let pause = SirenAudioScan.shared.pause(in: file, at: time), time >= pause.lowerBound + level.keepStart
-    else { return }
     let restart = item.audioMix == nil ? Self.restart : Self.restartWithTap
-    let target = pause.upperBound - level.keepEnd
     // The jump is in the book's seconds; the restart is real time.
     let rate = Double(max(player.defaultRate, 0.1))
+    let keepStart = max(level.keepStart - restart * rate, Self.leastKeepStart)
+    guard let pause = SirenAudioScan.shared.pause(in: file, at: time), time >= pause.lowerBound + keepStart
+    else { return }
+    let target = pause.upperBound - level.keepEnd
     let jump = target - time
     let saving = jump / rate - restart
     guard saving >= level.leastSaving else { return }
