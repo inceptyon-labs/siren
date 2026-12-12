@@ -133,7 +133,11 @@ struct SirenLivePlayer: View {
   }
 
   /// Trim silence only works on downloaded books; once it has saved a minute, it says how much.
+  /// While voice boost or the equalizer is on, it says it trims less: their audio tap takes almost
+  /// a second to restart after each jump, so pauses stay about 1.1 s long.
   private var trimLabel: String {
+    if trimSilence, voiceBoost { return String(localized: "Trims less with Voice Boost on") }
+    if trimSilence, model.equalizer.isEnabled { return String(localized: "Trims less with Equalizer on") }
     guard trimSaved >= 60 else { return String(localized: "Downloaded books") }
     let saved = Duration.seconds(trimSaved).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     return String(localized: "Saved \(saved)")
