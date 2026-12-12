@@ -5,6 +5,15 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 ## [Unreleased]
 
 ### Added
+- Trim Silence has a Strong level, which cuts pauses to about 0.4 s and trims pauses from 0.6 s
+
+### Changed
+- Trim Silence on Normal leaves pauses about 0.6 s long instead of 0.75 s
+- The Trim Silence menu says it trims less while Voice Boost or the Equalizer is on
+
+## [1.0] - 2026-12-01
+
+### Added
 - Siren asks each profile before it shares anything with Athena, after showing what it would share and which AI service Athena uses, when Athena says. It asks again if the address or AI service changes. Kids profiles never share. An invite that adds Athena says so
 - Siren Pro, a one-time purchase shared through Family Sharing, for Send, profiles, book requests, recommendations, and server admin and invites
 - Privacy manifests for the app, the Watch app and the widgets

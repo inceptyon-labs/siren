@@ -18,7 +18,7 @@ import path from "node:path";
 
 const BUNDLE_ID = "com.inceptyon.siren";
 const GROUP = "Inceptyon";
-// ASC_PLATFORMS=TV_OS for the Apple TV build (scripts/testflight.sh --tv).
+// ASC_PLATFORMS=TV_OS for the Apple TV build (scripts/deploy.sh --tv).
 const PLATFORMS = (process.env.ASC_PLATFORMS ?? "IOS").split(",");
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 
