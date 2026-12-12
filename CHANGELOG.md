@@ -4,6 +4,8 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-12
+
 ### Added
 - Trim Silence has a Strong level, which cuts pauses to about 0.4 s and trims pauses from 0.6 s
 
