@@ -17,7 +17,8 @@ set -e
 # widgets, and this script passes one to the TV build. Signing goes through the Apple account signed in to Xcode: with
 # the API key flags, Xcode gets a 401 when it registers Siren's IDs (2026-11-24). The key in .asc.local is for
 # scripts/asc.mjs. Every upload is tagged build/<n> (build/tv/<n>); scripts/whats_new.sh writes "What to Test" from the
-# commits since the last one, and the App Store's What's New from the changelog's [Unreleased] section.
+# commits since the last one, and the App Store's What's New from the changelog's [Unreleased] section. A production
+# release ends with scripts/close-shipped-issues.sh, which comments on and closes the issues it fixes.
 # Env: SIREN_SKIP_WHATS_NEW=1 keeps the existing notes; WHATS_NEW_MODEL picks claude's model (default sonnet).
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -210,6 +211,13 @@ if [ "$LANE" = "release" ]; then
     # 3: the first version, left for the version page.
     set +e; ASC_PLATFORMS="$PLATFORM" node scripts/asc.mjs release "$VERSION" "$BUILD" "$WHATS_NEW"; status=$?; set -e
     [ $status -eq 0 ] || [ $status -eq 3 ] || exit $status
+    # Tell the reporters: comment on the issues this release fixes ("Fixes #N" in a commit), with the version, and
+    # close the open ones. Not for Apple TV, which isn't on the App Store yet.
+    if [ "$TV" = "0" ]; then
+        echo -e "${BLUE}Issues fixed in ${VERSION}${NC}"
+        BUILD="$BUILD" scripts/close-shipped-issues.sh "$VERSION" \
+            "It's on TestFlight now and reaches the App Store once Apple approves it."
+    fi
 fi
 
 echo ""
