@@ -207,11 +207,7 @@ extension SirenPlayback {
       sleep: Self.sleepLabel(model.timer.current),
       canGoPreviousChapter: chapters?.canGoPreviousChapter ?? false,
       canGoNextChapter: chapters?.canGoNextChapter ?? false,
-      onScrub: { value, isDragging in
-        progress.isDragging = isDragging
-        progress.progress = value
-        if !isDragging { progress.onProgressChanged(value) }
-      },
+      onSeek: { progress.onProgressChanged($0) },
       onTogglePlay: model.onTogglePlaybackTapped,
       onSkipBack: { model.onSkipBackwardTapped(seconds: preferences.skipBackwardInterval) },
       onSkipForward: { model.onSkipForwardTapped(seconds: preferences.skipForwardInterval) },

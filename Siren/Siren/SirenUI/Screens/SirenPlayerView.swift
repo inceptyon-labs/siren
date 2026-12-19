@@ -19,8 +19,8 @@ struct SirenPlayback {
   var canGoPreviousChapter = true
   var canGoNextChapter = true
 
-  /// Called while dragging (`true`) and once on release (`false`).
-  var onScrub: (Double, Bool) -> Void = { _, _ in }
+  /// Seeks to a scrubber position: on release, or for a change without a drag.
+  var onSeek: (Double) -> Void = { _ in }
   var onTogglePlay: () -> Void = {}
   var onSkipBack: () -> Void = {}
   var onSkipForward: () -> Void = {}
@@ -52,6 +52,9 @@ struct SirenPlayerView<MoreMenu: View>: View {
   /// The heights of the controls' two parts, measured, so the stacked art leaves room for them.
   @State private var mainControlsHeight: CGFloat = 0
   @State private var utilityRowHeight: CGFloat = 0
+  @State private var isScrubbing = false
+  /// The value the scrubber last wrote, until the player's position catches up.
+  @State private var scrubValue: Double?
 
   var body: some View {
     GeometryReader { geo in
@@ -290,12 +293,25 @@ struct SirenPlayerView<MoreMenu: View>: View {
 
   private var scrubber: some View {
     VStack(spacing: 6) {
+      // The getter must return what the slider just wrote. When it returned the render-time
+      // position instead, the slider stopped reporting the release: no seek, and frozen times (#4).
       Slider(
-        value: Binding(get: { playback.position }, set: { playback.onScrub($0, true) }),
+        value: Binding(
+          get: { scrubValue ?? playback.position },
+          set: { value in
+            scrubValue = value
+            // A write outside a drag (a tap, VoiceOver) seeks at once.
+            if !isScrubbing { playback.onSeek(value) }
+          }
+        ),
         onEditingChanged: { editing in
-          if !editing { playback.onScrub(playback.position, false) }
+          isScrubbing = editing
+          if !editing, let scrubValue { playback.onSeek(scrubValue) }
         }
       )
+      .onChange(of: playback.position) {
+        if !isScrubbing { scrubValue = nil }
+      }
       .tint(SirenTheme.tint)
       HStack {
         Text(playback.elapsed)

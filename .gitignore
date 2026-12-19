@@ -16,6 +16,9 @@ __pycache__/
 
 # App Store Connect API key flags (copied from Ithaca)
 .asc.local
+# Simulator UI test settings and output
+/scripts/ui-test/.uitest.local
+/scripts/ui-test/build/
 /build/
 
 # Internal docs (kept local by repo-tidy)

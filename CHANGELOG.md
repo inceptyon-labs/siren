@@ -4,6 +4,9 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 
 ## [Unreleased]
 
+### Fixed
+- Dragging the player's scrubber seeks again, and the times no longer freeze after a drag
+
 ## [1.0.1] - 2026-12-12
 
 ### Added
