@@ -99,9 +99,10 @@ echo "  2) Patch (bug fix)    -> ${MAJOR}.${MINOR}.$(( PATCH + 1 ))"
 echo "  3) Minor (new feature)-> ${MAJOR}.$(( MINOR + 1 )).0"
 echo "  4) Major              -> $(( MAJOR + 1 )).0.0"
 echo ""
-# From /dev/tty: without a terminal (or with -y) it's option 1.
+# From /dev/tty: without a terminal (or with -y) it's option 1, or option 2 if this version is already released.
 bump_choice=""
-[ "$ASSUME_YES" = "0" ] && { read -r -p "Enter choice [1-4] (default: 1): " bump_choice </dev/tty || bump_choice=""; }
+[ "$LAST_RELEASE" = "v${CURRENT_VERSION}" ] && bump_choice=2
+[ "$ASSUME_YES" = "0" ] && { read -r -p "Enter choice [1-4] (default: ${bump_choice:-1}): " c </dev/tty && [ -n "$c" ] && bump_choice=$c; }
 VERSION="$CURRENT_VERSION"
 case "$bump_choice" in
     2) VERSION="${MAJOR}.${MINOR}.$(( PATCH + 1 ))" ;;
