@@ -7,6 +7,8 @@
 //     Waits for the iOS build (tvOS with ASC_PLATFORMS=TV_OS) with this build number to finish processing (turning off
 //     tester emails for it as soon as it appears), sets "What to Test" on it,
 //     and makes sure the internal group "Inceptyon" exists with every build, so internal testers get each new build.
+//     The build also goes to the external group "External" and into Beta App Review, which uses the Test Information
+//     and review details already set in TestFlight.
 //   asc.mjs release <version> <build> <whats-new.txt>
 //     Finds or creates the version, attaches the build, sets What's New, and submits it for review,
 //     released automatically on approval. The first version only gets its build: it goes in from the version page,
@@ -18,6 +20,7 @@ import path from "node:path";
 
 const BUNDLE_ID = "com.inceptyon.siren";
 const GROUP = "Inceptyon";
+const EXTERNAL = "External";
 // ASC_PLATFORMS=TV_OS for the Apple TV build (scripts/deploy.sh --tv).
 const PLATFORMS = (process.env.ASC_PLATFORMS ?? "IOS").split(",");
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -110,6 +113,23 @@ async function testflight(build, file) {
   const testers = (await api("GET", `v1/betaGroups/${group.id}/betaTesters?limit=100`)).data;
   console.log(`asc: internal group "${GROUP}" has ${testers.length} tester${testers.length === 1 ? "" : "s"}, and gets every build`);
   if (!testers.length) console.log("asc: add App Store Connect users to it in TestFlight to get the build on their devices");
+
+  // External testers get a build once Beta App Review passes it. A failure here only warns: the build is already up.
+  const external = (await api("GET", `v1/betaGroups?filter[app]=${app.id}&filter[name]=${EXTERNAL}`)).data[0];
+  if (!external) return console.log(`asc: no "${EXTERNAL}" group, so no external testing`);
+  for (const platform of PLATFORMS) {
+    try {
+      const b = await processed(app, build, platform);
+      await api("POST", `v1/betaGroups/${external.id}/relationships/builds`, [{ type: "builds", id: b.id }]);
+      const state = (await api("GET", `v1/builds/${b.id}/buildBetaDetail`)).data.attributes.externalBuildState;
+      if (state === "READY_FOR_BETA_SUBMISSION")
+        await api("POST", "v1/betaAppReviewSubmissions", { type: "betaAppReviewSubmissions", relationships: { build: { data: { type: "builds", id: b.id } } } });
+      const now = (await api("GET", `v1/builds/${b.id}/buildBetaDetail`)).data.attributes.externalBuildState;
+      console.log(`asc: ${platform} build ${build} added to "${EXTERNAL}" (${now})`);
+    } catch (e) {
+      console.log(`asc: ⚠ ${platform} build ${build} not sent to "${EXTERNAL}": ${e.message}`);
+    }
+  }
 }
 
 async function release(version, build, file) {
