@@ -9,6 +9,8 @@ import SwiftUI
 ///   out what's already in the library or requested.
 /// - Highly rated in your library: books you have but haven't started, rated 4.5 or more.
 /// - Coming soon: books not out yet in series you've been listening to.
+///
+/// These are Pro. Without it only the first is worked out, for Home's locked shelf.
 @MainActor @Observable
 final class SirenRecommendations {
   static let shared = SirenRecommendations()
@@ -28,6 +30,7 @@ final class SirenRecommendations {
   private struct Key: Equatable {
     let serverID: String?
     let libraryID: String?
+    let isPro: Bool
   }
 
   @ObservationIgnored private var loadedKey: Key?
@@ -47,11 +50,12 @@ final class SirenRecommendations {
   private static var currentKey: Key {
     Key(
       serverID: Audiobookshelf.shared.authentication.server?.id,
-      libraryID: Audiobookshelf.shared.libraries.current?.id
+      libraryID: Audiobookshelf.shared.libraries.current?.id,
+      isPro: SirenPro.shared.isUnlocked
     )
   }
 
-  /// Works them out again when the profile or library changed, an hour has passed, or `force`.
+  /// Works them out again when the profile, library or Pro changed, an hour has passed, or `force`.
   func refresh(force: Bool = false) async {
     // Another profile's books go at once, before waiting on anything.
     clearIfStale()
@@ -98,8 +102,10 @@ final class SirenRecommendations {
     guard Self.currentKey == key else { return }
 
     await loadPicks(library: library, progress: progress, liked: liked, key: key)
-    await loadUnstarted(library: library, progress: progress, key: key)
-    await loadUpcoming(library: library, progress: progress, key: key)
+    if key.isPro {
+      await loadUnstarted(library: library, progress: progress, key: key)
+      await loadUpcoming(library: library, progress: progress, key: key)
+    }
     guard Self.currentKey == key else { return }
     loadedKey = key
     loadedAt = Date()
@@ -264,6 +270,56 @@ struct SirenBecauseYouLikedShelf: View {
       }
     }
     .sirenRequestDialog(for: $selected, onConnect: onConnect)
+  }
+}
+
+/// "Because you liked" without Pro: the first three picks, and what gets the rest.
+struct SirenLockedPicksShelf: View {
+  var onUnlock: () -> Void
+  @State private var recommendations = SirenRecommendations.shared
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if let seed = recommendations.seedTitle, !recommendations.picks.isEmpty {
+        SirenHomeSection(title: "Because you liked \(seed)") {
+          Button(action: onUnlock) {
+            VStack(alignment: .leading, spacing: 14) {
+              HStack(alignment: .top, spacing: 12) {
+                ForEach(recommendations.picks.prefix(3)) { product in
+                  VStack(alignment: .leading, spacing: 6) {
+                    RevealCover(book: SirenBook(audible: product), progress: 0)
+                      .accessibilityHidden(true)
+                    Text(product.title)
+                      .font(SirenType.bookTitle(.footnote))
+                      .foregroundStyle(SirenTheme.ink)
+                      .multilineTextAlignment(.leading)
+                      .lineLimit(2, reservesSpace: true)
+                  }
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                }
+              }
+              HStack(spacing: 8) {
+                Image(systemName: "lock.fill")
+                  .accessibilityHidden(true)
+                Text("See all your picks with Siren Pro")
+                  .multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                  .accessibilityHidden(true)
+              }
+              .font(.subheadline.weight(.semibold))
+              .foregroundStyle(SirenTheme.tint)
+            }
+            .padding(14)
+            .background(SirenTheme.raised, in: RoundedRectangle(cornerRadius: SirenTheme.rowRadius, style: .continuous))
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .frame(maxWidth: 460)
+          .accessibilityElement(children: .combine)
+        }
+      }
+    }
   }
 }
 

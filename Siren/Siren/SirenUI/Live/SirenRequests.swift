@@ -373,6 +373,23 @@ struct SirenRequestsShelf: View {
   }
 }
 
+/// Where a book's request stands, in its row. Not a `Label`: at its ideal size in a list row, that
+/// loses its text and makes the row far too tall.
+struct SirenRequestStatus: View {
+  let text: String
+
+  init(_ text: String) { self.text = text }
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Image(systemName: "checkmark").accessibilityHidden(true)
+      Text(text)
+    }
+    .font(.footnote.weight(.semibold))
+    .foregroundStyle(SirenTheme.secondary)
+  }
+}
+
 /// A catalog result in Search's Request scope.
 struct SirenRequestResultRow: View {
   let result: ReadMeABook.SearchResult
@@ -415,7 +432,6 @@ struct SirenRequestResultRow: View {
           .padding(.top, 2)
         }
         control
-          .fixedSize()
           .padding(.top, 6)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -448,9 +464,7 @@ struct SirenRequestResultRow: View {
         .buttonStyle(RequestSearchCapsuleStyle(filled: false))
         .accessibilityLabel("Open \(result.title) in your library")
     } else if let status = currentStatus, !status.canRequestAgain {
-      Label(status.label(progress: myRequest?.progress ?? 0, releaseDate: result.releaseDate), systemImage: "checkmark")
-        .font(.footnote.weight(.semibold))
-        .foregroundStyle(SirenTheme.secondary)
+      SirenRequestStatus(status.label(progress: myRequest?.progress ?? 0, releaseDate: result.releaseDate))
     } else {
       VStack(alignment: .leading, spacing: 2) {
         Button(action: request) {

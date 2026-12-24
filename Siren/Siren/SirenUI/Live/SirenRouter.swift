@@ -47,6 +47,7 @@ extension View {
       case .progressArt: SirenProgressArtSettingsView()
       case .profiles: SirenProGate { SirenProfilesView() }
       case .requests: SirenProGate { SirenRequestsSettingsView() }
+      case .popular: SirenPopularView()
       case .smartPlaylist(let id): SirenSmartPlaylistView(id: id)
       }
     }

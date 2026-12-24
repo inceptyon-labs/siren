@@ -230,6 +230,8 @@ final class SirenProfiles {
     }
     if isOn { kids.insert(id) } else { kids.remove(id) }
     UserDefaults.standard.set(kids.sorted(), forKey: SirenSettings.kidsProfiles)
+    // Popular Audiobooks may still be open in Search, and it's for all ages.
+    if isKidsActive { SirenRouter.shared.searchPath = NavigationPath() }
   }
 
   /// The book playing and the queue are the previous person's. Close the session under their

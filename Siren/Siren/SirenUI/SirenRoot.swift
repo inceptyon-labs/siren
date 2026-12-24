@@ -28,6 +28,7 @@ enum SirenRoute: Hashable {
   case progressArt
   case profiles
   case requests
+  case popular
   case smartPlaylist(UUID)
 }
 

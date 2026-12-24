@@ -93,7 +93,7 @@ struct SirenLiveHome: View {
     .refreshable {
       sentRefresh += 1
       // Not awaited: a first run asks Audible about the whole library.
-      if pro.isUnlocked { Task { await SirenRecommendations.shared.refresh(force: true) } }
+      Task { await refreshRecommendations(force: true) }
       Task { await SmartPlaylists.shared.syncSaved(force: true) }
       await model.refresh()
       await loadYear()
@@ -103,9 +103,8 @@ struct SirenLiveHome: View {
       sentRefresh += 1
     }
     .task(id: libraries.current?.id) { await loadYear() }
-    .task(id: proKey) {
-      guard pro.isUnlocked else { return }
-      await SirenRecommendations.shared.refresh()
+    .task(id: "\(proKey)|\(profiles.isKidsActive)") {
+      await refreshRecommendations()
     }
     .task(id: proKey) {
       guard pro.isUnlocked else { return }
@@ -138,6 +137,12 @@ struct SirenLiveHome: View {
     .onChange(of: pro.isUnlocked) { _, unlocked in
       if unlocked { showingPro = false }
     }
+  }
+
+  /// Without Pro these fill the locked shelf, which a kids profile doesn't show.
+  private func refreshRecommendations(force: Bool = false) async {
+    guard pro.isUnlocked || !profiles.isKidsActive else { return }
+    await SirenRecommendations.shared.refresh(force: force)
   }
 
   /// Recommendations load when the library changes or Pro turns on.
@@ -198,7 +203,7 @@ struct SirenLiveHome: View {
           .id("\(libraryID)/\(username)")
       }
 
-      // Recommendations are Pro.
+      // Recommendations are Pro; without it, one locked shelf shows what they'd be.
       if pro.isUnlocked {
         if !profiles.isKidsActive {
           // Athena's picks, from the library, once this profile shares with it. Kids profiles
@@ -211,6 +216,8 @@ struct SirenLiveHome: View {
           SirenComingSoonShelf { router.homePath.append(SirenRoute.requests) }
         }
         SirenHighlyRatedShelf { open($0.id) }
+      } else if !profiles.isKidsActive {
+        SirenLockedPicksShelf { showingPro = true }
       }
 
       ForEach(model.sections, id: \.id) { section in

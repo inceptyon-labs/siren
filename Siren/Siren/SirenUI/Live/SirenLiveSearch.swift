@@ -6,7 +6,8 @@ import SwiftUI
 struct SirenLiveSearch: View {
   @StateObject private var model: SearchView.Model = SearchViewModel()
   @State private var requests = SirenRequests.shared
-  @State private var scope: Scope = .library
+  @State private var profiles = SirenProfiles.shared
+  @State private var pickedScope: Scope = .library
   @State private var catalog: [ReadMeABook.SearchResult] = []
   @State private var catalogPage = 1
   /// The query the results on screen came from; More Results pages that one.
@@ -21,16 +22,31 @@ struct SirenLiveSearch: View {
     case library, request
   }
 
+  /// Requests are off in a kids profile, whatever was picked before it became one.
+  private var scope: Scope { profiles.isKidsActive ? .library : pickedScope }
+
   var body: some View {
     List {
-      Section {
-        Picker("Search in", selection: $scope) {
-          Text("In Library").tag(Scope.library)
-          Text("Request").tag(Scope.request)
+      if !profiles.isKidsActive {
+        Section {
+          Picker("Search in", selection: $pickedScope) {
+            Text("In Library").tag(Scope.library)
+            Text("Request").tag(Scope.request)
+          }
+          .pickerStyle(.segmented)
+          .listRowInsets(EdgeInsets())
+          .listRowBackground(Color.clear)
         }
-        .pickerStyle(.segmented)
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
+      }
+      // Not on a kids profile: the lists are for all ages.
+      if model.searchText.isEmpty, !profiles.isKidsActive {
+        Section {
+          NavigationLink(value: SirenRoute.popular) {
+            Label("Popular Audiobooks", systemImage: "chart.bar")
+              .foregroundStyle(SirenTheme.ink)
+          }
+          .listRowBackground(SirenTheme.raised)
+        }
       }
       if scope == .request {
         requestResults

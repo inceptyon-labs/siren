@@ -1,6 +1,6 @@
 # Siren Privacy Policy
 
-**Last updated: November 30, 2026**
+**Last updated: December 24, 2026**
 
 Siren is an app for listening to audiobooks from your own Audiobookshelf server. It is made by Inceptyon Labs LLC. Siren sends nothing to Inceptyon Labs: no analytics, no ads, no tracking, and no account with us.
 
@@ -15,7 +15,8 @@ Siren is an app for listening to audiobooks from your own Audiobookshelf server.
 ## Who Siren talks to
 
 - **Your Audiobookshelf server**, at the address you enter, to browse, stream, download and sync. What your server does with that data is up to you and your server's settings.
-- **Audible's catalog**, for ratings, "more like this" picks and the rest of a series. Siren looks books up by their Audible ID (ASIN), without signing in to anything. Audible sees those IDs and your IP address, not your account or your server. Covers for books from Audible load from Amazon's image servers. Siren isn't affiliated with Audible or Amazon.
+- **Audible's catalog**, for ratings, "more like this" picks and the rest of a series. Siren looks books up by their Audible ID (ASIN), or by title and author for Popular Audiobooks and Athena's suggestions, without signing in to anything. Audible sees those lookups and your IP address, not your account or your server. Covers for books from Audible load from Amazon's image servers. Siren isn't affiliated with Audible or Amazon.
+- **Apple Books' public charts**, when you open Popular Audiobooks. Siren asks for the list for your country and the genre you pick, and sends nothing about you or your library.
 - **ReadMeABook**, if you connect it under Book Requests, at the address you enter, to search for and request books.
 - **Athena**, if you connect it under Book Requests or an invite adds it, and only after you allow it. Siren shows what it would share and which AI service Athena uses, when Athena says, and asks each profile separately. It asks again if the address or the AI service changes. You can stop sharing at any time in Book Requests, and kids profiles never share. Athena is a server you or your household run yourselves ([github.com/inceptyon-labs/athena](https://github.com/inceptyon-labs/athena)) that picks your next books. Once you allow it, Siren sends Athena up to 2,000 books from your library (titles, authors, narrators, series, genres, lengths, years and ratings), which books you liked, finished, started or haven't started, and your Audiobookshelf sign-in so Athena can check it with your server. Athena passes the library and listening details to the AI service set up by whoever runs it, but not your sign-in.
 - **The App Store**, for Siren Pro. The purchase goes through Apple, and Apple handles the payment. Siren reads only whether your Apple Account owns Siren Pro, from StoreKit on your device. Inceptyon Labs receives no payment details or personal information from it.
