@@ -3,13 +3,13 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "Siren: playback, household services and devices",
-    "output": ".archify/architecture-siren-overview-20261130-211857/siren-overview.html",
+    "output": ".archify/architecture-siren-overview-20261224-121952/siren-overview.html",
     "quality_profile": "showcase",
     "locale": "en",
     "repository": {
       "url": "git@github.com:inceptyon-labs/siren.git",
       "link_mode": "local-only",
-      "revision": "7f7c68b4f40c756be23e6a31725d013761cec2a3"
+      "revision": "7e497ce5afa85ffc206fa66b5f9aeb4172c2b8a8"
     }
   },
   "components": [
@@ -387,6 +387,28 @@
       ]
     },
     {
+      "id": "charts",
+      "type": "cloud",
+      "label": "Apple Books charts",
+      "sublabel": "public RSS · no key",
+      "sources": [
+        {
+          "path": "SirenKit/Sources/SirenKit/PopularBooks.swift",
+          "line": 88,
+          "end_line": 131,
+          "label": "top 50, cached a day"
+        }
+      ],
+      "pos": [
+        1320,
+        40
+      ],
+      "size": [
+        170,
+        60
+      ]
+    },
+    {
       "id": "storekit",
       "type": "cloud",
       "label": "App Store",
@@ -459,7 +481,8 @@
       "label": "Apple services",
       "wraps": [
         "storekit",
-        "icloud"
+        "icloud",
+        "charts"
       ]
     }
   ],
@@ -549,6 +572,12 @@
       "from": "sirenkit",
       "to": "audible",
       "label": "catalog GET"
+    },
+    {
+      "id": "popular",
+      "from": "sirenkit",
+      "to": "charts",
+      "label": "top audiobooks"
     },
     {
       "id": "requests",
@@ -641,7 +670,7 @@
       "title": "Siren Pro gate",
       "items": [
         "One StoreKit purchase, com.inceptyon.siren.pro, shared through Family Sharing (SirenPro.swift:4-59).",
-        "Without Pro no ReadMeABook client loads (SirenRequests.swift:19-27), and Home skips recommendations and Athena picks (SirenLiveHome.swift:106-113, 201-210).",
+        "Without Pro no ReadMeABook client loads (SirenRequests.swift:19-27), and Home shows one locked shelf in place of recommendations and Athena picks (SirenLiveHome.swift:106-112, 207-221).",
         "Kids profiles never ask Athena (SirenAthenaPicks.swift:81-102).",
         "Playing, downloads, sync, CarPlay and the Watch stay free."
       ]
@@ -652,6 +681,7 @@
       "items": [
         "Ratings, series and similar books, all through AudibleCatalog.get (AudibleRatings, AudibleSeries, AudibleSimilar, AudibleProduct).",
         "Undocumented, no sign-in, store chosen by device region.",
+        "Popular Audiobooks takes its lists from Apple's charts, then finds each book's Audible listing as its row appears (PopularBooks.swift:88-131, 183-195).",
         "Requests go 300 ms apart and pause for a day on 403/429 or 5 server errors in a row (AudibleCatalog.swift:17-51)."
       ]
     },
