@@ -28,7 +28,7 @@ public struct Athena: Sendable, Identifiable {
 
   private static let urlKey = "siren.athena.url"
 
-  /// The household's Athena, set in Book Requests or brought by an invite.
+  /// The household's Athena, set in Connections or brought by an invite.
   public static var saved: Athena? {
     UserDefaults.standard.string(forKey: urlKey).flatMap(URL.init(string:)).map(Athena.init(url:))
   }

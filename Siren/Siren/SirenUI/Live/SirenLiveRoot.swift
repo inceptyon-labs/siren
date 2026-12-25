@@ -80,7 +80,8 @@ struct SirenLiveRoot: View {
       .onChange(of: libraries.current) { _, _ in
         showingServerList = false
         showingOnboarding = false
-        router.homePath = NavigationPath()
+        // Logging out stays on Connections, to pick another sign-in or add one.
+        if authentication.isAuthenticated { router.homePath = NavigationPath() }
         router.libraryPath = NavigationPath()
         router.searchPath = NavigationPath()
       }

@@ -78,7 +78,7 @@ struct SirenAthenaPermissionView: View {
           Text("When")
         } footer: {
           Text(
-            "Change this any time in Book Requests. Siren asks again if the address or the AI service changes. Kids profiles never share."
+            "Change this any time in Connections, under your profile on Home. Siren asks again if the address or the AI service changes. Kids profiles never share."
           )
         }
       }

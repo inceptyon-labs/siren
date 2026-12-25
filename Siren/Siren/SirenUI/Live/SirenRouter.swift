@@ -1,3 +1,4 @@
+import API
 import SwiftUI
 
 /// Tab and navigation state for the live Siren screens.
@@ -46,7 +47,11 @@ extension View {
       case .book(let id): SirenLiveBookDetail(bookID: id)
       case .progressArt: SirenProgressArtSettingsView()
       case .profiles: SirenProGate { SirenProfilesView() }
+      case .connections: SirenConnectionsView()
+      case .server(let id):
+        ServerView(model: ServerViewModel(server: id.flatMap { Audiobookshelf.shared.authentication.servers[$0] }))
       case .requests: SirenProGate { SirenRequestsSettingsView() }
+      case .athena: SirenProGate { SirenAthenaSettingsView() }
       case .popular: SirenPopularView()
       case .smartPlaylist(let id): SirenSmartPlaylistView(id: id)
       }

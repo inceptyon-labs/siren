@@ -8,7 +8,11 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - Popular Audiobooks, in Search: the top 50 right now, overall or in 18 genres, from Apple Books' lists with Audible's ratings. With ReadMeABook connected, request one from the list; books you have open from it
 - Without Siren Pro, Home shows the first three "Because you liked" picks from your own library
 
+### Changed
+- Connections, under your profile on Home, lists every server Siren uses with its status: Audiobookshelf, ReadMeABook and Athena. It replaces Servers and Book Requests in that menu
+
 ### Fixed
+- The icons in Home's profile menu are visible over dark covers
 - Athena's suggestions show the book with the exact title, not another that starts the same way (*Dune Messiah* for *Dune*)
 - In Search › Request, a book you've already requested shows where the request stands again, in a row of normal height
 - A kids profile can no longer request books from Search. Requests were already off everywhere else in one

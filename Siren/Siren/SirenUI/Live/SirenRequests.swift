@@ -189,8 +189,6 @@ struct SirenRequestsSettingsView: View {
             .labelStyle(.iconOnly)
             .buttonBorderShape(.capsule)
           }
-        } header: {
-          Text("ReadMeABook")
         } footer: {
           VStack(alignment: .leading, spacing: 6) {
             Text(
@@ -223,11 +221,10 @@ struct SirenRequestsSettingsView: View {
           }
         }
       }
-      SirenAthenaSettingsSection()
     }
     .scrollContentBackground(.hidden)
     .background(SirenTheme.ground)
-    .navigationTitle("Book Requests")
+    .navigationTitle("ReadMeABook")
     .navigationBarTitleDisplayMode(.inline)
     .onAppear {
       requests.sync()

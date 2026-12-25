@@ -77,7 +77,7 @@ struct ServerListPage: View {
       }
       .scrollContentBackground(.hidden)
       .background(theme.colors.background.page.ignoresSafeArea())
-      .navigationTitle("Servers")
+      .navigationTitle("Audiobookshelf")  // SIREN: says which servers
       .navigationDestination(item: $model.selected) { model in
         ServerView(model: model)
       }

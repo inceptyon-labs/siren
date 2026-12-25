@@ -465,74 +465,8 @@ struct SirenLiveHome: View {
 
   private var profileMenu: some View {
     Menu {
-      if profiles.profiles.count > 1 {
-        Section("Profiles") {
-          ForEach(profiles.profiles) { profile in
-            Button {
-              Task { await profiles.switchTo(profile.id) }
-            } label: {
-              if profile.id == profiles.activeID {
-                Label(profile.name, systemImage: "checkmark")
-              } else {
-                Text(profile.name)
-              }
-              Text(profile.server)
-            }
-          }
-        }
-      }
-      if profiles.isKidsActive, let id = profiles.activeID {
-        Section {
-          Button("Leave Kids Profile…", systemImage: "lock.open") {
-            Task { await profiles.setKids(false, for: id) }
-          }
-        }
-      }
-      if !profiles.isKidsActive {
-        if model.availableLibraries.count > 1 {
-          Picker(
-            "Library",
-            selection: Binding(
-              get: { libraries.current?.id ?? "" },
-              set: { model.onLibrarySelected($0) }
-            )
-          ) {
-            ForEach(model.availableLibraries) { library in
-              Text(library.name).tag(library.id)
-            }
-          }
-        }
-        Section {
-          Button("Progress Art & Goal", systemImage: "paintbrush.pointed") {
-            router.homePath.append(SirenRoute.progressArt)
-          }
-          Button("Listening Stats", systemImage: "chart.bar") {
-            router.homePath.append(NavigationDestination.stats)
-          }
-          Button("Downloads", systemImage: "arrow.down.circle") {
-            router.homePath.append(NavigationDestination.offline)
-          }
-          Button("Book Requests", systemImage: "tray.and.arrow.down") {
-            router.homePath.append(SirenRoute.requests)
-          }
-        }
-        if isAdmin {
-          Section {
-            Button("Invite to Siren…", systemImage: "qrcode") { showingInvite = true }
-            Button("Server Admin", systemImage: "wrench.and.screwdriver") { showingAdmin = true }
-          }
-        }
-        if !pro.isUnlocked {
-          Section {
-            Button("Siren Pro", systemImage: "sparkles") { showingPro = true }
-          }
-        }
-        Section {
-          Button("Servers", systemImage: "server.rack") { showingServerList = true }
-          Button("Profiles…", systemImage: "person.2") { router.homePath.append(SirenRoute.profiles) }
-          Button("Settings", systemImage: "gearshape") { showingSettings = true }
-        }
-      }
+      // The plate's color is only for the button; on the menu it hides the icons.
+      Group { menuItems }.tint(.primary)
     } label: {
       // An image with a title: iPhone Duo's side bar doesn't take custom views.
       Label {
@@ -542,6 +476,80 @@ struct SirenLiveHome: View {
       }
     }
     .tint(plate)
+  }
+
+  @ViewBuilder private var menuItems: some View {
+    if profiles.profiles.count > 1 {
+      Section("Profiles") {
+        ForEach(profiles.profiles) { profile in
+          Button {
+            Task { await profiles.switchTo(profile.id) }
+          } label: {
+            if profile.id == profiles.activeID {
+              Label(profile.name, systemImage: "checkmark")
+            } else {
+              Text(profile.name)
+            }
+            Text(profile.server)
+          }
+        }
+      }
+    }
+    if profiles.isKidsActive, let id = profiles.activeID {
+      Section {
+        Button("Leave Kids Profile…", systemImage: "lock.open") {
+          Task { await profiles.setKids(false, for: id) }
+        }
+      }
+    }
+    if !profiles.isKidsActive {
+      if model.availableLibraries.count > 1 {
+        Picker(
+          "Library",
+          selection: Binding(
+            get: { libraries.current?.id ?? "" },
+            set: { model.onLibrarySelected($0) }
+          )
+        ) {
+          ForEach(model.availableLibraries) { library in
+            Text(library.name).tag(library.id)
+          }
+        }
+      }
+      Section {
+        Button("Progress Art & Goal", systemImage: "paintbrush.pointed") {
+          router.homePath.append(SirenRoute.progressArt)
+        }
+        Button("Listening Stats", systemImage: "chart.bar") {
+          router.homePath.append(NavigationDestination.stats)
+        }
+        Button("Downloads", systemImage: "arrow.down.circle") {
+          router.homePath.append(NavigationDestination.offline)
+        }
+      }
+      if isAdmin {
+        Section("Audiobookshelf Server") {
+          Button("Invite to Siren…", systemImage: "qrcode") { showingInvite = true }
+          Button("Server Admin", systemImage: "wrench.and.screwdriver") { showingAdmin = true }
+        }
+      }
+      if !pro.isUnlocked {
+        Section {
+          Button("Siren Pro", systemImage: "sparkles") { showingPro = true }
+        }
+      }
+      Section {
+        Button {
+          router.homePath.append(SirenRoute.connections)
+        } label: {
+          Text("Connections")
+          Text("Audiobookshelf & more")
+          Image(systemName: "server.rack")
+        }
+        Button("Profiles…", systemImage: "person.2") { router.homePath.append(SirenRoute.profiles) }
+        Button("Settings", systemImage: "gearshape") { showingSettings = true }
+      }
+    }
   }
 
   /// Household plates: the server admin is slate, other listeners plum, until Phase 2 lets

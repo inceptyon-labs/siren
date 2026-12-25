@@ -345,8 +345,8 @@ struct SirenReasonCard: View {
   }
 }
 
-/// Book Requests' Athena section: the household's Athena address, for Picks for You.
-struct SirenAthenaSettingsSection: View {
+/// The household's Athena address and whether this profile shares with it, for Picks for You.
+struct SirenAthenaSettingsView: View {
   @ObservedObject private var authentication = Audiobookshelf.shared.authentication
   @State private var address = ""
   @State private var connected: URL? = Athena.saved?.url
@@ -358,9 +358,17 @@ struct SirenAthenaSettingsSection: View {
   @State private var isSharing = false
 
   var body: some View {
+    Form { settings }
+      .scrollContentBackground(.hidden)
+      .background(SirenTheme.ground)
+      .navigationTitle("Athena")
+      .navigationBarTitleDisplayMode(.inline)
+  }
+
+  private var settings: some View {
     Section {
       if let connected {
-        LabeledContent("Athena", value: connected.host() ?? connected.absoluteString)
+        LabeledContent("Address", value: connected.host() ?? connected.absoluteString)
         Toggle(
           "Share My Listening",
           isOn: Binding(

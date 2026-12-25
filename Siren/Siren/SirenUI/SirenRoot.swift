@@ -27,7 +27,11 @@ enum SirenRoute: Hashable {
   case book(String)
   case progressArt
   case profiles
+  case connections
+  /// An Audiobookshelf sign-in by server ID; nil adds one.
+  case server(String?)
   case requests
+  case athena
   case popular
   case smartPlaylist(UUID)
 }

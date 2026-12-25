@@ -88,7 +88,7 @@ struct ServerView: View {
     }
     .scrollContentBackground(.hidden)
     .background(theme.colors.background.page.ignoresSafeArea())
-    .navigationTitle("Server")
+    .navigationTitle("Audiobookshelf")  // SIREN: says which server
     .alert("Scan Local Network", isPresented: $model.showDiscoveryPortAlert) {
       TextField("Discovery Port", text: $model.discoveryPort)
         .keyboardType(.numberPad)
