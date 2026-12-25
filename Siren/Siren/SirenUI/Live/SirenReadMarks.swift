@@ -179,9 +179,9 @@ extension View {
 
   /// The same for a card on a shelf. While held it gets a background, so its title doesn't run into
   /// the shelf behind it.
-  func sirenReadCardMenu(_ key: SirenReadKey) -> some View {
+  func sirenReadCardMenu(_ key: SirenReadKey, canMark: Bool = true) -> some View {
     contextMenu {
-      SirenReadMenuItems(key: key, canMark: true)
+      SirenReadMenuItems(key: key, canMark: canMark)
     } preview: {
       padding(14).background(SirenTheme.raised)
     }

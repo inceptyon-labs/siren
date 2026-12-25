@@ -19,6 +19,7 @@ struct SirenLiveBookDetail: View {
   @State private var audibleSeries: AudibleSeriesList?
   @State private var requesting: AudibleSeriesList.Book?
   @State private var profiles = SirenProfiles.shared
+  @State private var marks = SirenReadMarks.shared
   @ObservedObject private var authentication = Audiobookshelf.shared.authentication
 
   private let coverSide: CGFloat = 220
@@ -92,6 +93,7 @@ struct SirenLiveBookDetail: View {
       }
       ownedSeries = await SirenSeriesResolver.owned(seriesID: series.id, name: series.name, libraryID: model.libraryID)
     }
+    .task { await marks.load() }
     .task(id: model.bookID) { isLiked = (try? await Likes.likedIDs())?.contains(model.bookID) }
     .task(id: model.asin) {
       if let asin = model.asin { await AudibleRatings.shared.load([asin]) }
@@ -359,9 +361,10 @@ struct SirenLiveBookDetail: View {
         seriesTile(item)
       } else {
         NavigationLink(value: NavigationDestination.book(id: item.id)) {
-          seriesTile(item)
+          seriesTile(marks.applied(to: item))
         }
         .buttonStyle(.plain)
+        .sirenReadCardMenu(item.readKey, canMark: false)
       }
       Text(seriesStatus(item))
         .font(item.isStarted && !item.isFinished ? Font.caption.weight(.semibold) : Font.caption)
@@ -371,15 +374,18 @@ struct SirenLiveBookDetail: View {
     .frame(width: seriesCoverSide, alignment: .leading)
   }
 
-  /// A book in the series the library doesn't have: tap to request it.
+  /// A book in the series the library doesn't have: tap to request it, or press and hold to mark it
+  /// as already read.
   private func audibleSeriesItem(_ member: AudibleSeriesList.Book) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
+    let item = marks.applied(to: SirenBook(audible: member.product))
+    return VStack(alignment: .leading, spacing: 6) {
       Button {
         requesting = member
       } label: {
-        seriesTile(SirenBook(audible: member.product))
+        seriesTile(item)
       }
       .buttonStyle(.plain)
+      .sirenReadCardMenu(item.readKey, canMark: !member.isUpcoming)
       // Requests are off in a kids profile.
       .allowsHitTesting(!profiles.isKidsActive)
       .accessibilityLabel("\(member.product.title), book \(member.sequence), not in your library")
@@ -394,6 +400,7 @@ struct SirenLiveBookDetail: View {
     if let request = SirenRequests.shared.liveRequest(asin: member.product.asin) {
       return request.status.label(progress: request.progress, releaseDate: request.releaseDate)
     }
+    if marks.isRead(SirenBook(audible: member.product).readKey) { return String(localized: "Read") }
     return member.outLabel ?? String(localized: "Not in library")
   }
 
@@ -408,6 +415,7 @@ struct SirenLiveBookDetail: View {
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
     }
+    .frame(width: seriesCoverSide, alignment: .leading)
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(item.seriesIndex.map { "\(item.title), book \($0)" } ?? item.title)
@@ -416,6 +424,7 @@ struct SirenLiveBookDetail: View {
   private func seriesStatus(_ item: SirenBook) -> String {
     if item.id == model.bookID { return "This book" }
     if item.isFinished { return "Finished" }
+    if marks.isRead(item.readKey) { return "Read" }
     if item.isStarted { return "\(Int((item.progress * 100).rounded()))% listened" }
     return "Not started"
   }

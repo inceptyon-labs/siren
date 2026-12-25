@@ -16,6 +16,13 @@ enum SirenSeriesEntry: Identifiable {
     }
   }
 
+  var book: SirenBook {
+    switch self {
+    case .owned(let book, _): book
+    case .audible(let member): SirenBook(audible: member.product)
+    }
+  }
+
   /// Merges the library's books in a series with Audible's list of it, in Audible's order. A
   /// library book matches an Audible one by ASIN, then title, then position; library books
   /// Audible doesn't list keep their own position.
@@ -176,18 +183,20 @@ struct SirenNextInSeriesCard: View {
   var onPlay: () -> Void = {}
   var onRequest: (AudibleSeriesList.Book) -> Void
   @State private var requests = SirenRequests.shared
+  @State private var marks = SirenReadMarks.shared
 
-  private var book: SirenBook {
-    switch next {
-    case .owned(let book, _): book
-    case .audible(let member): SirenBook(audible: member.product)
-    }
+  private var isRead: Bool { marks.isRead(next.book.readKey) }
+
+  /// Marking a book as read is off in a kids profile, like requests, and for one that isn't out.
+  private var canMark: Bool {
+    guard canRequest, case .audible(let member) = next else { return false }
+    return !member.isUpcoming
   }
 
   var body: some View {
-    let book = book
+    let book = marks.applied(to: next.book)
     HStack(spacing: 12) {
-      RevealCover(book: book, progress: book.inLibrary ? book.progress : 0, cornerRadius: 4, shadow: false)
+      RevealCover(book: book, cornerRadius: 4, shadow: false)
         .frame(width: 56, height: 56)
       VStack(alignment: .leading, spacing: 2) {
         Text("Next in \(seriesName)")
@@ -207,6 +216,11 @@ struct SirenNextInSeriesCard: View {
     }
     .padding(12)
     .background(SirenTheme.raised, in: RoundedRectangle(cornerRadius: SirenTheme.rowRadius, style: .continuous))
+    .contentShape(
+      .contextMenuPreview,
+      RoundedRectangle(cornerRadius: SirenTheme.rowRadius, style: .continuous)
+    )
+    .sirenReadMenu(book.readKey, canMark: canMark)
   }
 
   private var detail: String {
@@ -218,6 +232,7 @@ struct SirenNextInSeriesCard: View {
       if let request = requests.liveRequest(asin: member.product.asin) {
         return request.status.label(progress: request.progress, releaseDate: request.releaseDate)
       }
+      if isRead { return String(localized: "Read") }
       return member.outLabel ?? String(localized: "Not in your library")
     }
   }
@@ -232,7 +247,7 @@ struct SirenNextInSeriesCard: View {
       .buttonStyle(RequestSearchCapsuleStyle(filled: true))
       .accessibilityLabel("Play \(book.title)")
     case .audible(let member):
-      if canRequest, requests.liveRequest(asin: member.product.asin) == nil {
+      if canRequest, !isRead, requests.liveRequest(asin: member.product.asin) == nil {
         Button("Request") { onRequest(member) }
           .buttonStyle(RequestSearchCapsuleStyle(filled: !member.isUpcoming))
           .accessibilityLabel("Request \(member.product.title)")
@@ -278,10 +293,11 @@ enum SirenSeriesResolver {
     return sequence.isEmpty ? nil : String(sequence)
   }
 
-  /// The next place after this book you haven't finished, owned or not.
+  /// The next place after this book you haven't finished or marked as read, owned or not.
   static func next(after bookID: String, in entries: [SirenSeriesEntry]) -> SirenSeriesEntry? {
     guard let index = entries.firstIndex(where: { $0.id == bookID }) else { return nil }
     return entries[(index + 1)...].first { entry in
+      if SirenReadMarks.shared.isRead(entry.book.readKey) { return false }
       if case .owned(let book, let isNumbered) = entry { return isNumbered && !book.isFinished }
       return true
     }
@@ -310,6 +326,7 @@ final class SirenEndOfBook {
     let profile = SirenProfiles.shared.activeID
     let library = Audiobookshelf.shared.libraries.current?.id
     Task {
+      await SirenReadMarks.shared.load()
       guard let found = await SirenSeriesResolver.entries(bookID: bookID),
         let next = SirenSeriesResolver.next(after: bookID, in: found.entries)
       else { return }

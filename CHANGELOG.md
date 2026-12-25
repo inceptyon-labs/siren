@@ -6,7 +6,7 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 
 ### Added
 - Popular Audiobooks, in Search: the top 50 right now, overall or in 18 genres, from Apple Books' lists with Audible's ratings. With ReadMeABook connected, request one from the list; books you have open from it. For a book Audible sells under another title, Find searches for it, and the one you request takes its place on the list
-- Already Read: press and hold a book in Popular Audiobooks, Search › Request or Home's recommendations to mark one you read somewhere else. Its cover turns full color, it says Read instead of Request, and it's no longer recommended. Each profile has its own marks, kept in iCloud. They don't change anything on Audiobookshelf
+- Already Read: press and hold a book in Popular Audiobooks, Search › Request, Home's recommendations or a book's series list to mark one you read somewhere else. Its cover turns full color, it says Read instead of Request, it's no longer recommended, and Next in Series skips it. Each profile has its own marks, kept in iCloud. They don't change anything on Audiobookshelf
 - In Popular Audiobooks, the covers of books in your library are inked in as far as you've listened
 - Without Siren Pro, Home shows the first three "Because you liked" picks from your own library
 
