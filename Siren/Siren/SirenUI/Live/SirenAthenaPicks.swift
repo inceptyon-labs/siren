@@ -201,13 +201,15 @@ final class SirenAthenaPicks {
 
     let ownedASINs = Set(library.compactMap(\.media.metadata.asin))
     let ownedTitles = Set(library.map { SirenText.matchKey($0.title) })
+    await SirenReadMarks.shared.load()
     var found: [Suggestion] = []
     for suggestion in answer.suggestions {
       guard let product = await AudibleProducts.find(title: suggestion.title, author: suggestion.author),
         Self.currentKey == key
       else { continue }
       guard !ownedASINs.contains(product.asin), !ownedTitles.contains(SirenText.matchKey(product.title)),
-        !found.contains(where: { $0.id == product.asin })
+        !found.contains(where: { $0.id == product.asin }),
+        !SirenReadMarks.shared.isRead(SirenBook(audible: product).readKey)
       else { continue }
       found.append(Suggestion(product: product, reason: suggestion.reason))
     }
@@ -282,6 +284,7 @@ struct SirenAthenaSuggestionsShelf: View {
   var onConnect: () -> Void
   @State private var athena = SirenAthenaPicks.shared
   @State private var requests = SirenRequests.shared
+  @State private var marks = SirenReadMarks.shared
   @State private var selected: AudibleProduct?
 
   var body: some View {
@@ -291,16 +294,19 @@ struct SirenAthenaSuggestionsShelf: View {
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: 14) {
               ForEach(athena.suggestions) { suggestion in
+                let book = marks.applied(to: SirenBook(audible: suggestion.product))
                 Button {
                   selected = suggestion.product
                 } label: {
                   SirenReasonCard(
-                    book: SirenBook(audible: suggestion.product),
+                    book: book,
                     reason: suggestion.reason,
-                    caption: requests.liveRequest(asin: suggestion.product.asin) != nil ? "Requested" : nil
+                    caption: requests.liveRequest(asin: suggestion.product.asin) != nil
+                      ? "Requested" : book.isFinished ? "Read" : nil
                   )
                 }
                 .buttonStyle(.plain)
+                .sirenReadCardMenu(book.readKey)
               }
             }
           }
@@ -321,7 +327,7 @@ struct SirenReasonCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      RevealCover(book: book, progress: 0)
+      RevealCover(book: book)
         .frame(width: side, height: side)
       Text(book.title)
         .font(SirenType.bookTitle(.footnote))

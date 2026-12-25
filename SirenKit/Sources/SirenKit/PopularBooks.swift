@@ -14,6 +14,9 @@ public final class PopularBooks {
     public let id: String
     public let title: String
     public let author: String
+
+    /// What to search Audible for when `match` finds nothing.
+    @MainActor public var searchText: String { AudibleProducts.searchText(title: title, author: author) }
   }
 
   public struct Chart: Codable, Sendable {
@@ -181,17 +184,29 @@ public final class PopularBooks {
   // MARK: Audible
 
   /// Finds a book on Audible, into `products`. Call it as each row appears, so a list only asks
-  /// about the books someone scrolls to.
-  public func match(_ entry: Entry) async {
-    if let match = saved.matches[entry.id], Date().timeIntervalSince(match.fetched) < Self.matchAge { return }
+  /// about the books someone scrolls to. False when Audible couldn't be reached.
+  public func match(_ entry: Entry) async -> Bool {
+    if let match = saved.matches[entry.id], Date().timeIntervalSince(match.fetched) < Self.matchAge {
+      return true
+    }
     do {
       let product = try await AudibleProducts.match(title: entry.title, author: entry.author)
       saved.matches[entry.id] = Match(product: product, fetched: Date())
       products[entry.id] = product
       scheduleSave()
+      return true
     } catch {
       // Not cached, so the row asks again the next time it appears.
+      return false
     }
+  }
+
+  /// Takes the Audible book someone picked for an entry that had no match.
+  public func match(_ entry: Entry, asin: String) async {
+    guard let product = await AudibleProducts.lookup([asin])?.first else { return }
+    saved.matches[entry.id] = Match(product: product, fetched: Date())
+    products[entry.id] = product
+    scheduleSave()
   }
 
   /// Saves a second after the last change, so scrolling a list writes the file once or twice.

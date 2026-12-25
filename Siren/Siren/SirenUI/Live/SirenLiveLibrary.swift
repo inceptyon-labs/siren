@@ -63,7 +63,10 @@ struct SirenLiveLibrary: View {
     .modifier(UnderLibraryTitle { scopePicker })
     .background(SirenTheme.ground)
     .navigationTitle("Library")
-    .navigationBarTitleDisplayMode(.large)
+    // A large title slides under the pinned picker when pulled down. It also shakes the screen when the
+    // list is barely longer than it: collapsing moves the picker, which changes how far the list
+    // scrolls, which brings the title back.
+    .navigationBarTitleDisplayMode(.inline)
   }
 
   private var scopePicker: some View {
@@ -178,8 +181,7 @@ struct SirenLiveLibrary: View {
   }
 }
 
-/// Pins `bar` under the navigation bar. A background that runs up behind the navigation bar would
-/// cover the large title.
+/// Pins `bar` under the navigation bar.
 private struct UnderLibraryTitle<Bar: View>: ViewModifier {
   @ViewBuilder var bar: Bar
 

@@ -53,6 +53,7 @@ extension View {
       case .requests: SirenProGate { SirenRequestsSettingsView() }
       case .athena: SirenProGate { SirenAthenaSettingsView() }
       case .popular: SirenPopularView()
+      case .findPopular(let entry): SirenLiveSearch(finding: entry)
       case .smartPlaylist(let id): SirenSmartPlaylistView(id: id)
       }
     }

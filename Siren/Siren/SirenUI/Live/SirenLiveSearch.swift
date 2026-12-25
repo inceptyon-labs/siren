@@ -4,10 +4,12 @@ import SwiftUI
 /// Search bound to upstream's `SearchViewModel`: books first, then series, authors, narrators,
 /// genres and tags.
 struct SirenLiveSearch: View {
-  @StateObject private var model: SearchView.Model = SearchViewModel()
+  /// The popular book this was opened to find, in the Request scope; nil for the Search tab.
+  private let finding: PopularBooks.Entry?
+  @StateObject private var model: SearchView.Model
   @State private var requests = SirenRequests.shared
   @State private var profiles = SirenProfiles.shared
-  @State private var pickedScope: Scope = .library
+  @State private var pickedScope: Scope
   @State private var catalog: [ReadMeABook.SearchResult] = []
   @State private var catalogPage = 1
   /// The query the results on screen came from; More Results pages that one.
@@ -20,6 +22,18 @@ struct SirenLiveSearch: View {
 
   private enum Scope: Hashable {
     case library, request
+  }
+
+  init(finding: PopularBooks.Entry? = nil) {
+    self.finding = finding
+    _pickedScope = State(initialValue: finding == nil ? .library : .request)
+    _model = StateObject(
+      wrappedValue: {
+        let model = SearchViewModel()
+        model.searchText = finding?.searchText ?? ""
+        return model
+      }()
+    )
   }
 
   /// Requests are off in a kids profile, whatever was picked before it became one.
@@ -39,7 +53,7 @@ struct SirenLiveSearch: View {
         }
       }
       // Not on a kids profile: the lists are for all ages.
-      if model.searchText.isEmpty, !profiles.isKidsActive {
+      if model.searchText.isEmpty, !profiles.isKidsActive, finding == nil {
         Section {
           NavigationLink(value: SirenRoute.popular) {
             Label("Popular Audiobooks", systemImage: "chart.bar")
@@ -56,6 +70,7 @@ struct SirenLiveSearch: View {
     }
     .listStyle(.insetGrouped)
     .listSectionSpacing(.compact)
+    .contentMargins(.top, finding == nil ? nil : 12, for: .scrollContent)
     .scrollContentBackground(.hidden)
     .background(SirenTheme.ground)
     .scrollDismissesKeyboard(.interactively)
@@ -77,6 +92,7 @@ struct SirenLiveSearch: View {
     }
     .task(id: CatalogQuery(text: model.searchText, scope: scope)) { await searchCatalog() }
     .task(id: model.books.map(\.id)) { await AudibleRatings.shared.load(model.books.compactMap(\.asin)) }
+    .task(id: scope) { if scope == .request { await SirenReadMarks.shared.load() } }
     .onAppear { requests.sync() }
     .overlay {
       if scope == .request {
@@ -98,8 +114,10 @@ struct SirenLiveSearch: View {
     if !catalog.isEmpty || catalogHasMore {
       Section {
         ForEach(catalog) { result in
-          SirenRequestResultRow(result: result)
-            .listRowBackground(SirenTheme.raised)
+          SirenRequestResultRow(result: result) {
+            if let finding { await PopularBooks.shared.match(finding, asin: result.asin) }
+          }
+          .listRowBackground(SirenTheme.raised)
         }
         if catalogHasMore {
           Button("More Results") { Task { await loadMoreCatalog() } }
@@ -107,7 +125,9 @@ struct SirenLiveSearch: View {
             .listRowBackground(SirenTheme.raised)
         }
       } footer: {
-        Text("Requests go to ReadMeABook. Home shows how each one is going.")
+        Text(
+          "Requests go to ReadMeABook. Home shows how each one is going. Press and hold a book you've already read to mark it."
+        )
       }
     }
   }

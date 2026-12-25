@@ -1,4 +1,5 @@
 import API
+import SirenKit
 import SwiftUI
 
 enum PlayerArt: Int, CaseIterable, Identifiable {
@@ -33,6 +34,8 @@ enum SirenRoute: Hashable {
   case requests
   case athena
   case popular
+  /// Search for a popular book Audible lists under another title.
+  case findPopular(PopularBooks.Entry)
   case smartPlaylist(UUID)
 }
 

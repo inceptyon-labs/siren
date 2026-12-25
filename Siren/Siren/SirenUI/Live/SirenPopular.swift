@@ -37,7 +37,9 @@ struct SirenPopularView: View {
               .listRowBackground(SirenTheme.raised)
           }
         } footer: {
-          Text("Top audiobooks on Apple Books, \(countryName(chart.country)). Ratings are from Audible.")
+          Text(
+            "Top audiobooks on Apple Books, \(countryName(chart.country)). Ratings are from Audible. Press and hold a book you've already read to mark it."
+          )
         }
       }
     }
@@ -68,6 +70,7 @@ struct SirenPopularView: View {
     }
     .task(id: libraries.current?.id) { await loadOwned() }
     .task { await requests.refresh() }
+    .task(id: libraries.current?.id) { await SirenReadMarks.shared.load() }
     .refreshable {
       await load(force: true)
       await loadOwned()
@@ -105,25 +108,32 @@ struct SirenPopularView: View {
 
   /// The library's books, to find a listed one by ASIN, then by title and author.
   struct Owned {
-    private var byASIN: [String: String] = [:]
-    private var byTitle: [String: [(author: String, id: String)]] = [:]
+    struct Item {
+      let id: String
+      /// 0...1 of the book heard.
+      let progress: Double
+    }
+
+    private var byASIN: [String: Item] = [:]
+    private var byTitle: [String: [(author: String, item: Item)]] = [:]
 
     init(_ books: [Book]) {
       for book in books {
-        if let asin = book.media.metadata.asin, !asin.isEmpty { byASIN[asin] = book.id }
+        let item = Item(id: book.id, progress: MediaProgress.progress(for: book.id))
+        if let asin = book.media.metadata.asin, !asin.isEmpty { byASIN[asin] = item }
         byTitle[SirenText.matchKey(book.title), default: []]
-          .append((SirenText.matchKey(book.authorName ?? ""), book.id))
+          .append((SirenText.matchKey(book.authorName ?? ""), item))
       }
     }
 
-    func id(asin: String?, title: String, author: String) -> String? {
-      if let asin, let id = byASIN[asin] { return id }
+    func item(asin: String?, title: String, author: String) -> Item? {
+      if let asin, let item = byASIN[asin] { return item }
       // The surname: libraries write initials and co-authors their own way.
       let surname = SirenText.matchKey(author.components(separatedBy: ",").first ?? author)
         .split(separator: " ").last.map(String.init)
       return byTitle[SirenText.matchKey(title)]?
         .first { book in surname.map { book.author.split(separator: " ").map(String.init).contains($0) } ?? false }?
-        .id
+        .item
     }
   }
 }
@@ -136,75 +146,76 @@ private struct SirenPopularRow: View {
 
   @State private var popular = PopularBooks.shared
   @State private var requests = SirenRequests.shared
+  @State private var marks = SirenReadMarks.shared
   @State private var isRequesting = false
-  @ScaledMetric(relativeTo: .headline) private var rankWidth: CGFloat = 26
+  /// Whether Audible answered about this book; nil until it has been asked.
+  @State private var wasAnswered: Bool?
 
   private var product: AudibleProduct? { popular.products[entry.id] }
 
+  /// Inked in as far as you've listened, or all the way if you marked it as read.
   private var book: SirenBook {
-    product.map(SirenBook.init(audible:))
+    var book =
+      product.map(SirenBook.init(audible:))
       ?? SirenBook(id: entry.id, title: entry.title, author: entry.author, coverURL: nil)
+    book.progress = isRead ? 1 : ownedItem?.progress ?? 0
+    return book
   }
 
+  /// By both titles, so the mark holds whichever one another list uses.
+  private var readKey: SirenReadKey {
+    var key = SirenReadKey(asin: product?.asin, titles: [.init(entry.title, author: entry.author)])
+    if let product { key.titles.append(.init(product.title, author: product.author)) }
+    return key
+  }
+
+  private var isRead: Bool { marks.isRead(readKey) }
+
   /// By Audible's title or Apple's: the library may use either.
-  private var ownedID: String? {
-    product.flatMap { owned?.id(asin: $0.asin, title: $0.title, author: $0.author) }
-      ?? owned?.id(asin: nil, title: entry.title, author: entry.author)
+  private var ownedItem: SirenPopularView.Owned.Item? {
+    product.flatMap { owned?.item(asin: $0.asin, title: $0.title, author: $0.author) }
+      ?? owned?.item(asin: nil, title: entry.title, author: entry.author)
   }
 
   var body: some View {
-    HStack(alignment: .top, spacing: 12) {
-      Text(rank, format: .number)
-        .font(.headline)
-        .foregroundStyle(SirenTheme.secondary)
-        .monospacedDigit()
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .frame(width: rankWidth)
-      RevealCover(book: book, progress: 0, cornerRadius: 4, shadow: false)
-        .frame(width: 56, height: 56)
-        .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 3) {
-        Text(book.title)
-          .font(SirenType.bookTitle(.body))
-          .foregroundStyle(SirenTheme.ink)
-        Text(book.author)
-          .font(.subheadline)
+    let book = book
+    SirenRequestableRow(rank: rank, book: book, byline: book.author) {
+      if book.rating > 0 {
+        StarRating(rating: book.rating, count: book.ratingCount)
+      } else if product == nil, wasAnswered == true, !isRead {
+        Text("No exact match")
+          .font(.footnote)
           .foregroundStyle(SirenTheme.secondary)
-        if book.rating > 0 {
-          StarRating(rating: book.rating, count: book.ratingCount)
-            .padding(.top, 2)
-        }
-        control
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+    } control: {
+      control
     }
-    .padding(.vertical, 6)
-    .task { await popular.match(entry) }
+    .sirenReadMenu(readKey, canMark: ownedItem == nil)
+    .task {
+      let answered = await popular.match(entry)
+      if !Task.isCancelled { wasAnswered = answered }
+    }
   }
 
   @ViewBuilder private var control: some View {
-    if let ownedID {
-      Button("In Library") { SirenRouter.shared.push(NavigationDestination.book(id: ownedID)) }
-        .buttonStyle(RequestSearchCapsuleStyle(filled: false))
-        .accessibilityLabel("Open \(book.title) in your library")
-    } else if let product, owned != nil, requests.isConnected {
-      if let request = requests.liveRequest(asin: product.asin) {
-        SirenRequestStatus(request.status.label(progress: request.progress, releaseDate: request.releaseDate))
-          .padding(.top, 6)
-      } else {
-        Button {
+    if let ownedItem {
+      SirenInLibraryButton(title: book.title) {
+        SirenRouter.shared.push(NavigationDestination.book(id: ownedItem.id))
+      }
+    } else if requests.isConnected, let request = product.flatMap({ requests.liveRequest(asin: $0.asin) }) {
+      SirenRequestStatus(request.status.label(progress: request.progress, releaseDate: request.releaseDate))
+    } else if isRead {
+      SirenReadStatus()
+    } else if owned != nil, requests.isConnected {
+      if let product {
+        SirenRequestButton(title: book.title, isRequesting: isRequesting) {
           Task { await request(product) }
-        } label: {
-          if isRequesting {
-            ProgressView()
-          } else {
-            Text("Request")
-          }
         }
-        .buttonStyle(RequestSearchCapsuleStyle(filled: true))
-        .disabled(isRequesting)
-        .accessibilityLabel("Request \(book.title)")
+      } else if wasAnswered != nil {
+        // Audible lists it under another title or not at all, or couldn't be reached.
+        Button("Find") { SirenRouter.shared.push(SirenRoute.findPopular(entry)) }
+          .buttonStyle(SirenRowCapsuleStyle())
+          .accessibilityLabel("Find \(book.title) to request")
       }
     }
   }

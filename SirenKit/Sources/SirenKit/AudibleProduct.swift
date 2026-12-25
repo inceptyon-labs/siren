@@ -58,6 +58,22 @@ public enum AudibleProducts {
     exactMatch(title: title, in: try await listings(title: title, author: author))
   }
 
+  /// What to search for when a title has no match: the title without its subtitle and brackets, then
+  /// every author. Anything up to "<author>'s" goes too, because "Patrick Stewart Performs Charles
+  /// Dickens' A Christmas Carol" finds other recordings.
+  static func searchText(title: String, author: String) -> String {
+    let authors = author.split(separator: /,|&|\sand\s/).map { $0.trimmingCharacters(in: .whitespaces) }
+    var name = withoutSubtitle(withoutBrackets(title))
+    for surname in authors.compactMap({ $0.split(separator: " ").last.map(String.init) }) {
+      let possessive = NSRegularExpression.escapedPattern(for: surname) + "['’]s?\\s+"
+      if let range = name.range(of: possessive, options: [.regularExpression, .caseInsensitive]) {
+        name = String(name[range.upperBound...])
+        break
+      }
+    }
+    return ([name] + authors).joined(separator: " ")
+  }
+
   private struct Listings {
     var originals: [AudibleProduct] = []
     var translations: [AudibleProduct] = []

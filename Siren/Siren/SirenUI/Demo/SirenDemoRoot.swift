@@ -194,7 +194,7 @@ struct SirenDemoRoot: View {
       )
     case .progressArt:
       SirenProgressArtSettingsView()
-    case .profiles, .connections, .server, .requests, .athena, .popular, .smartPlaylist:
+    case .profiles, .connections, .server, .requests, .athena, .popular, .findPopular, .smartPlaylist:
       EmptyView()
     }
   }

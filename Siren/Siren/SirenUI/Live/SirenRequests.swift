@@ -390,13 +390,17 @@ struct SirenRequestStatus: View {
 /// A catalog result in Search's Request scope.
 struct SirenRequestResultRow: View {
   let result: ReadMeABook.SearchResult
+  /// Called once ReadMeABook has taken the request.
+  var onRequest: () async -> Void = {}
   @State private var requests = SirenRequests.shared
+  @State private var marks = SirenReadMarks.shared
   @State private var isRequesting = false
 
   private var book: SirenBook {
     var book = SirenBook(id: result.asin, title: result.title, author: result.author, coverURL: result.coverURL)
+    book.asin = result.asin
     book.inLibrary = result.isAvailable
-    return book
+    return marks.applied(to: book)
   }
 
   private var releaseDate: Date? {
@@ -404,36 +408,27 @@ struct SirenRequestResultRow: View {
   }
 
   var body: some View {
-    HStack(alignment: .top, spacing: 12) {
-      RevealCover(book: book, progress: 0, cornerRadius: 4, shadow: false)
-        .frame(width: 56, height: 56)
-      VStack(alignment: .leading, spacing: 3) {
-        Text(result.title)
-          .font(SirenType.bookTitle(.body))
-          .foregroundStyle(SirenTheme.ink)
-        Text(byline)
-          .font(.subheadline)
-          .foregroundStyle(SirenTheme.secondary)
-        if (result.rating ?? 0) > 0 || result.durationMinutes != nil {
-          HStack(spacing: 8) {
-            if let rating = result.rating, rating > 0 {
-              StarRating(rating: rating, count: 0, compact: true)
-            }
-            if let minutes = result.durationMinutes {
-              Text(SirenFormat.span(minutes * 60))
-                .font(.footnote)
-                .foregroundStyle(SirenTheme.secondary)
-                .monospacedDigit()
-            }
-          }
-          .padding(.top, 2)
-        }
-        control
-          .padding(.top, 6)
+    let book = book
+    SirenRequestableRow(book: book, byline: byline) {
+      if let rating = result.rating, rating > 0 {
+        StarRating(rating: rating, count: 0, compact: true)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      if let releaseDate {
+        detail("Out \(releaseDate.formatted(.dateTime.month(.abbreviated).day()))")
+      } else if let minutes = result.durationMinutes {
+        detail("\(SirenFormat.span(minutes * 60))")
+      }
+    } control: {
+      control
     }
-    .padding(.vertical, 6)
+    .sirenReadMenu(book.readKey, canMark: !result.isAvailable)
+  }
+
+  private func detail(_ text: LocalizedStringKey) -> some View {
+    Text(text)
+      .font(.footnote)
+      .foregroundStyle(SirenTheme.secondary)
+      .monospacedDigit()
   }
 
   /// Your request for this book, from the list Home keeps fresh.
@@ -457,29 +452,15 @@ struct SirenRequestResultRow: View {
 
   @ViewBuilder private var control: some View {
     if result.isAvailable {
-      Button("In Library") { SirenRequests.openInLibrary(asin: result.asin, title: result.title) }
-        .buttonStyle(RequestSearchCapsuleStyle(filled: false))
-        .accessibilityLabel("Open \(result.title) in your library")
+      SirenInLibraryButton(title: result.title) {
+        SirenRequests.openInLibrary(asin: result.asin, title: result.title)
+      }
     } else if let status = currentStatus, !status.canRequestAgain {
       SirenRequestStatus(status.label(progress: myRequest?.progress ?? 0, releaseDate: result.releaseDate))
+    } else if marks.isRead(book.readKey) {
+      SirenReadStatus()
     } else {
-      VStack(alignment: .leading, spacing: 2) {
-        Button(action: request) {
-          if isRequesting {
-            ProgressView()
-          } else {
-            Text("Request")
-          }
-        }
-        .buttonStyle(RequestSearchCapsuleStyle(filled: releaseDate == nil))
-        .disabled(isRequesting)
-        .accessibilityLabel("Request \(result.title)")
-        if let releaseDate {
-          Text("Out \(releaseDate.formatted(.dateTime.month(.abbreviated).day()))")
-            .font(.caption)
-            .foregroundStyle(SirenTheme.secondary)
-        }
-      }
+      SirenRequestButton(title: result.title, isRequesting: isRequesting, action: request)
     }
   }
 
@@ -489,6 +470,7 @@ struct SirenRequestResultRow: View {
       defer { isRequesting = false }
       do {
         try await requests.request(result)
+        await onRequest()
       } catch let failure as ReadMeABook.Failure where failure.status == 409 {
         Toast(message: failure.localizedDescription).show()
         await requests.refresh()

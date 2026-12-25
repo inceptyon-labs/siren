@@ -6,7 +6,7 @@ import SwiftUI
 /// Home's recommendations, worked out on the device from Audible's catalog, so they cost nothing:
 /// - Because you liked: books Audible lists as similar to the ones you liked or finished, ranked
 ///   by how many of those point at the same book × its rating × log(how many rated it), leaving
-///   out what's already in the library or requested.
+///   out what's already in the library, requested, or marked as read.
 /// - Highly rated in your library: books you have but haven't started, rated 4.5 or more.
 /// - Coming soon: books not out yet in series you've been listening to.
 ///
@@ -99,6 +99,7 @@ final class SirenRecommendations {
     // From the server, not the local store: Home may not have synced it yet.
     guard let progress = try? await MyProgress.books() else { return }
     let liked = (try? await Likes.playlist())?.items.map(\.libraryItemID) ?? []
+    await SirenReadMarks.shared.load()
     guard Self.currentKey == key else { return }
 
     await loadPicks(library: library, progress: progress, liked: liked, key: key)
@@ -141,6 +142,7 @@ final class SirenRecommendations {
     func isNew(_ product: AudibleProduct) -> Bool {
       !ownedASINs.contains(product.asin) && SirenRequests.shared.liveRequest(asin: product.asin) == nil
         && !ownedTitles.contains(SirenText.matchKey(product.title))
+        && !SirenReadMarks.shared.isRead(SirenBook(audible: product).readKey)
     }
 
     // How many seeds point at each book.
@@ -239,11 +241,13 @@ final class SirenRecommendations {
   }
 }
 
-/// Home's "Because you liked" shelf. Tapping a book offers to request it through ReadMeABook.
+/// Home's "Because you liked" shelf. Tapping a book offers to request it through ReadMeABook. One
+/// marked as read stays, in color, until the shelf is worked out again, so the mark can be undone.
 struct SirenBecauseYouLikedShelf: View {
   var onConnect: () -> Void
   @State private var recommendations = SirenRecommendations.shared
   @State private var requests = SirenRequests.shared
+  @State private var marks = SirenReadMarks.shared
   @State private var selected: AudibleProduct?
 
   var body: some View {
@@ -253,15 +257,18 @@ struct SirenBecauseYouLikedShelf: View {
           ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: 14) {
               ForEach(recommendations.picks) { product in
+                let book = marks.applied(to: SirenBook(audible: product))
                 Button {
                   selected = product
                 } label: {
                   SirenRatedCard(
-                    book: SirenBook(audible: product),
-                    caption: requests.liveRequest(asin: product.asin) != nil ? "Requested" : nil
+                    book: book,
+                    caption: requests.liveRequest(asin: product.asin) != nil
+                      ? "Requested" : book.isFinished ? "Read" : nil
                   )
                 }
                 .buttonStyle(.plain)
+                .sirenReadCardMenu(book.readKey)
               }
             }
           }
@@ -402,7 +409,7 @@ struct SirenRatedCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      RevealCover(book: book, progress: 0)
+      RevealCover(book: book)
         .frame(width: side, height: side)
       Text(book.title)
         .font(SirenType.bookTitle(.footnote))

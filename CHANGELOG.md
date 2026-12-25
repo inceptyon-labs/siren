@@ -5,15 +5,19 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 ## [Unreleased]
 
 ### Added
-- Popular Audiobooks, in Search: the top 50 right now, overall or in 18 genres, from Apple Books' lists with Audible's ratings. With ReadMeABook connected, request one from the list; books you have open from it
+- Popular Audiobooks, in Search: the top 50 right now, overall or in 18 genres, from Apple Books' lists with Audible's ratings. With ReadMeABook connected, request one from the list; books you have open from it. For a book Audible sells under another title, Find searches for it, and the one you request takes its place on the list
+- Already Read: press and hold a book in Popular Audiobooks, Search › Request or Home's recommendations to mark one you read somewhere else. Its cover turns full color, it says Read instead of Request, and it's no longer recommended. Each profile has its own marks, kept in iCloud. They don't change anything on Audiobookshelf
+- In Popular Audiobooks, the covers of books in your library are inked in as far as you've listened
 - Without Siren Pro, Home shows the first three "Because you liked" picks from your own library
 
 ### Changed
 - Ink in as you listen draws covers much better: titles and authors are readable, artwork is drawn in cleaner pen lines with shading, and the large covers on Home, in the player and on a book's page are sharper
 - Covers show their color, over a faint gray picture, while their drawing is made
+- Search › Request has larger covers, with each book's rating and Request button on one line
 - Connections, under your profile on Home, lists every server Siren uses with its status: Audiobookshelf, ReadMeABook and Athena. It replaces Servers and Book Requests in that menu
 
 ### Fixed
+- Library no longer shakes while you scroll a list just longer than the screen, and its title no longer slides under the Books, Series, Authors and Playlists menu. The title is now the small one at the top
 - The icons in Home's profile menu are visible over dark covers
 - Athena's suggestions show the book with the exact title, not another that starts the same way (*Dune Messiah* for *Dune*)
 - In Search › Request, a book you've already requested shows where the request stands again, in a row of normal height
