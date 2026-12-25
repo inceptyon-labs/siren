@@ -12,7 +12,7 @@ let package = Package(
   products: [
     .library(
       name: "SirenKit",
-      targets: ["SirenKit"]
+      targets: ["SirenKit", "SirenInk"]
     )
   ],
   dependencies: [
@@ -26,6 +26,12 @@ let package = Package(
         .product(name: "API", package: "API"),
         .product(name: "Models", package: "Models"),
       ]
-    )
+    ),
+    // Works on every pixel of a cover. Unoptimized, a full-width cover takes 20 seconds, so it's
+    // optimized in Debug builds too.
+    .target(
+      name: "SirenInk",
+      swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]
+    ),
   ]
 )

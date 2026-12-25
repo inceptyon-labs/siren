@@ -9,6 +9,8 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - Without Siren Pro, Home shows the first three "Because you liked" picks from your own library
 
 ### Changed
+- Ink in as you listen draws covers much better: titles and authors are readable, artwork is drawn in cleaner pen lines with shading, and the large covers on Home, in the player and on a book's page are sharper
+- Covers show their color, over a faint gray picture, while their drawing is made
 - Connections, under your profile on Home, lists every server Siren uses with its status: Audiobookshelf, ReadMeABook and Athena. It replaces Servers and Book Requests in that menu
 
 ### Fixed

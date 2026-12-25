@@ -1,8 +1,10 @@
 import CoreImage
 import CryptoKit
 import Nuke
+import SirenInk
 import SwiftUI
 import UIKit
+import Vision
 
 // Demo covers are drawn in SwiftUI so the review build needs no server. In the app the color image
 // comes from Audiobookshelf and the sketch is made from it by `SketchFilter`.
@@ -279,125 +281,136 @@ struct CoverArtwork: View {
   }
 }
 
-/// Graphite pencil sketch of any cover image, made on the device with Core Image and Core Graphics.
-/// Every layer sits on opaque paper, so the sketch looks the same on light and dark screens. With
-/// `wash`, the paper carries a faint wash of the cover's own colors.
-enum SketchFilter {
+/// Pen drawing of any cover image, made on the device. It sits on opaque paper, so it looks the same
+/// on light and dark screens. With `wash`, the paper carries a faint wash of the cover's own colors.
+nonisolated enum SketchFilter {
   private static let context = CIContext(options: [.cacheIntermediates: false])
-  static let paperColor = CIColor(red: 236 / 255, green: 234 / 255, blue: 228 / 255)
-  private static let graphite = CIColor(red: 0.16, green: 0.165, blue: 0.18)
+  private static let paper = SIMD3<Float>(236, 234, 228)
+  private static let ink = SIMD3<Float>(41, 42, 46)
 
   static func sketch(_ image: UIImage, wash: Bool = false) -> UIImage? {
-    guard let cg = image.cgImage else { return nil }
-    let input = CIImage(cgImage: cg)
-    let extent = input.extent
-    let size = extent.size
-    let plainPaper = CIImage(color: paperColor).cropped(to: extent)
-    // The wash is hand-coloring under the pencil: the cover's hues, bled soft, at the paper's own
-    // lightness. The drawing still carries the light and dark.
-    var paper =
-      wash
-      ? input
-        .clampedToExtent()
-        .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: size.width / 60])
-        .cropped(to: extent)
-        .applyingFilter("CIVibrance", parameters: ["inputAmount": 1])
-        .applyingFilter("CIColorBlendMode", parameters: [kCIInputBackgroundImageKey: plainPaper])
-        // A saturated jacket (a yellow one) would turn neon at the paper's lightness.
-        .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0.7])
-      : plainPaper
-    // A light, even hatch over the whole sheet: the paper's grain, not the cover's shading.
-    let grain = CIImage(cgImage: hatchTexture(size: size, angle: .pi * 48 / 180, spacing: size.width / 40, seed: 5))
-    paper = grain.composited(over: paper)
-
-    // Lines: the Laplacian of the gray cover, found at half size (so a line is a soft two pixels)
-    // on perceptual gray, the way a pen follows what the eye sees as an edge. Blur and gain scale
-    // with the size, so the large cover draws like the small one.
-    let scale: CGFloat = 0.5
-    let r = size.width * scale / 180
-    let work = CGRect(x: 0, y: 0, width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
-    let gray =
-      input
-      .clampedToExtent()
-      .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-      .cropped(to: work)
-      .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
-      .applyingFilter("CILinearToSRGBToneCurve")
-      .clampedToExtent()
-      .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.7 * r])
-    // A sharpen kernel sums to one, so alpha stays whole; minus the image, it's the Laplacian.
-    let sharpened = gray.applyingFilter(
-      "CIConvolution3X3",
-      parameters: ["inputWeights": CIVector(values: [-1, -1, -1, -1, 9, -1, -1, -1, -1], count: 9), "inputBias": 0]
-    )
-    let gain = 4.4 * r * r
-    let lines =
-      gray
-      .applyingFilter("CISubtractBlendMode", parameters: [kCIInputBackgroundImageKey: sharpened])
-      .cropped(to: work)
-      .applyingFilter(
-        "CIColorMatrix",
-        parameters: [
-          "inputRVector": CIVector(x: gain, y: 0, z: 0, w: 0),
-          "inputGVector": CIVector(x: 0, y: gain, z: 0, w: 0),
-          "inputBVector": CIVector(x: 0, y: 0, z: gain, w: 0),
-          "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0),
-          "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-        ]
-      )
-      .applyingFilter("CIColorClamp")
-      .applyingFilter("CIMaximumComponent")
-      .clampedToExtent()
-      .transformed(by: CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
-      .cropped(to: extent)
-    let pencil = CIImage(color: graphite).cropped(to: extent)
-    let result = pencil.applyingFilter(
-      "CIBlendWithMask",
-      parameters: [kCIInputBackgroundImageKey: paper, kCIInputMaskImageKey: lines]
-    )
-
-    guard let out = context.createCGImage(result, from: extent) else { return nil }
+    guard let cover = image.cgImage else { return nil }
+    let width = cover.width
+    let height = cover.height
+    guard width > 16, height > 16, let pixels = pixels(of: cover, width: width, height: height) else { return nil }
+    let drawing = PenDrawing(pixels: pixels, width: width, height: height, words: words(on: cover))
+    var result = wash ? washed(cover) : nil
+    if result == nil {
+      result = [UInt8](repeating: 255, count: width * height * 4)
+      for i in 0..<width * height { set(&result!, i, paper) }
+    }
+    guard var result else { return nil }
+    for i in 0..<width * height {
+      let under = SIMD3(Float(result[i * 4]), Float(result[i * 4 + 1]), Float(result[i * 4 + 2]))
+      set(&result, i, under + (ink - under) * drawing.ink[i])
+    }
+    guard let out = bitmap(&result, width, height, { $0.makeImage() }) else { return nil }
     return UIImage(cgImage: out, scale: image.scale, orientation: .up)
   }
 
-  private static let textureLock = NSLock()
-  nonisolated(unsafe) private static var textures: [String: CGImage] = [:]
+  @inline(__always) private static func set(_ pixels: inout [UInt8], _ i: Int, _ color: SIMD3<Float>) {
+    pixels[i * 4] = UInt8(color.x)
+    pixels[i * 4 + 1] = UInt8(color.y)
+    pixels[i * 4 + 2] = UInt8(color.z)
+  }
 
-  /// The paper's grain: long, faint pencil strokes with varied weight, spacing and pressure.
-  private static func hatchTexture(size: CGSize, angle: CGFloat, spacing: CGFloat, seed: UInt64) -> CGImage {
-    let key = "\(Int(size.width))x\(Int(size.height))-\(angle)-\(seed)"
-    if let hit = textureLock.withLock({ textures[key] }) { return hit }
-    let format = UIGraphicsImageRendererFormat()
-    format.scale = 1
-    format.opaque = false
-    let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
-      let cg = context.cgContext
-      var rng = SeededRandom(seed: seed)
-      let diagonal = hypot(size.width, size.height)
-      cg.translateBy(x: size.width / 2, y: size.height / 2)
-      cg.rotate(by: angle)
-      cg.setLineCap(.round)
-      var y = -diagonal / 2
-      while y < diagonal / 2 {
-        var x = -diagonal / 2
-        while x < diagonal / 2 {
-          let length = spacing * CGFloat(8 + rng.next() * 12)
-          let drift = CGFloat(rng.next() - 0.5) * spacing * 0.35
-          cg.setLineWidth(CGFloat(0.8 + rng.next() * 1.1) * size.width / 860)
-          cg.setStrokeColor(
-            UIColor(red: 0.33, green: 0.345, blue: 0.37, alpha: CGFloat(0.12 + rng.next() * 0.1)).cgColor
-          )
-          cg.move(to: CGPoint(x: x, y: y))
-          cg.addLine(to: CGPoint(x: x + length, y: y + drift))
-          cg.strokePath()
-          x += length + spacing * CGFloat(0.3 + rng.next() * 1.4)
-        }
-        y += spacing * CGFloat(0.75 + rng.next() * 0.6)
+  /// The words printed on the cover. None when they can't be read, and the drawing then treats
+  /// lettering as part of the picture.
+  private static func words(on cover: CGImage) -> [PenDrawing.Word] {
+    // Every way of looking at a cover misses some words. Widely spaced titles are found more often at
+    // this size than at full size, and small print on a small cover more often enlarged.
+    let side = 800
+    guard let usual = redrawn(cover, side, side) else { return read(cover) }
+    var copies = [usual]
+    if cover.width != side { copies.append(cover) }
+    // Letters on a glow or in shade are found more often without color. On the small covers of a grid
+    // this adds too little for the time it takes.
+    if cover.width > 400 {
+      if let evened = gray(cover.width > side ? cover : usual, evened: true) { copies.append(evened) }
+      if let darkest = gray(usual, evened: false) { copies.append(darkest) }
+    }
+    return PenDrawing.Word.agreed(copies.map(read))
+  }
+
+  private static func redrawn(_ cover: CGImage, _ width: Int, _ height: Int) -> CGImage? {
+    var pixels = [UInt8](repeating: 255, count: width * height * 4)
+    return bitmap(&pixels, width, height) { context in
+      context.interpolationQuality = .high
+      context.draw(cover, in: CGRect(x: 0, y: 0, width: width, height: height))
+      return context.makeImage()
+    }
+  }
+
+  private static func gray(_ cover: CGImage, evened: Bool) -> CGImage? {
+    guard let color = pixels(of: cover, width: cover.width, height: cover.height) else { return nil }
+    var gray = PenDrawing.gray(color, width: cover.width, height: cover.height, evened: evened)
+    return bitmap(&gray, cover.width, cover.height) { $0.makeImage() }
+  }
+
+  private static func read(_ cover: CGImage) -> [PenDrawing.Word] {
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    request.usesLanguageCorrection = false
+    try? VNImageRequestHandler(cgImage: cover).perform([request])
+    return (request.results ?? []).flatMap { line -> [PenDrawing.Word] in
+      guard let text = line.topCandidates(1).first else { return [] }
+      return text.string.split(separator: " ").compactMap { word in
+        guard let box = try? text.boundingBox(for: word.startIndex..<word.endIndex) else { return nil }
+        // Vision measures from the bottom left.
+        func point(_ p: CGPoint) -> SIMD2<Float> { SIMD2(Float(p.x), Float(1 - p.y)) }
+        return PenDrawing.Word(
+          String(word),
+          topLeft: point(box.topLeft),
+          topRight: point(box.topRight),
+          bottomLeft: point(box.bottomLeft)
+        )
       }
     }
-    let cgImage = image.cgImage!
-    textureLock.withLock { textures[key] = cgImage }
-    return cgImage
+  }
+
+  /// Hand-coloring under the pen: the cover's hues, bled soft, at the paper's own lightness. The
+  /// drawing still carries the light and dark.
+  private static func washed(_ cover: CGImage) -> [UInt8]? {
+    let input = CIImage(cgImage: cover)
+    let extent = input.extent
+    let color = CIColor(red: CGFloat(paper.x) / 255, green: CGFloat(paper.y) / 255, blue: CGFloat(paper.z) / 255)
+    let result =
+      input
+      .clampedToExtent()
+      .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: extent.width / 60])
+      .cropped(to: extent)
+      .applyingFilter("CIVibrance", parameters: ["inputAmount": 1])
+      .applyingFilter(
+        "CIColorBlendMode",
+        parameters: [kCIInputBackgroundImageKey: CIImage(color: color).cropped(to: extent)]
+      )
+      // A saturated jacket (a yellow one) would turn neon at the paper's lightness.
+      .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0.7])
+    guard let out = context.createCGImage(result, from: extent) else { return nil }
+    return pixels(of: out, width: cover.width, height: cover.height)
+  }
+
+  private static func pixels(of image: CGImage, width: Int, height: Int) -> [UInt8]? {
+    var pixels = [UInt8](repeating: 255, count: width * height * 4)
+    let drawn: Void? = bitmap(&pixels, width, height) {
+      $0.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+    }
+    return drawn == nil ? nil : pixels
+  }
+
+  /// Runs `body` with a drawing context over the pixels: RGBX, 8 bits each.
+  private static func bitmap<T>(_ pixels: inout [UInt8], _ width: Int, _ height: Int, _ body: (CGContext) -> T?) -> T? {
+    pixels.withUnsafeMutableBytes { bytes in
+      CGContext(
+        data: bytes.baseAddress,
+        width: width,
+        height: height,
+        bitsPerComponent: 8,
+        bytesPerRow: width * 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+      ).flatMap(body)
+    }
   }
 }
 
@@ -410,18 +423,21 @@ struct CoverImages {
 enum CoverResolution: Int {
   /// Grids, shelves and rows.
   case small = 360
-  /// The player, book detail and Home's Continue Listening cover.
-  case large = 960
+  /// The player, book detail and Home's Continue Listening cover, which fill a phone's width.
+  case large = 1200
 }
 
 @MainActor
 final class CoverStore {
   static let shared = CoverStore()
+  private var artworks: [CoverSpec: UIImage] = [:]
   private var drawn: [DrawnKey: CoverImages] = [:]
   private let remote = NSCache<NSString, Entry>()
-  private var loading: [String: Task<CoverImages?, Never>] = [:]
+  private var loading: [String: Task<CoverImages, Never>] = [:]
   private var tints: [String: TintEntry] = [:]
+  // Full-width covers have their own worker, so they don't wait for a shelf of small ones.
   private let sketches = SketchWorker()
+  private let largeSketches = SketchWorker()
 
   private struct DrawnKey: Hashable {
     let spec: CoverSpec
@@ -437,36 +453,62 @@ final class CoverStore {
     remote.totalCostLimit = 160 * 1024 * 1024
   }
 
-  func images(for spec: CoverSpec, wash: Bool = false) -> CoverImages {
+  func cachedImages(for spec: CoverSpec, wash: Bool = false) -> CoverImages? {
+    drawn[DrawnKey(spec: spec, wash: wash)]
+  }
+
+  func images(for spec: CoverSpec, wash: Bool = false) async -> CoverImages {
     let key = DrawnKey(spec: spec, wash: wash)
     if let hit = drawn[key] { return hit }
-    let renderer = ImageRenderer(content: CoverArtwork(spec: spec).frame(width: 300, height: 300))
-    renderer.scale = 2
-    let color = renderer.uiImage ?? UIImage()
-    let images = CoverImages(color: color, sketch: SketchFilter.sketch(color, wash: wash) ?? color)
+    let color = color(for: spec)
+    let sketch = await sketches.sketch(color, key: Self.key("\(spec)", 600, wash), wash: wash) ?? color
+    let images = CoverImages(color: color, sketch: sketch)
     drawn[key] = images
     return images
   }
 
-  func cachedImages(for url: URL, resolution: CoverResolution, wash: Bool = false) -> CoverImages? {
-    remote.object(forKey: Self.key(url, resolution, wash) as NSString)?.images
+  /// The drawn cover for a book without one, before any sketch.
+  func color(for spec: CoverSpec) -> UIImage {
+    if let hit = artworks[spec] { return hit }
+    let renderer = ImageRenderer(content: CoverArtwork(spec: spec).frame(width: 300, height: 300))
+    renderer.scale = 2
+    let image = renderer.uiImage ?? UIImage()
+    artworks[spec] = image
+    return image
   }
 
-  /// The server cover, squared, and its sketch. Nil when the cover can't be loaded.
-  func images(for url: URL, resolution: CoverResolution, wash: Bool = false) async -> CoverImages? {
-    let key = Self.key(url, resolution, wash)
+  func cachedImages(for url: URL, resolution: CoverResolution, wash: Bool = false) -> CoverImages? {
+    remote.object(forKey: Self.key(url.absoluteString, resolution.rawValue, wash) as NSString)?.images
+  }
+
+  /// A server cover, squared. A stand-in is its smaller copy, enlarged.
+  typealias Loaded = (image: UIImage, isStandIn: Bool)
+
+  /// The server cover without a sketch. Nil when it can't be loaded.
+  func color(for url: URL, resolution: CoverResolution) async -> Loaded? {
+    await Self.loadSquare(url, side: resolution.rawValue)
+  }
+
+  /// A loaded server cover and its sketch.
+  func images(
+    for url: URL,
+    _ cover: Loaded,
+    resolution: CoverResolution,
+    wash: Bool = false
+  ) async -> CoverImages {
+    let key = Self.key(url.absoluteString, resolution.rawValue, wash)
     if let hit = remote.object(forKey: key as NSString) { return hit.images }
     if let running = loading[key] { return await running.value }
-    let sketches = sketches
-    let task = Task<CoverImages?, Never> {
-      guard let color = await Self.loadSquare(url, side: resolution.rawValue) else { return nil }
-      let sketch = await sketches.sketch(color, key: key, wash: wash) ?? color
-      return CoverImages(color: color, sketch: sketch)
+    let sketches = resolution == .large ? largeSketches : sketches
+    let task = Task<CoverImages, Never> {
+      let sketch = await sketches.sketch(cover.image, key: key, wash: wash, keep: !cover.isStandIn) ?? cover.image
+      return CoverImages(color: cover.image, sketch: sketch)
     }
     loading[key] = task
     let result = await task.value
     loading[key] = nil
-    if let result {
+    // The real cover is tried again the next time this one is shown.
+    if !cover.isStandIn {
       let side = resolution.rawValue
       remote.setObject(Entry(result), forKey: key as NSString, cost: side * side * 8)
     }
@@ -490,9 +532,9 @@ final class CoverStore {
     if let hit = tints[key] { return hit.color }
     let image: UIImage? =
       if let url = book.coverURL {
-        await Self.loadSquare(url, side: CoverResolution.small.rawValue)
+        await Self.loadSquare(url, side: CoverResolution.small.rawValue)?.image
       } else {
-        images(for: book.cover).color
+        color(for: book.cover)
       }
     // A cover that didn't load is tried again next time; a gray one stays untinted.
     guard let image else { return nil }
@@ -582,36 +624,73 @@ final class CoverStore {
     }
   }
 
-  private static func key(_ url: URL, _ resolution: CoverResolution, _ wash: Bool) -> String {
-    // "p2": the pen-line sketch; sketches cached under older keys are never read again.
-    "\(resolution.rawValue)p2\(wash ? "w6" : ""):\(url.absoluteString)"
+  private static func key(_ cover: String, _ side: Int, _ wash: Bool) -> String {
+    // "p4": pen drawing with solid lettering; sketches cached under older keys are never read again.
+    "\(side)p4\(wash ? "w6" : ""):\(cover)"
   }
 
-  nonisolated private static func loadSquare(_ url: URL, side: Int) async -> UIImage? {
-    let request = ImageRequest(
-      url: url,
-      processors: [ImageProcessors.Anonymous(id: "siren-square-\(side)") { $0.sirenSquared(side: CGFloat(side)) }]
-    )
-    return try? await ImagePipeline.shared.image(for: request)
+  /// The cover at a size, or its smaller copy as a stand-in when that can't be loaded.
+  nonisolated private static func loadSquare(_ url: URL, side: Int) async -> Loaded? {
+    func load(_ url: URL) async -> UIImage? {
+      let request = ImageRequest(
+        url: url,
+        processors: [ImageProcessors.Anonymous(id: "siren-square-\(side)") { $0.sirenSquared(side: CGFloat(side)) }]
+      )
+      return try? await ImagePipeline.shared.image(for: request)
+    }
+    guard side > CoverResolution.small.rawValue, let large = sized(url, side) else {
+      return await load(url).map { ($0, false) }
+    }
+    if let image = await load(large) { return (image, false) }
+    // Offline, the smaller copy may still be cached.
+    return await load(url).map { ($0, true) }
+  }
+
+  /// Audiobookshelf sends a 400 px cover unless it's asked for a width.
+  nonisolated private static func sized(_ url: URL, _ side: Int) -> URL? {
+    guard !url.isFileURL, url.path.contains("/api/items/"), url.path.hasSuffix("/cover"),
+      let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+      !(parts.queryItems ?? []).contains(where: { $0.name == "raw" || $0.name == "width" })
+    else { return nil }
+    return url.appending(queryItems: [URLQueryItem(name: "width", value: "\(side)")])
   }
 }
 
-/// Makes sketches one at a time, off the main thread, and keeps them on disk between launches.
+/// Makes sketches one at a time, off the main thread, and keeps them on disk between launches. The
+/// newest request goes first, so covers on screen don't wait for ones scrolled past.
 actor SketchWorker {
-  private let directory: URL? = {
+  private lazy var directory: URL? = {
     guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
-    let url = caches.appendingPathComponent("SirenSketches", isDirectory: true)
+    // Sketches in the old style, which nothing reads anymore.
+    try? FileManager.default.removeItem(at: caches.appendingPathComponent("SirenSketches", isDirectory: true))
+    let url = caches.appendingPathComponent("SirenDrawings", isDirectory: true)
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
   }()
 
-  func sketch(_ image: UIImage, key: String, wash: Bool) -> UIImage? {
+  private var isDrawing = false
+  private var waiting: [CheckedContinuation<Void, Never>] = []
+
+  /// The sketch saved under this key, or a new one, saved unless `keep` is false.
+  func sketch(_ image: UIImage, key: String, wash: Bool, keep: Bool = true) async -> UIImage? {
     let file = directory?.appendingPathComponent(Self.fileName(key))
-    if let file, let data = try? Data(contentsOf: file), let cached = UIImage(data: data) {
-      return cached
+    func saved() -> UIImage? {
+      file.flatMap { try? Data(contentsOf: $0) }.flatMap(UIImage.init(data:))
     }
+    if let sketch = saved() { return sketch }
+    if isDrawing {
+      await withCheckedContinuation { waiting.append($0) }
+    }
+    isDrawing = true
+    defer {
+      if let next = waiting.popLast() { next.resume() } else { isDrawing = false }
+    }
+    // Lets a cover that's already on disk go ahead of the next drawing.
+    await Task.yield()
+    // Another view may have asked for the same one.
+    if let sketch = saved() { return sketch }
     guard let sketch = SketchFilter.sketch(image, wash: wash) else { return nil }
-    if let file, let data = sketch.jpegData(compressionQuality: 0.85) {
+    if keep, let file, let data = sketch.jpegData(compressionQuality: 0.75) {
       try? data.write(to: file, options: .atomic)
     }
     return sketch
@@ -666,7 +745,7 @@ extension UIImage {
   }
 }
 
-/// The left part of the cover is inked in up to `progress`; the rest is the pencil sketch.
+/// The left part of the cover is inked in up to `progress`; the rest is the pen drawing.
 struct BrushedRevealMask: Shape {
   var progress: Double
   var seed: Int
@@ -719,11 +798,15 @@ struct RevealCover: View {
   /// A color wash under the sketch; nil follows the setting.
   var wash: Bool?
 
-  @State private var loaded: (url: URL, wash: Bool, images: CoverImages)?
+  @State private var loaded: (cover: String, wash: Bool, images: CoverImages)?
+  /// The cover on its own, shown while its sketch is drawn.
+  @State private var color: (cover: String, image: UIImage)?
   @AppStorage(SirenSettings.coverReveal) private var revealsProgress = true
   @AppStorage(SirenSettings.coverWash) private var washSetting = false
 
   private var washes: Bool { wash ?? washSetting }
+  /// Which cover this is: the server's, or the drawn one for a book without.
+  private var cover: String { book.coverURL?.absoluteString ?? "\(book.cover)" }
 
   var body: some View {
     // With the reveal off, covers are just covers.
@@ -733,10 +816,13 @@ struct RevealCover: View {
       .overlay {
         if let images {
           Image(uiImage: images.sketch).resizable()
-          Image(uiImage: images.color).resizable()
-            .mask(BrushedRevealMask(progress: p, seed: book.id.sirenSeed))
+          inked(images.color, p)
         } else {
           SirenTheme.paper
+          if let color, color.cover == cover {
+            Image(uiImage: color.image).resizable().saturation(0).opacity(0.3)
+            inked(color.image, p)
+          }
         }
         if showTicks {
           ChapterTicks(starts: book.chapterStarts, current: book.currentChapter, progress: p)
@@ -748,30 +834,46 @@ struct RevealCover: View {
           .strokeBorder(.black.opacity(0.08), lineWidth: 0.5)
       }
       .shadow(color: .black.opacity(shadow ? 0.18 : 0), radius: 4, y: 2)
-      .task(id: "\(washes)|\(book.coverURL?.absoluteString ?? "")") { await load() }
+      .task(id: "\(washes)|\(p < 1)|\(cover)") { await load(sketched: p < 1) }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel("\(book.title) cover, \(Int((p * 100).rounded())) percent listened")
   }
 
-  private var images: CoverImages? {
-    guard let url = book.coverURL else { return CoverStore.shared.images(for: book.cover, wash: washes) }
-    if let loaded, loaded.url == url, loaded.wash == washes { return loaded.images }
-    return CoverStore.shared.cachedImages(for: url, resolution: resolution, wash: washes)
+  private func inked(_ image: UIImage, _ progress: Double) -> some View {
+    Image(uiImage: image).resizable()
+      .mask(BrushedRevealMask(progress: progress, seed: book.id.sirenSeed))
   }
 
-  private func load() async {
+  private var images: CoverImages? {
+    if let loaded, loaded.cover == cover, loaded.wash == washes { return loaded.images }
+    return cached(washes)
+  }
+
+  private func cached(_ wash: Bool) -> CoverImages? {
+    guard let url = book.coverURL else { return CoverStore.shared.cachedImages(for: book.cover, wash: wash) }
+    return CoverStore.shared.cachedImages(for: url, resolution: resolution, wash: wash)
+  }
+
+  /// Loads the cover and, unless it's shown in full color, its sketch.
+  private func load(sketched: Bool) async {
     let wash = washes
-    guard let url = book.coverURL else { return }
+    let cover = cover
     // Another view may have loaded this cover since `body` last ran, so show it now.
-    if let images = CoverStore.shared.cachedImages(for: url, resolution: resolution, wash: wash) {
-      loaded = (url, wash, images)
-      return
+    var images = cached(wash)
+    if images == nil {
+      var found: CoverStore.Loaded?
+      if let url = book.coverURL { found = await CoverStore.shared.color(for: url, resolution: resolution) }
+      guard !Task.isCancelled else { return }
+      color = (cover, found?.image ?? CoverStore.shared.color(for: book.cover))
+      guard sketched else { return }
+      if let found, let url = book.coverURL {
+        images = await CoverStore.shared.images(for: url, found, resolution: resolution, wash: wash)
+      } else {
+        images = await CoverStore.shared.images(for: book.cover, wash: wash)
+      }
     }
-    let images =
-      await CoverStore.shared.images(for: url, resolution: resolution, wash: wash)
-      ?? CoverStore.shared.images(for: book.cover, wash: wash)
-    guard !Task.isCancelled else { return }
-    loaded = (url, wash, images)
+    guard !Task.isCancelled, let images else { return }
+    loaded = (cover, wash, images)
   }
 }
 
