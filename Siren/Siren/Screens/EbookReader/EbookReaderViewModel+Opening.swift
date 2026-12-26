@@ -10,6 +10,7 @@ extension EbookReaderViewModel {
     case unsupportedFormat
   }
 
+  /// Stops when the reader closes meanwhile. After `onDisappear`, nothing would undo what it sets.
   func loadEbook() async {
     do {
       isLoading = true
@@ -18,6 +19,7 @@ extension EbookReaderViewModel {
       let localURL = try await localFileURL()
 
       let publication = try await publicationLoader.open(at: localURL)
+      try Task.checkCancellation()
       NarrationProgressSync.openReaderBookID = bookID
 
       self.publication = publication
@@ -29,6 +31,7 @@ extension EbookReaderViewModel {
       )
 
       let initialLocation = await savedLocation(in: publication)
+      try Task.checkCancellation()
 
       let navigator = try createNavigator(
         for: publication,
@@ -46,10 +49,12 @@ extension EbookReaderViewModel {
       (chapterProgress as? ChapterProgressViewModel)?.chapters = chapters
 
       await (cover as? EbookCoverViewModel)?.load(publication)
+      try Task.checkCancellation()
 
       isLoading = false
       updateAutoScroll()
     } catch {
+      guard !Task.isCancelled else { return }
       AppLogger.viewModel.error("Failed to load ebook: \(error)")
       self.error = "Failed to load ebook. Please try again."
       cover = nil

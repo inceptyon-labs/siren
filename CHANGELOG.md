@@ -29,6 +29,12 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - When the device can't save, such as when its storage is full, Siren says your place wasn't saved on it and still sends it to the server. Opening a book then no longer crashes the app
 - Switching accounts under Connections, or opening an invite link, while a book is playing saves your place to your own account, not the one you switch to
 - Switching profiles while something is still loading, downloading or syncing no longer mixes one profile's progress, bookmarks or downloads into the other's
+- When Siren reconnects to a stream that failed, the book goes on playing instead of staying paused
+- Canceling a download no longer stops another profile's download of the same book
+- Switching profiles while Apple Watch is refreshing no longer sends it the other profile's books
+- One server's custom headers are no longer sent to another when you switch profiles while a book's page is loading
+- Closing a book while it's still opening no longer stops its reading progress from following the narration
+- Storage's Audiobooks & Ebooks size counts only the books, not Siren's own data
 - Books only another profile has downloaded no longer show as downloaded
 - Listening and bookmarks made on Apple Watch go to the profile that made them, and each profile keeps its own place there. Listening on the Watch is kept until the server has it
 - Finished marks and ebook progress made offline also reach the server for books you'd already started

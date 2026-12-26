@@ -43,7 +43,8 @@ final class AudioPlayer {
   private var timeObserver: Any?
   private var cancellables = Set<AnyCancellable>()
   private var itemObservers = Set<AnyCancellable>()
-  private var wantsPlayback = false
+  /// Whether playback was asked for. A failed stream leaves it as it was; `pause()` clears it.
+  private(set) var wantsPlayback = false
   private var decodeRetryCount = 0
   private var decodeRetryTime: TimeInterval?
   private var pendingSeekTarget: TimeInterval?
@@ -135,6 +136,12 @@ final class AudioPlayer {
 
   func pause() {
     wantsPlayback = false
+    resumeTask?.cancel()
+    player.pause()
+  }
+
+  /// Stops the sound while the stream reconnects, without taking it as a pause.
+  func holdForReconnect() {
     resumeTask?.cancel()
     player.pause()
   }

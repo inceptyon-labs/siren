@@ -118,7 +118,11 @@ extension DownloadManager {
         let credentials = try? await server.freshToken,
         Audiobookshelf.shared.authentication.server === server
       {
-        file.request = DownloadPlanner.authorizedRequest(url: url, credentials: credentials)
+        file.request = DownloadPlanner.authorizedRequest(
+          url: url,
+          credentials: credentials,
+          customHeaders: server.customHeaders
+        )
       }
       guard active === download, download.files[relativePath] != nil else { return }
       let task = makeTask(for: file, priority: download.priority, resumeData: resumeData)

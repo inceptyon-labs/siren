@@ -38,6 +38,12 @@ final class EbookFileDownloader {
 
     let (tempURL, response) = try await URLSession.shared.download(for: request)
 
+    // The reader closed, so nothing would delete the copy.
+    guard !Task.isCancelled else {
+      try? FileManager.default.removeItem(at: tempURL)
+      throw CancellationError()
+    }
+
     if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
       try? FileManager.default.removeItem(at: tempURL)
       throw DownloadError.downloadFailed

@@ -73,7 +73,7 @@ extension BookPlayerModel {
 
     let isDownloaded = item?.isDownloaded ?? false
 
-    player?.pause()
+    player?.holdForReconnect()
     isLoading = true
 
     if !isDownloaded {
@@ -98,6 +98,11 @@ extension BookPlayerModel {
       try await setupSession(forceTranscode: recoveryAttempts > 2)
 
       if !isDownloaded {
+        // Still wanted unless you, the sleep timer or an alarm paused it meanwhile. After a call,
+        // the end of the interruption resumes it.
+        if player?.wantsPlayback == true, interruption == nil {
+          pendingPlay = true
+        }
         reloadPlayer()
         Toast(message: "Reconnected").show()
       } else {

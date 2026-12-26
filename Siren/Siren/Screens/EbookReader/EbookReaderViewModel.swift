@@ -50,6 +50,7 @@ final class EbookReaderViewModel: EbookReaderView.Model {
   var catchUpCheck: Task<Void, Never>?
   private var cancellables = Set<AnyCancellable>()
   private var restoreLocationTask: Task<Void, Never>?
+  private var loadTask: Task<Void, Never>?
   private var locationBeforeResize: Locator?
 
   let publicationLoader = EbookPublicationLoader()
@@ -152,12 +153,14 @@ final class EbookReaderViewModel: EbookReaderView.Model {
 
   override func onAppear() {
     PlayerManager.shared.isReaderOpen = true
-    Task {
+    loadTask?.cancel()
+    loadTask = Task {
       await loadEbook()
     }
   }
 
   override func onDisappear() {
+    loadTask?.cancel()
     flushUnsyncedProgress()
     catchUpCheck?.cancel()
     mediaOverlayRetargetTask?.cancel()

@@ -101,12 +101,11 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
     isLoading = true
 
     let total = await storageManager.getTotalStorageUsed()
-    let downloads = await storageManager.getDownloadedContentSize()
     let cache = await storageManager.getImageCacheSize()
     let breakdown = await computeContentBreakdown()
 
     totalSize = total.formattedByteSize
-    downloadSize = downloads.formattedByteSize
+    downloadSize = (breakdown.audiobooksBytes + breakdown.ebooksBytes).formattedByteSize
     cacheSize = cache.formattedByteSize
 
     audiobooksBytes = breakdown.audiobooksBytes

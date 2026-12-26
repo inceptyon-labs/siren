@@ -128,8 +128,10 @@ extension DownloadManager {
   }
 
   func deleteAllServerData() async {
-    if let itemID = active?.itemID {
-      cancelDownload(for: itemID)
+    if let active, active.isForActiveProfile {
+      cancelDownload(for: active.itemID)
+    } else {
+      stopActiveDownload()
     }
 
     for task in await session.allTasks {

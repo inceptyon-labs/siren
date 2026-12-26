@@ -489,9 +489,17 @@ final class DownloadManager: NSObject, ObservableObject {
     }
   }
 
+  /// Stops the download that's running, whichever profile it's for.
+  func stopActiveDownload() {
+    guard let itemID = active?.itemID else { return }
+    cancelActiveTasks(for: itemID)
+    active = nil
+  }
+
+  /// Cancels the active profile's download. Another profile's download of the same item goes on.
   func cancelDownload(for bookID: String) {
     let request = try? DownloadRequest.fetch(itemID: bookID)
-    let isActive = active?.itemID == bookID
+    let isActive = isDownloading(for: bookID)
 
     guard request != nil || isActive else { return }
 
@@ -500,9 +508,8 @@ final class DownloadManager: NSObject, ObservableObject {
     let kind = isActive ? active?.kind : request?.kind
     let podcastID = isActive ? active?.podcastID : request?.podcastID
 
-    cancelActiveTasks(for: bookID)
     if isActive {
-      active = nil
+      stopActiveDownload()
     }
 
     DownloadRecords.deleteRequest(for: bookID)
@@ -517,9 +524,12 @@ final class DownloadManager: NSObject, ObservableObject {
   }
 
   private func cancelSessionTasks(for itemID: String) {
+    guard let serverID = Audiobookshelf.shared.authentication.server?.id else { return }
     Task {
-      for task in await session.allTasks
-      where task.taskDescription.flatMap(DownloadStorage.itemID(fromRelativePath:)) == itemID {
+      for task in await session.allTasks {
+        guard let path = task.taskDescription, path.hasPrefix(serverID + "/"),
+          DownloadStorage.itemID(fromRelativePath: path) == itemID
+        else { continue }
         task.cancel()
       }
     }

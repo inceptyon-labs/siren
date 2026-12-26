@@ -82,9 +82,11 @@ extension WatchConnectivityManager {
   }
 
   func refreshContinueListening() {
+    guard let serverID = WatchSignIn.activeServerID else { return }
     Task {
       do {
         let personalized = try await Audiobookshelf.shared.libraries.fetchPersonalized()
+        guard WatchSignIn.activeServerID == serverID else { return }  // another profile's books by now
 
         for section in personalized.sections {
           if section.id == "continue-listening" {

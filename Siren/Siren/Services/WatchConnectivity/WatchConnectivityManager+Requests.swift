@@ -43,12 +43,17 @@ extension WatchConnectivityManager {
       return
     }
 
+    let serverID = WatchSignIn.activeServerID
     do {
       let personalized: Personalized
       if let cached = Audiobookshelf.shared.libraries.getCachedPersonalized() {
         personalized = cached
       } else {
         personalized = try await Audiobookshelf.shared.libraries.fetchPersonalized()
+        guard let serverID, WatchSignIn.activeServerID == serverID else {
+          replyHandler(["error": "Another profile is active"])
+          return
+        }
       }
 
       switch personalized.sections.first(where: { $0.id == sectionID })?.entities {

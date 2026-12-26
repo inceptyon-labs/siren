@@ -9,6 +9,7 @@ enum DownloadPlanner {
     let serverID: String
     let serverURL: URL
     let credentials: Credentials
+    let customHeaders: [String: String]
   }
 
   static func planBook(
@@ -75,7 +76,7 @@ enum DownloadPlanner {
       url: ebookURL,
       relativePath: "\(directoryPath)/\(itemID.safePathComponent)\(ext)",
       expectedSize: book.media.ebookFile?.metadata.size ?? 0,
-      credentials: context.credentials
+      context: context
     )
   }
 
@@ -105,7 +106,7 @@ enum DownloadPlanner {
           url: trackURL,
           relativePath: "\(directoryPath)/\(apiTrack.index)\(apiTrack.sanitizedExt)",
           expectedSize: apiTrack.metadata?.size ?? 0,
-          credentials: context.credentials
+          context: context
         )
       )
     }
@@ -155,7 +156,7 @@ enum DownloadPlanner {
       url: trackURL,
       relativePath: "\(directoryPath)/0\(audioTrack.sanitizedExt)",
       expectedSize: expectedSize,
-      credentials: context.credentials
+      context: context
     )
 
     AppLogger.download.info("Planned \(expectedSize.formattedByteSize) for episode: \(episodeID)")
@@ -209,7 +210,12 @@ enum DownloadPlanner {
       AppLogger.download.error("Missing authentication credentials")
       throw URLError(.userAuthenticationRequired)
     }
-    return ServerContext(serverID: server.id, serverURL: serverURL, credentials: credentials)
+    return ServerContext(
+      serverID: server.id,
+      serverURL: serverURL,
+      credentials: credentials,
+      customHeaders: server.customHeaders
+    )
   }
 
   // SIREN: another profile can become active while a request is waiting
@@ -217,13 +223,16 @@ enum DownloadPlanner {
     guard Audiobookshelf.shared.authentication.server?.id == serverID else { throw CancellationError() }
   }
 
-  static func authorizedRequest(url: URL, credentials: Credentials) -> URLRequest {
+  /// The headers are the ones of the server that `url` is on, which may no longer be the active one.
+  static func authorizedRequest(
+    url: URL,
+    credentials: Credentials,
+    customHeaders: [String: String]
+  ) -> URLRequest {
     var request = URLRequest(url: url)
     request.setValue(credentials.bearer, forHTTPHeaderField: "Authorization")
-    if let customHeaders = Audiobookshelf.shared.authentication.server?.customHeaders {
-      for (key, value) in customHeaders {
-        request.setValue(value, forHTTPHeaderField: key)
-      }
+    for (key, value) in customHeaders {
+      request.setValue(value, forHTTPHeaderField: key)
     }
     return request
   }
@@ -232,10 +241,14 @@ enum DownloadPlanner {
     url: URL,
     relativePath: String,
     expectedSize: Int64,
-    credentials: Credentials
+    context: ServerContext
   ) -> DownloadFile {
     DownloadFile(
-      request: authorizedRequest(url: url, credentials: credentials),
+      request: authorizedRequest(
+        url: url,
+        credentials: context.credentials,
+        customHeaders: context.customHeaders
+      ),
       expectedSize: expectedSize,
       relativePath: relativePath,
       destination: DownloadStorage.appGroupContainer.appendingPathComponent(relativePath)
