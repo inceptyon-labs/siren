@@ -79,11 +79,12 @@ struct SirenServerAdminChapters: View {
   // MARK: Results
 
   @ViewBuilder private func resultSections(_ results: [ChapterNames.Result]) -> some View {
-    let ready = results.filter { if case .ready = $0.outcome { true } else { false } }
-    let numbered = results.filter { if case .noNames = $0.outcome { true } else { false } }
-    let differs = results.filter { if case .lengthDiffers = $0.outcome { true } else { false } }
-    let marksDiffer = results.filter { if case .marksDiffer = $0.outcome { true } else { false } }
-    let missing = results.filter { if case .notFound = $0.outcome { true } else { false } }
+    let groups = Dictionary(grouping: results) { Kind($0.outcome) }
+    let ready = groups[.ready, default: []]
+    let numbered = groups[.numbered, default: []]
+    let differs = groups[.differs, default: []]
+    let marksDiffer = groups[.marksDiffer, default: []]
+    let missing = groups[.missing, default: []]
 
     if results.isEmpty {
       Section {
@@ -94,32 +95,7 @@ struct SirenServerAdminChapters: View {
     }
 
     if !ready.isEmpty {
-      Section {
-        ForEach(ready) { result in
-          readyRow(result)
-            .listRowBackground(SirenTheme.raised)
-        }
-        let toSave = ready.filter { selected.contains($0.id) && !saved.contains($0.id) }
-        if !toSave.isEmpty || isSaving {
-          Button {
-            save(toSave)
-          } label: {
-            HStack {
-              Text(isSaving ? "Saving…" : "Save Names to ^[\(toSave.count) Book](inflect: true)")
-              if isSaving {
-                Spacer()
-                ProgressView()
-              }
-            }
-          }
-          .disabled(isSaving)
-          .listRowBackground(SirenTheme.raised)
-        }
-      } header: {
-        Text("Names Found")
-      } footer: {
-        Text("Tap a book to leave it out.")
-      }
+      readySection(ready)
     }
 
     if !differs.isEmpty {
@@ -142,6 +118,54 @@ struct SirenServerAdminChapters: View {
     if !missing.isEmpty {
       otherSection("Not Found on Audible", footer: "Check the book's ASIN in Audiobookshelf.", results: missing)
     }
+  }
+
+  /// Which section a book goes in.
+  private enum Kind {
+    case ready, numbered, differs, marksDiffer, missing
+
+    init(_ outcome: ChapterNames.Outcome) {
+      switch outcome {
+      case .ready: self = .ready
+      case .noNames: self = .numbered
+      case .lengthDiffers: self = .differs
+      case .marksDiffer: self = .marksDiffer
+      case .notFound: self = .missing
+      }
+    }
+  }
+
+  private func readySection(_ ready: [ChapterNames.Result]) -> some View {
+    Section {
+      ForEach(ready) { result in
+        readyRow(result)
+          .listRowBackground(SirenTheme.raised)
+      }
+      let toSave = ready.filter { selected.contains($0.id) && !saved.contains($0.id) }
+      if !toSave.isEmpty || isSaving {
+        saveButton(toSave)
+      }
+    } header: {
+      Text("Names Found")
+    } footer: {
+      Text("Tap a book to leave it out.")
+    }
+  }
+
+  private func saveButton(_ toSave: [ChapterNames.Result]) -> some View {
+    Button {
+      save(toSave)
+    } label: {
+      HStack {
+        Text(isSaving ? "Saving…" : "Save Names to ^[\(toSave.count) Book](inflect: true)")
+        if isSaving {
+          Spacer()
+          ProgressView()
+        }
+      }
+    }
+    .disabled(isSaving)
+    .listRowBackground(SirenTheme.raised)
   }
 
   private func readyRow(_ result: ChapterNames.Result) -> some View {

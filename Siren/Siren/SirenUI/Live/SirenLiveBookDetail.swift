@@ -31,29 +31,10 @@ struct SirenLiveBookDetail: View {
 
   var body: some View {
     ScrollView {
-      VStack(spacing: 28) {
-        hero
-        if let next = nextInSeries, let name = model.series.first?.name {
-          SirenNextInSeriesCard(seriesName: name, next: next, canRequest: !profiles.isKidsActive) { requesting = $0 }
-            .padding(.horizontal, 20)
-        }
-        if authentication.isSirenAdmin, let tags = model.tags, !HouseholdSend.recipients(in: tags).isEmpty {
-          SirenSentProgress(itemID: model.bookID, tags: tags)
-        }
-        if !seriesEntries.isEmpty {
-          seriesSection
-        }
-        if let about {
-          aboutSection(about)
-        }
-        if chapters.count > 1 {
-          chaptersSection
-        }
-        detailsSection
-      }
-      .padding(.bottom, 32)
-      .frame(maxWidth: 720)
-      .frame(maxWidth: .infinity)
+      VStack(spacing: 28) { sections }
+        .padding(.bottom, 32)
+        .frame(maxWidth: 720)
+        .frame(maxWidth: .infinity)
     }
     .modifier(BookDetailNavigationTitle(title: model.title, revealOffset: coverSide + 44))
     .background(SirenTheme.ground)
@@ -63,22 +44,7 @@ struct SirenLiveBookDetail: View {
       ToolbarItem(placement: .topBarTrailing) { likeButton }
       ToolbarItem(placement: .topBarTrailing) { moreMenu }
     }
-    .overlay {
-      if model.isLoading {
-        ProgressView()
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(SirenTheme.ground)
-      } else if let error = model.error {
-        ContentUnavailableView {
-          Label("Couldn't load this book", systemImage: "exclamationmark.triangle")
-        } description: {
-          Text(error)
-        } actions: {
-          Button("Try Again", action: model.onAppear)
-        }
-        .background(SirenTheme.ground)
-      }
-    }
+    .overlay { loadingStatus }
     .onAppear(perform: model.onAppear)
     #if DEBUG
     .onChange(of: model.isLoading) { _, isLoading in
@@ -86,27 +52,13 @@ struct SirenLiveBookDetail: View {
       if !isLoading, SirenScreenshotMode.raisesSend(bookID: model.bookID) { showingSend = true }
     }
     #endif
-    .task(id: model.series.first?.id) {
-      guard let series = model.series.first else {
-        ownedSeries = []
-        return
-      }
-      ownedSeries = await SirenSeriesResolver.owned(seriesID: series.id, name: series.name, libraryID: model.libraryID)
-    }
+    .task(id: model.series.first?.id) { await loadOwnedSeries() }
     .task { await marks.load() }
     .task(id: model.bookID) { isLiked = (try? await Likes.likedIDs())?.contains(model.bookID) }
     .task(id: model.asin) {
       if let asin = model.asin { await AudibleRatings.shared.load([asin]) }
     }
-    .task(id: SeriesLookup(asin: model.asin, name: model.series.first?.name)) {
-      guard let asin = model.asin, let name = model.series.first?.name else {
-        audibleSeries = nil
-        return
-      }
-      let found = await AudibleSeries.shared.series(ofBook: asin, named: name)
-      guard !Task.isCancelled else { return }
-      audibleSeries = found
-    }
+    .task(id: SeriesLookup(asin: model.asin, name: model.series.first?.name)) { await loadAudibleSeries() }
     .sirenRequestDialog(
       for: Binding(get: { requesting?.product }, set: { if $0 == nil { requesting = nil } }),
       releaseDate: requesting?.isUpcoming == true ? requesting?.releaseDate : nil
@@ -134,6 +86,62 @@ struct SirenLiveBookDetail: View {
         BookmarkViewerSheet(model: bookmarks)
       }
     }
+  }
+
+  @ViewBuilder private var sections: some View {
+    hero
+    if let next = nextInSeries, let name = model.series.first?.name {
+      SirenNextInSeriesCard(seriesName: name, next: next, canRequest: !profiles.isKidsActive) { requesting = $0 }
+        .padding(.horizontal, 20)
+    }
+    if authentication.isSirenAdmin, let tags = model.tags, !HouseholdSend.recipients(in: tags).isEmpty {
+      SirenSentProgress(itemID: model.bookID, tags: tags)
+    }
+    if !seriesEntries.isEmpty {
+      seriesSection
+    }
+    if let about {
+      aboutSection(about)
+    }
+    if chapters.count > 1 {
+      chaptersSection
+    }
+    detailsSection
+  }
+
+  @ViewBuilder private var loadingStatus: some View {
+    if model.isLoading {
+      ProgressView()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(SirenTheme.ground)
+    } else if let error = model.error {
+      ContentUnavailableView {
+        Label("Couldn't load this book", systemImage: "exclamationmark.triangle")
+      } description: {
+        Text(error)
+      } actions: {
+        Button("Try Again", action: model.onAppear)
+      }
+      .background(SirenTheme.ground)
+    }
+  }
+
+  private func loadOwnedSeries() async {
+    guard let series = model.series.first else {
+      ownedSeries = []
+      return
+    }
+    ownedSeries = await SirenSeriesResolver.owned(seriesID: series.id, name: series.name, libraryID: model.libraryID)
+  }
+
+  private func loadAudibleSeries() async {
+    guard let asin = model.asin, let name = model.series.first?.name else {
+      audibleSeries = nil
+      return
+    }
+    let found = await AudibleSeries.shared.series(ofBook: asin, named: name)
+    guard !Task.isCancelled else { return }
+    audibleSeries = found
   }
 
   // MARK: Book

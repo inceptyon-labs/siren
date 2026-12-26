@@ -22,6 +22,7 @@ public struct SmartPlaylist: Codable, Identifiable, Hashable, Sendable {
     self.limit = limit
   }
 
+  /// Names match ignoring case.
   public enum Rule: Codable, Hashable, Sendable {
     case genre(name: String)
     case tag(name: String)
@@ -106,6 +107,7 @@ extension SmartPlaylist {
 
   /// One rule Audiobookshelf can apply itself, to fetch fewer books: the most selective there is.
   /// The device still checks every rule. Authors and series filter by ID, from `filterData`.
+  /// Nil without `filterData`, or when the library has none of the names in the rules.
   public func serverFilter(_ filterData: FilterData?) -> String? {
     // Without the library's own names the server can't be asked: it matches exact case.
     guard let filterData else { return nil }
@@ -170,18 +172,9 @@ extension SmartPlaylist.Rule {
     case .narrator(let name):
       return Self.listed(name, in: metadata.narratorName)
     case .series(let name):
-      // "Name #1, Other #2": the name followed by its number, or by nothing.
-      let joined = (metadata.seriesName ?? "").lowercased()
-      let name = name.lowercased()
-      guard !name.isEmpty else { return false }
-      return joined.hasPrefix(name + " #") || joined.contains(", " + name + " #") || Self.listed(name, in: joined)
+      return Self.listedSeries(name, in: metadata.seriesName)
     case .progress(let state):
-      let progress = context.progress[book.id]
-      switch state {
-      case .notStarted: return progress == nil || (progress?.progress == 0 && progress?.isFinished == false)
-      case .inProgress: return (progress?.progress ?? 0) > 0 && progress?.isFinished == false
-      case .finished: return progress?.isFinished == true
-      }
+      return state.matches(context.progress[book.id])
     case .length(let atLeast, let atMost):
       // Books with no audio length (ebooks) aren't "under 3 hours".
       let hours = book.duration / 3600
@@ -198,6 +191,15 @@ extension SmartPlaylist.Rule {
     }
   }
 
+  /// Whether `name` is in Audiobookshelf's series list, "Name #1, Other #2": the name followed by
+  /// its number, or by nothing.
+  private static func listedSeries(_ name: String, in joined: String?) -> Bool {
+    let joined = (joined ?? "").lowercased()
+    let name = name.lowercased()
+    guard !name.isEmpty else { return false }
+    return joined.hasPrefix(name + " #") || joined.contains(", " + name + " #") || listed(name, in: joined)
+  }
+
   /// Whether `name` is a whole entry in Audiobookshelf's ", "-joined list. Searched rather than
   /// split, since a name can hold ", " itself ("Doe, John"), and only at entry boundaries, so
   /// "Dune" isn't "Children of Dune".
@@ -207,5 +209,16 @@ extension SmartPlaylist.Rule {
     guard !name.isEmpty else { return false }
     return joined == name || joined.hasPrefix(name + ", ") || joined.hasSuffix(", " + name)
       || joined.contains(", " + name + ", ")
+  }
+}
+
+extension SmartPlaylist.Progress {
+  /// Nil progress is a book never opened.
+  fileprivate func matches(_ progress: (progress: Double, isFinished: Bool)?) -> Bool {
+    switch self {
+    case .notStarted: progress == nil || (progress?.progress == 0 && progress?.isFinished == false)
+    case .inProgress: (progress?.progress ?? 0) > 0 && progress?.isFinished == false
+    case .finished: progress?.isFinished == true
+    }
   }
 }

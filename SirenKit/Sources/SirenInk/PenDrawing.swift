@@ -33,9 +33,11 @@ public struct PenDrawing {
     }
   }
 
+  /// One value per pixel, row by row. All zero when the cover is 16 px or less on a side or `pixels` is short.
   public private(set) var ink: [Float]
 
   /// `pixels` is RGBX, 8 bits each, `width * 4` bytes per row.
+  /// `words` are the cover's text, to be drawn as lettering; without them it's all drawn as picture.
   public init(pixels: [UInt8], width: Int, height: Int, words: [Word] = []) {
     let count = width * height
     // Too small to draw: the drawing is made partly at half size.

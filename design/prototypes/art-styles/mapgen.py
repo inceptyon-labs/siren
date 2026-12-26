@@ -348,7 +348,24 @@ class Map:
 
     # road: Poisson waypoints on land, ordered as an open tour (greedy + 2-opt, water penalised)
     def make_road(self):
-        rng = self.R('road'); mz = Noise(self.R('meander'))
+        rng = self.R('road'); way = self.waypoints(rng)
+        a = rng.uniform(0, math.tau); ux, uy = math.cos(a), math.sin(a)
+        start = min(way, key=lambda p: p[0] * ux + p[1] * uy)
+        path = [start]; rest = [p for p in way if p != start]
+        while rest:
+            nxt = min(rest, key=lambda q: self.cost(path[-1], q)); path.append(nxt); rest.remove(nxt)
+        curve = resample(catmull(self.untangled(path)), 2.0)
+        mz = Noise(self.R('meander')); out = []
+        for k, p in enumerate(curve):
+            a0 = curve[max(k - 1, 0)]; a1 = curve[min(k + 1, len(curve) - 1)]
+            dx, dy = a1[0] - a0[0], a1[1] - a0[1]; L = math.hypot(dx, dy) or 1
+            off = 6 * mz.fbm(k * 2.0 / 34, 3.7, 3)
+            out.append((p[0] - dy / L * off, p[1] + dx / L * off))
+        self.road = resample(out, 2.0)
+        L = len(self.road) - 1
+        self.road_s = [k / L for k in range(len(self.road))]
+
+    def waypoints(self, rng):
         cand = [(X0 + i * C, Y0 + j * C) for j in range(NY) for i in range(NX)
                 if self.landD[j][i] >= 2.5 and 22 <= X0 + i * C <= W - 22 and 22 <= Y0 + j * C <= H - 22]
         rmin = math.sqrt(self.landcells * C * C / 17) * .82
@@ -356,16 +373,14 @@ class Map:
         for p in cand:
             if all((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 >= rmin * rmin for q in way):
                 way.append(p)
-        a = rng.uniform(0, math.tau); ux, uy = math.cos(a), math.sin(a)
-        start = min(way, key=lambda p: p[0] * ux + p[1] * uy)
+        return way
 
-        def cost(p, q):
-            wet = sum(0 if self.is_land(p[0] + (q[0] - p[0]) * k / 10, p[1] + (q[1] - p[1]) * k / 10) else 1 for k in range(1, 10))
-            return math.dist(p, q) * (1 + .9 * wet)
-        path = [start]; rest = [p for p in way if p != start]
-        while rest:
-            nxt = min(rest, key=lambda q: cost(path[-1], q)); path.append(nxt); rest.remove(nxt)
-        improved = True
+    def cost(self, p, q):
+        wet = sum(0 if self.is_land(p[0] + (q[0] - p[0]) * k / 10, p[1] + (q[1] - p[1]) * k / 10) else 1 for k in range(1, 10))
+        return math.dist(p, q) * (1 + .9 * wet)
+
+    def untangled(self, path):
+        cost = self.cost; improved = True
         while improved:
             improved = False; n = len(path)
             for i in range(n - 2):
@@ -377,16 +392,7 @@ class Map:
                         delta = cost(A, Cc) - cost(A, B)
                     if delta < -1e-6:
                         path[i + 1:k + 1] = path[i + 1:k + 1][::-1]; improved = True
-        curve = resample(catmull(path), 2.0)
-        out = []
-        for k, p in enumerate(curve):
-            a0 = curve[max(k - 1, 0)]; a1 = curve[min(k + 1, len(curve) - 1)]
-            dx, dy = a1[0] - a0[0], a1[1] - a0[1]; L = math.hypot(dx, dy) or 1
-            off = 6 * mz.fbm(k * 2.0 / 34, 3.7, 3)
-            out.append((p[0] - dy / L * off, p[1] + dx / L * off))
-        self.road = resample(out, 2.0)
-        L = len(self.road) - 1
-        self.road_s = [k / L for k in range(len(self.road))]
+        return path
 
     def chapter_at(self, s):
         return min(self.n - 1, bisect.bisect_right(self.bounds, s) - 1)
@@ -417,21 +423,26 @@ class Map:
                 break
             if any(math.dist((X0 + i * C, Y0 + j * C), r[0]) < 70 for r in out):
                 continue
-            path = [(i, j)]; seen = {(i, j)}
-            cost = lambda q: self.h[q[1]][q[0]] + .014 * self.landD[q[1]][q[0]]
-            while self.land[path[-1][1]][path[-1][0]] and len(path) < 300:
-                ci, cj = path[-1]
-                nb = [(ci + a, cj + b) for a in (-1, 0, 1) for b in (-1, 0, 1)
-                      if (a or b) and (ci + a, cj + b) not in seen and 0 < ci + a < NX - 1 and 0 < cj + b < NY - 1]
-                if not nb:
-                    break
-                nxt = min(nb, key=lambda q: cost(q) + rng.uniform(0, .006))
-                seen.add(nxt); path.append(nxt)
+            path = self.course(i, j, rng)
             if self.land[path[-1][1]][path[-1][0]] or len(path) < 14:
                 continue
             pts = [(X0 + a * C, Y0 + b * C) for a, b in path]
             out.append(simplify(chaikin(pts, False, 3), False, .25))
         return out
+
+    # grid points downhill from a source, to the sea unless it gets stuck
+    def course(self, i, j, rng):
+        path = [(i, j)]; seen = {(i, j)}
+        cost = lambda q: self.h[q[1]][q[0]] + .014 * self.landD[q[1]][q[0]]
+        while self.land[path[-1][1]][path[-1][0]] and len(path) < 300:
+            ci, cj = path[-1]
+            nb = [(ci + a, cj + b) for a in (-1, 0, 1) for b in (-1, 0, 1)
+                  if (a or b) and (ci + a, cj + b) not in seen and 0 < ci + a < NX - 1 and 0 < cj + b < NY - 1]
+            if not nb:
+                break
+            nxt = min(nb, key=lambda q: cost(q) + rng.uniform(0, .006))
+            seen.add(nxt); path.append(nxt)
+        return path
 
     def borders(self):
         lab, segs = self.lab, []
@@ -465,258 +476,8 @@ class Map:
         F = [[1.0 if (0 < i < NX - 1 and 0 < j < NY - 1 and test(i, j)) else 0.0 for i in range(NX)] for j in range(NY)]
         return ' '.join(poly_d(simplify(chaikin(p, True, 2), True, .3), True) for p, c in march(F, .5) if c and len(p) > 4)
 
-    # ---------- render ----------
     def render(self, key, kind, progress, flags=(), labels=(), numerals=False, view=None, reserve=()):
-        k = 1.0 if kind == 'player' else 2.1
-        rng = self.R('decor-' + kind)
-        busy = set()
-
-        def mark(x, y, r):
-            ci, cj = self.cell(x, y); rr = int(r / C) + 1
-            for a in range(ci - rr, ci + rr + 1):
-                for b in range(cj - rr, cj + rr + 1):
-                    if (X0 + a * C - x) ** 2 + (Y0 + b * C - y) ** 2 <= r * r:
-                        busy.add((a, b))
-        free = lambda x, y: self.cell(x, y) not in busy
-        for rx0, ry0, rx1, ry1 in reserve:
-            for b in range(int((ry0 - 6 - Y0) / C), int((ry1 + 6 - Y0) / C) + 1):
-                for a in range(int((rx0 - 6 - X0) / C), int((rx1 + 6 - X0) / C) + 1):
-                    busy.add((a, b))
-        vx, vy, vw, vh = view or (0, 0, W, H)
-        area = f'x="{f(vx)}" y="{f(vy)}" width="{f(vw)}" height="{f(vh)}"'
-        defs = [f'<clipPath id="{key}s"><rect width="{f(W)}" height="{f(H)}"/></clipPath>']
-        body = []
-        cur = self.chapter_at(progress) if progress < 1 else self.n
-        p_pt, p_k = self.point_at(min(progress, 1))
-        if progress > 0:
-            coast = [simplify(chaikin(p, True, 2), True, .3) for p, c in march(self.h, self.t) if c and len(p) > 5]
-            coast_d = ' '.join(poly_d(p, True) for p in coast)
-            if kind == 'player':
-                body.append(f'<rect width="{f(W)}" height="{f(H)}" fill="{PAPER}" filter="url(#shadow)"/>')
-            body.append(f'<g clip-path="url(#{key}s)"><rect width="{f(W)}" height="{f(H)}" fill="{PAPER}"/>'
-                        f'<rect width="{f(W)}" height="{f(H)}" fill="{SEA}" opacity=".26"/>'
-                        f'<path d="{coast_d}" fill="none" stroke="{SEA}" stroke-width="{f(9 * k)}" opacity=".32" filter="url(#wash)"/>')
-            sd = blur(self.seaD, 2)
-            for lvl, op in ((1.5, .5), (2.9, .32), (4.6, .18)):
-                wl = [simplify(chaikin(p, c, 2), c, .3) for p, c in march(sd, lvl) if len(p) > 4]
-                body.append(f'<path d="{" ".join(poly_d(p, False) for p in wl)}" fill="none" stroke="{INK}" stroke-width="{f(.7 * k)}" opacity="{op}"/>')
-            body.append(f'<path d="{coast_d}" fill="{PAPER}" fill-rule="evenodd"/>')
-            hl = [simplify(chaikin(p, True, 2), True, .4) for p, c in march(self.h, self.q(.8)) if c and len(p) > 5]
-            body.append(f'<path d="{" ".join(poly_d(p, True) for p in hl)}" fill="url(#{"hatch" if k == 1 else "hatchT"})" opacity=".42"/>')
-            body.append(f'<rect width="{f(W)}" height="{f(H)}" filter="url(#grain)"/>')
-            body.append(f'<path d="{coast_d}" fill="none" stroke="{INK}" stroke-width="{f(1.25 * k)}" stroke-linejoin="round"/>')
-            # river: tapering ink line from source to mouth
-            for rv in self.rivers():
-                n = len(rv); parts = [rv[:n // 3 + 1], rv[n // 3:2 * n // 3 + 1], rv[2 * n // 3:]]
-                for part, wdt in zip(parts, (.7, 1.05, 1.45)):
-                    body.append(f'<path d="{poly_d(part)}" fill="none" stroke="{INK}" stroke-width="{f(wdt * k)}" stroke-linecap="round"/>')
-                for x, y in rv[::2]:
-                    mark(x, y, 5 * k)
-            # chapter borders and the road
-            body.append(f'<path d="{" ".join(poly_d(p) for p in self.borders())}" fill="none" stroke="{INK}" stroke-width="{f(.75 * k)}" stroke-dasharray="{f(3 * k)} {f(2.6 * k)}" opacity=".62"/>')
-            body.append(f'<path d="{poly_d(self.road)}" fill="none" stroke="{INK}" stroke-width="{f(1.9 * k)}" stroke-linecap="round" stroke-dasharray="0 {f(4.4 * k)}"/>')
-            for x, y in self.road[::2]:
-                mark(x, y, 6 * k)
-            # labels (player only): numeral + name, placed in the revealed part of the region
-            # ground is uncovered where its nearest road point has been heard (plus a clearing round the marker)
-            heard = lambda i, j: self.ns[j][i] < progress or math.dist((X0 + i * C, Y0 + j * C), p_pt) < 24
-
-            def revealed(x, y):
-                i, j = self.cell(x, y)
-                return self.ns[j][i] < progress - .012 or math.dist((x, y), p_pt) < 14
-            near = set()   # cells within reach of any revealed ground (incl. the fog's ragged edge)
-            for j in range(NY):
-                for i in range(NX):
-                    if heard(i, j):
-                        for a in range(i - 5, i + 6):
-                            for b in range(j - 5, j + 6):
-                                if (a - i) ** 2 + (b - j) ** 2 <= 25:
-                                    near.add((a, b))
-            fogged = lambda x, y: self.cell(x, y) not in near
-            boxes = [(a - 6, b - 6, c + 6, d + 6) for a, b, c, d in reserve]
-            occupied = lambda bx: sum(1 for o in boxes if bx[0] < o[2] and o[0] < bx[2] and bx[1] < o[3] and o[1] < bx[3])
-            for ch in flags:
-                s = self.bounds[ch - 1] + .55 * (self.bounds[ch] - self.bounds[ch - 1])
-                (x, y), _ = self.point_at(s)
-                boxes.append((x - 3 * k, y - 17 * k, x + 11 * k, y + 2 * k)); mark(x + 3 * k, y - 8 * k, 10 * k)
-            if 0 < progress < 1:
-                boxes.append((p_pt[0] - 15 * k, p_pt[1] - 15 * k, p_pt[0] + 15 * k, p_pt[1] + 15 * k)); mark(*p_pt, 10 * k)
-            texts, fogtexts = [], []
-            for ch, name in labels:
-                lc = ch - 1
-                fs = 12.5; wdt = max(len(name) * fs * .46, 30); hgt = fs * 2.1
-                if lc == cur:   # the chapter being heard: lettered on the fog, just past the marker
-                    pts = [(X0 + i * C, Y0 + j * C) for j in range(NY) for i in range(NX)
-                           if math.dist((X0 + i * C, Y0 + j * C), p_pt) < 120]
-                else:
-                    pts = [(X0 + i * C, Y0 + j * C) for j in range(NY) for i in range(NX)
-                           if self.lab[j][i] == lc and self.landD[j][i] >= 1]
-                if not pts:
-                    continue
-                cx, cy = (p_pt if lc == cur else (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)))
-                best = None
-                for x, y in pts:
-                    bx = (x - wdt / 2, y - hgt * .62, x + wdt / 2, y + hgt * .38)
-                    if bx[0] < 14 or bx[2] > W - 14 or bx[1] < 14 or bx[3] > H - 14:
-                        continue
-                    samp = [(bx[0], bx[1]), (bx[2], bx[1]), (bx[0], bx[3]), (bx[2], bx[3]), (x, bx[1]), (x, bx[3])]
-                    e = 9; ring = [(bx[0] - e, bx[1] - e), (bx[2] + e, bx[1] - e), (bx[0] - e, bx[3] + e), (bx[2] + e, bx[3] + e), (x, bx[1] - e), (x, bx[3] + e), (bx[0] - e, y), (bx[2] + e, y)]
-                    if lc == cur:
-                        dark = sum(1 for q in samp + ring if not fogged(*q)) + (0 if self.lab[self.cell(x, y)[1]][self.cell(x, y)[0]] == lc else .4)
-                    else:
-                        dark = sum(1 for q in ring if not revealed(*q))
-                    wet = sum(1 for q in samp if not self.is_land(*q))
-                    road = sum(1 for a, b in self.road[::3] if bx[0] < a < bx[2] and bx[1] < b < bx[3])
-                    sc = math.dist((x, y), (cx, cy)) * .35 + 400 * occupied(bx) + 160 * dark + (0 if lc == cur else 14 * wet + 9 * road)
-                    if best is None or sc < best[0]:
-                        best = (sc, x, y, bx)
-                if best:
-                    _, x, y, bx = best; boxes.append(bx)
-                    for a in range(int(bx[0]), int(bx[2]), 4):
-                        for b in range(int(bx[1]), int(bx[3]), 4):
-                            mark(a, b, 3)
-                    (fogtexts if lc == cur else texts).append(f'<text class="{"lbf" if lc == cur else "lb"}" x="{f(x)}" y="{f(y - fs * .55)}"><tspan class="rn">{roman(ch)}</tspan>'
-                                 f'<tspan x="{f(x)}" dy="{f(fs * 1.15)}">{name}</tspan></text>')
-            if numerals:
-                named = {ch for ch, _ in labels}
-                for lc in range(cur):
-                    if lc + 1 in named:
-                        continue
-                    pts = [(X0 + i * C, Y0 + j * C) for j in range(NY) for i in range(NX)
-                           if self.lab[j][i] == lc and self.landD[j][i] >= 1.5]
-                    if len(pts) < 8:
-                        continue
-                    cx = sum(p[0] for p in pts) / len(pts); cy = sum(p[1] for p in pts) / len(pts)
-                    txt = roman(lc + 1); wdt = len(txt) * 6 + 4
-                    cands = []
-                    for x, y in pts:
-                        bx = (x - wdt / 2, y - 8, x + wdt / 2, y + 2)
-                        if bx[0] < 16 or bx[2] > W - 16 or bx[1] < 16 or bx[3] > H - 16:
-                            continue
-                        road = sum(1 for a, b in self.road[::3] if bx[0] - 2 < a < bx[2] + 2 and bx[1] - 2 < b < bx[3] + 2)
-                        cands.append((math.dist((x, y), (cx, cy)) * .3 + 400 * occupied(bx) + 20 * road, x, y, bx))
-                    if cands:
-                        _, x, y, bx = min(cands); boxes.append(bx); mark(x, y - 3, 9)
-                        texts.append(f'<text class="rnum" x="{f(x)}" y="{f(y)}">{txt}</text>')
-            # hills and mountains
-            hrng = self.R('hills-' + kind); hi = self.q(.66); mt = self.q(.9)
-            cand = [(X0 + i * C + hrng.uniform(-1.5, 1.5), Y0 + j * C + hrng.uniform(-1.5, 1.5)) for j in range(NY) for i in range(NX)
-                    if self.land[j][i] and self.h[j][i] > hi and self.landD[j][i] >= 2 and 12 < X0 + i * C < W - 12 and 18 < Y0 + j * C < H - 10]
-            hills = self.poisson(cand, 15 * k, hrng, 40 if k == 1 else 14, free)
-            hills.sort(key=lambda p: p[1])
-            hatch = 'hatch' if k == 1 else 'hatchT'
-            for x, y in hills:
-                v = self.h[self.cell(x, y)[1]][self.cell(x, y)[0]]
-                if v > mt:
-                    w = (13 + 7 * hrng.random()) * k; hh = w * .95
-                    o = f'M{f(x - w / 2)} {f(y)}L{f(x - w * .06)} {f(y - hh)}L{f(x + w * .1)} {f(y - hh * .86)}L{f(x + w / 2)} {f(y)}'
-                    sh = f'M{f(x - w * .06)} {f(y - hh)}L{f(x + w * .1)} {f(y - hh * .86)}L{f(x + w / 2)} {f(y)}L{f(x + w * .1)} {f(y)}Z'
-                else:
-                    w = (10 + 6 * hrng.random()) * k; hh = w * .48
-                    o = (f'M{f(x - w / 2)} {f(y)}C{f(x - w * .38)} {f(y - hh * .75)} {f(x - w * .2)} {f(y - hh)} {f(x)} {f(y - hh)}'
-                         f'C{f(x + w * .22)} {f(y - hh)} {f(x + w * .4)} {f(y - hh * .6)} {f(x + w / 2)} {f(y)}')
-                    sh = (f'M{f(x)} {f(y - hh)}C{f(x + w * .22)} {f(y - hh)} {f(x + w * .4)} {f(y - hh * .6)} {f(x + w / 2)} {f(y)}'
-                          f'L{f(x + w * .14)} {f(y)}C{f(x + w * .16)} {f(y - hh * .5)} {f(x + w * .08)} {f(y - hh * .85)} {f(x)} {f(y - hh)}Z')
-                body.append(f'<path d="{o}Z" fill="{PAPER}"/><path d="{sh}" fill="url(#{hatch})"/><path d="{o}" fill="none" stroke="{INK}" stroke-width="{f(.95 * k)}" stroke-linejoin="round"/>')
-                mark(x, y - hh / 2, w * .7)
-            # forests
-            fz = Noise(self.R('forest'))
-            trng = self.R('trees-' + kind)
-            cand = []
-            for j in range(NY):
-                for i in range(NX):
-                    x, y = X0 + i * C + trng.uniform(-1.7, 1.7), Y0 + j * C + trng.uniform(-1.7, 1.7)
-                    if self.land[j][i] and self.landD[j][i] >= 1.5 and self.h[j][i] < hi and 10 < x < W - 10 and 14 < y < H - 10 \
-                            and fz.fbm(x / 62, y / 62, 3) > .12:
-                        cand.append((x, y))
-            trees = sorted(self.poisson(cand, 5.2 * k, trng, 500, free), key=lambda p: p[1])
-            s = 2.4 * k; td = []
-            for x, y in trees:
-                if fz.n(x / 9, y / 9) > .05:
-                    td.append(f'M{f(x)} {f(y - 2.6 * s)}L{f(x + s)} {f(y - .2 * s)}L{f(x - s)} {f(y - .2 * s)}ZM{f(x)} {f(y - .2 * s)}V{f(y + .5 * s)}')
-                else:
-                    td.append(f'M{f(x - s)} {f(y - s)}a{f(s)} {f(s)} 0 1 1 {f(2 * s)} 0a{f(s)} {f(s)} 0 1 1 {f(-2 * s)} 0M{f(x)} {f(y)}V{f(y + .7 * s)}')
-            body.append(f'<path d="{"".join(td)}" fill="{PAPER}" stroke="{INK}" stroke-width="{f(.7 * k)}" stroke-linejoin="round"/>')
-            # waves
-            wrng = self.R('waves-' + kind)
-            cand = [(X0 + i * C, Y0 + j * C) for j in range(NY) for i in range(NX)
-                    if self.seaD[j][i] > 6 and 24 < X0 + i * C < W - 24 and 24 < Y0 + j * C < H - 20]
-            wd = []
-            for x, y in self.poisson(cand, 42 * k ** .5, wrng, 9 if k == 1 else 4, free):
-                u = 2.6 * k
-                wd.append(f'M{f(x - 1.5 * u)} {f(y)}q{f(u * .5)} {f(-u * .7)} {f(u)} 0t{f(u)} 0t{f(u)} 0')
-                mark(x, y, 6 * k)
-            body.append(f'<path d="{"".join(wd)}" fill="none" stroke="{INK}" stroke-width="{f(.75 * k)}" stroke-linecap="round" opacity=".6"/>')
-            # compass rose in the corner with the most open sea
-            r = 15 * (k ** .55)
-            corners = [(36 * k ** .3 + r, 36 * k ** .3 + r), (W - 36 * k ** .3 - r, 36 * k ** .3 + r),
-                       (36 * k ** .3 + r, H - 30 * k ** .3 - r), (W - 36 * k ** .3 - r, H - 30 * k ** .3 - r)]
-            corners = [c for c in corners if not any(a - r - 8 < c[0] < cc + r + 8 and b - r - 8 < c[1] < d + r + 8 for a, b, cc, d in reserve)]
-            cx, cy = max(corners, key=lambda c: sum(1 for a in range(-3, 4) for b in range(-3, 4) if not self.is_land(c[0] + a * r / 3, c[1] + b * r / 3)))
-            cd, cf = [], []
-            for a in range(8):
-                ang = a * math.pi / 4 - math.pi / 2; L = r if a % 2 == 0 else r * .55; wv = r * .14
-                tip = (cx + math.cos(ang) * L, cy + math.sin(ang) * L)
-                l1 = (cx + math.cos(ang - math.pi / 2) * wv, cy + math.sin(ang - math.pi / 2) * wv)
-                l2 = (cx + math.cos(ang + math.pi / 2) * wv, cy + math.sin(ang + math.pi / 2) * wv)
-                cd.append(f'M{f(l1[0])} {f(l1[1])}L{f(tip[0])} {f(tip[1])}L{f(l2[0])} {f(l2[1])}')
-                cf.append(f'M{f(cx)} {f(cy)}L{f(tip[0])} {f(tip[1])}L{f(l2[0])} {f(l2[1])}Z')
-            body.append(f'<circle cx="{f(cx)}" cy="{f(cy)}" r="{f(r * .6)}" fill="{PAPER}" stroke="{INK}" stroke-width="{f(.6 * k)}"/>'
-                        f'<path d="{"".join(cd)}Z" fill="{PAPER}" stroke="{INK}" stroke-width="{f(.7 * k)}" stroke-linejoin="round"/>'
-                        f'<path d="{"".join(cf)}" fill="{INK}"/>')
-            if k == 1:
-                body.append(f'<text class="cn" x="{f(cx)}" y="{f(cy - r - 3)}">N</text>')
-            # neatline with alternating scale bars
-            nb = [f'M5 5H{f(W - 5)}V{f(H - 5)}H5Z', f'M9 9H{f(W - 9)}V{f(H - 9)}H9Z']
-            bars = []
-            for x in range(9, int(W) - 9, 24):
-                if (x // 24) % 2 == 0:
-                    x2 = min(x + 24, W - 9)
-                    bars.append(f'M{x} 5H{f(x2)}V9H{x}ZM{x} {f(H - 9)}H{f(x2)}V{f(H - 5)}H{x}Z')
-            for y in range(9, int(H) - 9, 24):
-                if (y // 24) % 2 == 1:
-                    y2 = min(y + 24, H - 9)
-                    bars.append(f'M5 {y}H9V{f(y2)}H5ZM{f(W - 9)} {y}H{f(W - 5)}V{f(y2)}H{f(W - 9)}Z')
-            body.append(f'<path d="{"".join(bars)}" fill="{INK}"/><path d="{"".join(nb)}" fill="none" stroke="{INK}" stroke-width="{f(.8 * k ** .5)}"/>')
-            body += texts
-            # flags
-            fl = []
-            for ch in flags:
-                sx = self.bounds[ch - 1] + .55 * (self.bounds[ch] - self.bounds[ch - 1])
-                (x, y), _ = self.point_at(sx); u = k ** .8
-                fl.append(f'<path d="M{f(x)} {f(y + 1 * u)}V{f(y - 16 * u)}" stroke="{INK}" stroke-width="{f(1.3 * u)}" stroke-linecap="round"/>'
-                          f'<path d="M{f(x + .5 * u)} {f(y - 16 * u)}L{f(x + 11 * u)} {f(y - 12.6 * u)}L{f(x + .5 * u)} {f(y - 9.2 * u)}Z" fill="{FLAG}" stroke="{INK}" stroke-width="{f(.7 * u)}" stroke-linejoin="round"/>'
-                          f'<ellipse cx="{f(x)}" cy="{f(y + 1 * u)}" rx="{f(2.6 * u)}" ry="{f(1 * u)}" fill="{INK}"/>')
-            body += fl
-            if 0 < progress < 1:
-                x, y = p_pt; u = k ** .8
-                body.append(f'<circle class="pulse" cx="{f(x)}" cy="{f(y)}" r="{f(6.5 * u)}" fill="none" stroke="{FLAG}" stroke-width="{f(1.4 * u)}"/>'
-                            f'<circle cx="{f(x)}" cy="{f(y)}" r="{f(6.5 * u)}" fill="{PAPER}" stroke="{INK}" stroke-width="{f(1.5 * u)}"/>'
-                            f'<circle cx="{f(x)}" cy="{f(y)}" r="{f(2.7 * u)}" fill="{FLAG}"/>')
-            body.append('</g>')
-        # fog
-        if progress < 1:
-            s1, s2 = self.seed % 991, (self.seed >> 12) % 997
-            defs.append(f'<filter id="{key}c" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" {area}><feTurbulence type="fractalNoise" baseFrequency=".012 .019" numOctaves="4" seed="{s2}"/>'
-                        f'<feColorMatrix values="0 0 0 0 .165 0 0 0 0 .176 0 0 0 0 .208 2.7 0 0 0 -1"/></filter>')
-            fade = kind == 'player' and vy + vh > H + 1   # fade the cloud texture only where the view runs past the sheet
-            cloud = f'<rect {area} filter="url(#{key}c)"' + (f' mask="url(#{key}f)"/>' if fade else '/>')
-            if fade:
-                defs.append(f'<linearGradient id="{key}g" gradientUnits="userSpaceOnUse" x1="0" y1="{f(H - 10)}" x2="0" y2="{f(vy + vh)}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>'
-                            f'<mask id="{key}f" maskUnits="userSpaceOnUse" {area}><rect {area} fill="url(#{key}g)"/></mask>')
-            if progress > 0:
-                defs.append(f'<g id="{key}h"><path d="{self.field_poly(heard)}" fill-rule="evenodd"/></g>')
-                for fid, sc, sd_ in (('r', 22, 4), ('q', 22, 13)):
-                    defs.append(f'<filter id="{key}{fid}" filterUnits="userSpaceOnUse" {area}><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="3" seed="{s1}" result="n"/>'
-                                f'<feDisplacementMap in="SourceGraphic" in2="n" scale="{sc}" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="{sd_}"/></filter>'
-                                f'<mask id="{key}m{fid}" maskUnits="userSpaceOnUse" {area}><rect {area} fill="#fff"/><use href="#{key}h" filter="url(#{key}{fid})"/></mask>')
-                body.append(f'<rect {area} fill="#2A2D35" opacity=".7" mask="url(#{key}mq)"/>'
-                            f'<g mask="url(#{key}mr)"><rect {area} fill="{FOG}"/>{cloud}</g>')
-            else:
-                body.append(f'<rect {area} fill="{FOG}"/>{cloud}')
-        if progress > 0:
-            body += fogtexts
-        return f'<defs>{"".join(defs)}</defs>' + ''.join(body)
+        return Drawing(self, key, kind, progress, flags, labels, numerals, view, reserve).svg()
 
     def poisson(self, cand, rmin, rng, maxn, ok):
         cand = cand[:]; rng.shuffle(cand); acc = []; grid = {}
@@ -732,6 +493,311 @@ class Map:
         return acc
 
 
+# ---------- render ----------
+def grid(test):
+    return [(X0 + i * C, Y0 + j * C) for j in range(NY) for i in range(NX) if test(i, j)]
+
+
+def rings(F, level, eps):
+    return [simplify(chaikin(p, True, 2), True, eps) for p, c in march(F, level) if c and len(p) > 5]
+
+
+def off_sheet(bx, edge):
+    return bx[0] < edge or bx[2] > W - edge or bx[1] < edge or bx[3] > H - edge
+
+
+class Drawing:
+    """One drawing of a map. Each layer adds to `body` in the order it's drawn, and marks the ground it takes
+    (`busy` grid cells, `boxes` of lettering and flags) so that later ones keep clear of it."""
+    def __init__(self, m, key, kind, progress, flags, labels, numerals, view, reserve):
+        self.m, self.key, self.kind, self.progress = m, key, kind, progress
+        self.flags, self.labels, self.numerals, self.reserve = flags, labels, numerals, reserve
+        self.k = 1.0 if kind == 'player' else 2.1
+        self.hatch = 'hatch' if self.k == 1 else 'hatchT'
+        self.view = vx, vy, vw, vh = view or (0, 0, W, H)
+        self.area = f'x="{f(vx)}" y="{f(vy)}" width="{f(vw)}" height="{f(vh)}"'
+        self.defs = [f'<clipPath id="{key}s"><rect width="{f(W)}" height="{f(H)}"/></clipPath>']
+        self.body, self.texts, self.fogtexts = [], [], []
+        self.cur = m.chapter_at(progress) if progress < 1 else m.n
+        self.p_pt, _ = m.point_at(min(progress, 1))
+        self.busy = set()
+        for rx0, ry0, rx1, ry1 in reserve:
+            for b in range(int((ry0 - 6 - Y0) / C), int((ry1 + 6 - Y0) / C) + 1):
+                for a in range(int((rx0 - 6 - X0) / C), int((rx1 + 6 - X0) / C) + 1):
+                    self.busy.add((a, b))
+        self.boxes = [(a - 6, b - 6, c + 6, d + 6) for a, b, c, d in reserve]
+
+    def svg(self):
+        if self.progress > 0:
+            for layer in (self.sea_and_land, self.rivers_and_road, self.take_flags, self.chapter_labels, self.chapter_numerals,
+                          self.hills, self.forests, self.waves, self.compass, self.neatline, self.lettering_and_flags):
+                layer()
+            self.body.append('</g>')
+        if self.progress < 1:
+            self.fog()
+        self.body += self.fogtexts
+        return f'<defs>{"".join(self.defs)}</defs>' + ''.join(self.body)
+
+    def mark(self, x, y, r):
+        ci, cj = self.m.cell(x, y); rr = int(r / C) + 1
+        for a in range(ci - rr, ci + rr + 1):
+            for b in range(cj - rr, cj + rr + 1):
+                if (X0 + a * C - x) ** 2 + (Y0 + b * C - y) ** 2 <= r * r:
+                    self.busy.add((a, b))
+
+    def free(self, x, y):
+        return self.m.cell(x, y) not in self.busy
+
+    def occupied(self, bx):
+        return sum(1 for o in self.boxes if bx[0] < o[2] and o[0] < bx[2] and bx[1] < o[3] and o[1] < bx[3])
+
+    def road_in(self, bx, air=0):
+        return sum(1 for a, b in self.m.road[::3] if bx[0] - air < a < bx[2] + air and bx[1] - air < b < bx[3] + air)
+
+    # ground is uncovered where its nearest road point has been heard (plus a clearing round the marker)
+    def heard(self, i, j):
+        return self.m.ns[j][i] < self.progress or math.dist((X0 + i * C, Y0 + j * C), self.p_pt) < 24
+
+    def revealed(self, x, y):
+        i, j = self.m.cell(x, y)
+        return self.m.ns[j][i] < self.progress - .012 or math.dist((x, y), self.p_pt) < 14
+
+    def sea_and_land(self):
+        m, k, body = self.m, self.k, self.body
+        coast_d = ' '.join(poly_d(p, True) for p in rings(m.h, m.t, .3))
+        if self.kind == 'player':
+            body.append(f'<rect width="{f(W)}" height="{f(H)}" fill="{PAPER}" filter="url(#shadow)"/>')
+        body.append(f'<g clip-path="url(#{self.key}s)"><rect width="{f(W)}" height="{f(H)}" fill="{PAPER}"/>'
+                    f'<rect width="{f(W)}" height="{f(H)}" fill="{SEA}" opacity=".26"/>'
+                    f'<path d="{coast_d}" fill="none" stroke="{SEA}" stroke-width="{f(9 * k)}" opacity=".32" filter="url(#wash)"/>')
+        sd = blur(m.seaD, 2)
+        for lvl, op in ((1.5, .5), (2.9, .32), (4.6, .18)):
+            wl = [simplify(chaikin(p, c, 2), c, .3) for p, c in march(sd, lvl) if len(p) > 4]
+            body.append(f'<path d="{" ".join(poly_d(p, False) for p in wl)}" fill="none" stroke="{INK}" stroke-width="{f(.7 * k)}" opacity="{op}"/>')
+        body.append(f'<path d="{coast_d}" fill="{PAPER}" fill-rule="evenodd"/>')
+        body.append(f'<path d="{" ".join(poly_d(p, True) for p in rings(m.h, m.q(.8), .4))}" fill="url(#{self.hatch})" opacity=".42"/>')
+        body.append(f'<rect width="{f(W)}" height="{f(H)}" filter="url(#grain)"/>')
+        body.append(f'<path d="{coast_d}" fill="none" stroke="{INK}" stroke-width="{f(1.25 * k)}" stroke-linejoin="round"/>')
+
+    def rivers_and_road(self):
+        m, k = self.m, self.k
+        for rv in m.rivers():   # tapering ink line from source to mouth
+            n = len(rv); parts = [rv[:n // 3 + 1], rv[n // 3:2 * n // 3 + 1], rv[2 * n // 3:]]
+            for part, wdt in zip(parts, (.7, 1.05, 1.45)):
+                self.body.append(f'<path d="{poly_d(part)}" fill="none" stroke="{INK}" stroke-width="{f(wdt * k)}" stroke-linecap="round"/>')
+            for x, y in rv[::2]:
+                self.mark(x, y, 5 * k)
+        self.body.append(f'<path d="{" ".join(poly_d(p) for p in m.borders())}" fill="none" stroke="{INK}" stroke-width="{f(.75 * k)}" stroke-dasharray="{f(3 * k)} {f(2.6 * k)}" opacity=".62"/>')
+        self.body.append(f'<path d="{poly_d(m.road)}" fill="none" stroke="{INK}" stroke-width="{f(1.9 * k)}" stroke-linecap="round" stroke-dasharray="0 {f(4.4 * k)}"/>')
+        for x, y in m.road[::2]:
+            self.mark(x, y, 6 * k)
+
+    def flag_point(self, ch):
+        b = self.m.bounds
+        return self.m.point_at(b[ch - 1] + .55 * (b[ch] - b[ch - 1]))[0]
+
+    # room for the flags and the marker, which are drawn last
+    def take_flags(self):
+        k = self.k
+        for ch in self.flags:
+            x, y = self.flag_point(ch)
+            self.boxes.append((x - 3 * k, y - 17 * k, x + 11 * k, y + 2 * k)); self.mark(x + 3 * k, y - 8 * k, 10 * k)
+        if 0 < self.progress < 1:
+            x, y = self.p_pt
+            self.boxes.append((x - 15 * k, y - 15 * k, x + 15 * k, y + 15 * k)); self.mark(x, y, 10 * k)
+
+    # labels (player only): numeral + name, placed in the revealed part of the region
+    def chapter_labels(self):
+        # cells within reach of any revealed ground (incl. the fog's ragged edge)
+        disk = [(a, b) for a in range(-5, 6) for b in range(-5, 6) if a ** 2 + b ** 2 <= 25]
+        near = {(i + a, j + b) for j in range(NY) for i in range(NX) if self.heard(i, j) for a, b in disk}
+        for ch, name in self.labels:
+            fs = 12.5; wdt = max(len(name) * fs * .46, 30); hgt = fs * 2.1
+            best = self.best_label(ch - 1, wdt, hgt, near)
+            if not best:
+                continue
+            _, x, y, bx = best; self.boxes.append(bx)
+            for a in range(int(bx[0]), int(bx[2]), 4):
+                for b in range(int(bx[1]), int(bx[3]), 4):
+                    self.mark(a, b, 3)
+            cls, out = ('lbf', self.fogtexts) if ch - 1 == self.cur else ('lb', self.texts)
+            out.append(f'<text class="{cls}" x="{f(x)}" y="{f(y - fs * .55)}"><tspan class="rn">{roman(ch)}</tspan>'
+                       f'<tspan x="{f(x)}" dy="{f(fs * 1.15)}">{name}</tspan></text>')
+
+    def best_label(self, lc, wdt, hgt, near):
+        m = self.m
+        if lc == self.cur:   # the chapter being heard: lettered on the fog, just past the marker
+            pts = grid(lambda i, j: math.dist((X0 + i * C, Y0 + j * C), self.p_pt) < 120)
+        else:
+            pts = grid(lambda i, j: m.lab[j][i] == lc and m.landD[j][i] >= 1)
+        if not pts:
+            return None
+        mid = self.p_pt if lc == self.cur else (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+        best = None
+        for x, y in pts:
+            bx = (x - wdt / 2, y - hgt * .62, x + wdt / 2, y + hgt * .38)
+            if off_sheet(bx, 14):
+                continue
+            dark, rough = self.label_ground(lc, x, y, bx, near)
+            sc = math.dist((x, y), mid) * .35 + 400 * self.occupied(bx) + 160 * dark + rough
+            if best is None or sc < best[0]:
+                best = (sc, x, y, bx)
+        return best
+
+    # how much of the ground under a label is charted or fogged when it shouldn't be, and how much is at sea or on the road
+    def label_ground(self, lc, x, y, bx, near):
+        m = self.m
+        samp = [(bx[0], bx[1]), (bx[2], bx[1]), (bx[0], bx[3]), (bx[2], bx[3]), (x, bx[1]), (x, bx[3])]
+        e = 9; ring = [(bx[0] - e, bx[1] - e), (bx[2] + e, bx[1] - e), (bx[0] - e, bx[3] + e), (bx[2] + e, bx[3] + e), (x, bx[1] - e), (x, bx[3] + e), (bx[0] - e, y), (bx[2] + e, y)]
+        if lc == self.cur:
+            i, j = m.cell(x, y)
+            return sum(1 for q in samp + ring if m.cell(*q) in near) + (0 if m.lab[j][i] == lc else .4), 0
+        dark = sum(1 for q in ring if not self.revealed(*q))
+        wet = sum(1 for q in samp if not m.is_land(*q))
+        return dark, 14 * wet + 9 * self.road_in(bx)
+
+    def chapter_numerals(self):
+        m = self.m
+        if not self.numerals:
+            return
+        for lc in sorted(set(range(self.cur)) - {ch - 1 for ch, _ in self.labels}):
+            pts = grid(lambda i, j: m.lab[j][i] == lc and m.landD[j][i] >= 1.5)
+            if len(pts) < 8:
+                continue
+            mid = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+            txt = roman(lc + 1); wdt = len(txt) * 6 + 4
+            cands = []
+            for x, y in pts:
+                bx = (x - wdt / 2, y - 8, x + wdt / 2, y + 2)
+                if not off_sheet(bx, 16):
+                    cands.append((math.dist((x, y), mid) * .3 + 400 * self.occupied(bx) + 20 * self.road_in(bx, 2), x, y, bx))
+            if cands:
+                _, x, y, bx = min(cands); self.boxes.append(bx); self.mark(x, y - 3, 9)
+                self.texts.append(f'<text class="rnum" x="{f(x)}" y="{f(y)}">{txt}</text>')
+
+    def hills(self):
+        m, k = self.m, self.k
+        rng = m.R('hills-' + self.kind); hi = m.q(.66); mt = m.q(.9)
+        cand = [(X0 + i * C + rng.uniform(-1.5, 1.5), Y0 + j * C + rng.uniform(-1.5, 1.5)) for j in range(NY) for i in range(NX)
+                if m.land[j][i] and m.h[j][i] > hi and m.landD[j][i] >= 2 and 12 < X0 + i * C < W - 12 and 18 < Y0 + j * C < H - 10]
+        hills = m.poisson(cand, 15 * k, rng, 40 if k == 1 else 14, self.free)
+        hills.sort(key=lambda p: p[1])
+        for x, y in hills:
+            i, j = m.cell(x, y)
+            if m.h[j][i] > mt:
+                w = (13 + 7 * rng.random()) * k; hh = w * .95
+                o = f'M{f(x - w / 2)} {f(y)}L{f(x - w * .06)} {f(y - hh)}L{f(x + w * .1)} {f(y - hh * .86)}L{f(x + w / 2)} {f(y)}'
+                sh = f'M{f(x - w * .06)} {f(y - hh)}L{f(x + w * .1)} {f(y - hh * .86)}L{f(x + w / 2)} {f(y)}L{f(x + w * .1)} {f(y)}Z'
+            else:
+                w = (10 + 6 * rng.random()) * k; hh = w * .48
+                o = (f'M{f(x - w / 2)} {f(y)}C{f(x - w * .38)} {f(y - hh * .75)} {f(x - w * .2)} {f(y - hh)} {f(x)} {f(y - hh)}'
+                     f'C{f(x + w * .22)} {f(y - hh)} {f(x + w * .4)} {f(y - hh * .6)} {f(x + w / 2)} {f(y)}')
+                sh = (f'M{f(x)} {f(y - hh)}C{f(x + w * .22)} {f(y - hh)} {f(x + w * .4)} {f(y - hh * .6)} {f(x + w / 2)} {f(y)}'
+                      f'L{f(x + w * .14)} {f(y)}C{f(x + w * .16)} {f(y - hh * .5)} {f(x + w * .08)} {f(y - hh * .85)} {f(x)} {f(y - hh)}Z')
+            self.body.append(f'<path d="{o}Z" fill="{PAPER}"/><path d="{sh}" fill="url(#{self.hatch})"/><path d="{o}" fill="none" stroke="{INK}" stroke-width="{f(.95 * k)}" stroke-linejoin="round"/>')
+            self.mark(x, y - hh / 2, w * .7)
+
+    def forests(self):
+        m, k = self.m, self.k
+        fz = Noise(m.R('forest')); hi = m.q(.66)
+        rng = m.R('trees-' + self.kind)
+        cand = []
+        for j in range(NY):
+            for i in range(NX):
+                x, y = X0 + i * C + rng.uniform(-1.7, 1.7), Y0 + j * C + rng.uniform(-1.7, 1.7)
+                if m.land[j][i] and m.landD[j][i] >= 1.5 and m.h[j][i] < hi and 10 < x < W - 10 and 14 < y < H - 10 \
+                        and fz.fbm(x / 62, y / 62, 3) > .12:
+                    cand.append((x, y))
+        trees = sorted(m.poisson(cand, 5.2 * k, rng, 500, self.free), key=lambda p: p[1])
+        s = 2.4 * k; td = []
+        for x, y in trees:
+            if fz.n(x / 9, y / 9) > .05:
+                td.append(f'M{f(x)} {f(y - 2.6 * s)}L{f(x + s)} {f(y - .2 * s)}L{f(x - s)} {f(y - .2 * s)}ZM{f(x)} {f(y - .2 * s)}V{f(y + .5 * s)}')
+            else:
+                td.append(f'M{f(x - s)} {f(y - s)}a{f(s)} {f(s)} 0 1 1 {f(2 * s)} 0a{f(s)} {f(s)} 0 1 1 {f(-2 * s)} 0M{f(x)} {f(y)}V{f(y + .7 * s)}')
+        self.body.append(f'<path d="{"".join(td)}" fill="{PAPER}" stroke="{INK}" stroke-width="{f(.7 * k)}" stroke-linejoin="round"/>')
+
+    def waves(self):
+        m, k = self.m, self.k
+        rng = m.R('waves-' + self.kind)
+        cand = grid(lambda i, j: m.seaD[j][i] > 6 and 24 < X0 + i * C < W - 24 and 24 < Y0 + j * C < H - 20)
+        wd = []
+        for x, y in m.poisson(cand, 42 * k ** .5, rng, 9 if k == 1 else 4, self.free):
+            u = 2.6 * k
+            wd.append(f'M{f(x - 1.5 * u)} {f(y)}q{f(u * .5)} {f(-u * .7)} {f(u)} 0t{f(u)} 0t{f(u)} 0')
+            self.mark(x, y, 6 * k)
+        self.body.append(f'<path d="{"".join(wd)}" fill="none" stroke="{INK}" stroke-width="{f(.75 * k)}" stroke-linecap="round" opacity=".6"/>')
+
+    # compass rose in the corner with the most open sea
+    def compass(self):
+        k = self.k; r = 15 * (k ** .55)
+        corners = [(36 * k ** .3 + r, 36 * k ** .3 + r), (W - 36 * k ** .3 - r, 36 * k ** .3 + r),
+                   (36 * k ** .3 + r, H - 30 * k ** .3 - r), (W - 36 * k ** .3 - r, H - 30 * k ** .3 - r)]
+        corners = [c for c in corners if not any(a - r - 8 < c[0] < cc + r + 8 and b - r - 8 < c[1] < d + r + 8 for a, b, cc, d in self.reserve)]
+        cx, cy = max(corners, key=lambda c: sum(1 for a in range(-3, 4) for b in range(-3, 4) if not self.m.is_land(c[0] + a * r / 3, c[1] + b * r / 3)))
+        cd, cf = [], []
+        for a in range(8):
+            ang = a * math.pi / 4 - math.pi / 2; L = r if a % 2 == 0 else r * .55; wv = r * .14
+            tip = (cx + math.cos(ang) * L, cy + math.sin(ang) * L)
+            l1 = (cx + math.cos(ang - math.pi / 2) * wv, cy + math.sin(ang - math.pi / 2) * wv)
+            l2 = (cx + math.cos(ang + math.pi / 2) * wv, cy + math.sin(ang + math.pi / 2) * wv)
+            cd.append(f'M{f(l1[0])} {f(l1[1])}L{f(tip[0])} {f(tip[1])}L{f(l2[0])} {f(l2[1])}')
+            cf.append(f'M{f(cx)} {f(cy)}L{f(tip[0])} {f(tip[1])}L{f(l2[0])} {f(l2[1])}Z')
+        self.body.append(f'<circle cx="{f(cx)}" cy="{f(cy)}" r="{f(r * .6)}" fill="{PAPER}" stroke="{INK}" stroke-width="{f(.6 * k)}"/>'
+                         f'<path d="{"".join(cd)}Z" fill="{PAPER}" stroke="{INK}" stroke-width="{f(.7 * k)}" stroke-linejoin="round"/>'
+                         f'<path d="{"".join(cf)}" fill="{INK}"/>')
+        if k == 1:
+            self.body.append(f'<text class="cn" x="{f(cx)}" y="{f(cy - r - 3)}">N</text>')
+
+    # neatline with alternating scale bars
+    def neatline(self):
+        nb = [f'M5 5H{f(W - 5)}V{f(H - 5)}H5Z', f'M9 9H{f(W - 9)}V{f(H - 9)}H9Z']
+        bars = []
+        for x in range(9, int(W) - 9, 24):
+            if (x // 24) % 2 == 0:
+                x2 = min(x + 24, W - 9)
+                bars.append(f'M{x} 5H{f(x2)}V9H{x}ZM{x} {f(H - 9)}H{f(x2)}V{f(H - 5)}H{x}Z')
+        for y in range(9, int(H) - 9, 24):
+            if (y // 24) % 2 == 1:
+                y2 = min(y + 24, H - 9)
+                bars.append(f'M5 {y}H9V{f(y2)}H5ZM{f(W - 9)} {y}H{f(W - 5)}V{f(y2)}H{f(W - 9)}Z')
+        self.body.append(f'<path d="{"".join(bars)}" fill="{INK}"/><path d="{"".join(nb)}" fill="none" stroke="{INK}" stroke-width="{f(.8 * self.k ** .5)}"/>')
+
+    def lettering_and_flags(self):
+        self.body += self.texts
+        u = self.k ** .8
+        for ch in self.flags:
+            x, y = self.flag_point(ch)
+            self.body.append(f'<path d="M{f(x)} {f(y + 1 * u)}V{f(y - 16 * u)}" stroke="{INK}" stroke-width="{f(1.3 * u)}" stroke-linecap="round"/>'
+                             f'<path d="M{f(x + .5 * u)} {f(y - 16 * u)}L{f(x + 11 * u)} {f(y - 12.6 * u)}L{f(x + .5 * u)} {f(y - 9.2 * u)}Z" fill="{FLAG}" stroke="{INK}" stroke-width="{f(.7 * u)}" stroke-linejoin="round"/>'
+                             f'<ellipse cx="{f(x)}" cy="{f(y + 1 * u)}" rx="{f(2.6 * u)}" ry="{f(1 * u)}" fill="{INK}"/>')
+        if 0 < self.progress < 1:
+            x, y = self.p_pt
+            self.body.append(f'<circle class="pulse" cx="{f(x)}" cy="{f(y)}" r="{f(6.5 * u)}" fill="none" stroke="{FLAG}" stroke-width="{f(1.4 * u)}"/>'
+                             f'<circle cx="{f(x)}" cy="{f(y)}" r="{f(6.5 * u)}" fill="{PAPER}" stroke="{INK}" stroke-width="{f(1.5 * u)}"/>'
+                             f'<circle cx="{f(x)}" cy="{f(y)}" r="{f(2.7 * u)}" fill="{FLAG}"/>')
+
+    def fog(self):
+        m, key, area, defs, body = self.m, self.key, self.area, self.defs, self.body
+        _, vy, _, vh = self.view
+        s1, s2 = m.seed % 991, (m.seed >> 12) % 997
+        defs.append(f'<filter id="{key}c" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" {area}><feTurbulence type="fractalNoise" baseFrequency=".012 .019" numOctaves="4" seed="{s2}"/>'
+                    f'<feColorMatrix values="0 0 0 0 .165 0 0 0 0 .176 0 0 0 0 .208 2.7 0 0 0 -1"/></filter>')
+        fade = self.kind == 'player' and vy + vh > H + 1   # fade the cloud texture only where the view runs past the sheet
+        cloud = f'<rect {area} filter="url(#{key}c)"' + (f' mask="url(#{key}f)"/>' if fade else '/>')
+        if fade:
+            defs.append(f'<linearGradient id="{key}g" gradientUnits="userSpaceOnUse" x1="0" y1="{f(H - 10)}" x2="0" y2="{f(vy + vh)}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>'
+                        f'<mask id="{key}f" maskUnits="userSpaceOnUse" {area}><rect {area} fill="url(#{key}g)"/></mask>')
+        if self.progress > 0:
+            defs.append(f'<g id="{key}h"><path d="{m.field_poly(self.heard)}" fill-rule="evenodd"/></g>')
+            for fid, sc, sd_ in (('r', 22, 4), ('q', 22, 13)):
+                defs.append(f'<filter id="{key}{fid}" filterUnits="userSpaceOnUse" {area}><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="3" seed="{s1}" result="n"/>'
+                            f'<feDisplacementMap in="SourceGraphic" in2="n" scale="{sc}" xChannelSelector="R" yChannelSelector="G"/><feGaussianBlur stdDeviation="{sd_}"/></filter>'
+                            f'<mask id="{key}m{fid}" maskUnits="userSpaceOnUse" {area}><rect {area} fill="#fff"/><use href="#{key}h" filter="url(#{key}{fid})"/></mask>')
+            body.append(f'<rect {area} fill="#2A2D35" opacity=".7" mask="url(#{key}mq)"/>'
+                        f'<g mask="url(#{key}mr)"><rect {area} fill="{FOG}"/>{cloud}</g>')
+        else:
+            body.append(f'<rect {area} fill="{FOG}"/>{cloud}')
 
 
 TEMPLATE = r'''<!doctype html>

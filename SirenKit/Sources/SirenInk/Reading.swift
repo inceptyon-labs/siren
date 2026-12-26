@@ -96,6 +96,7 @@ extension PenDrawing.Word {
 extension PenDrawing {
   /// A gray copy of a cover that can be easier to read: with its contrast evened out, so that no part
   /// is dim, or with only each pixel's darkest color, which sets white letters off from bright ones.
+  /// `pixels` and the result are RGBX, `width * 4` bytes per row.
   public static func gray(_ pixels: [UInt8], width: Int, height: Int, evened: Bool) -> [UInt8] {
     let count = width * height
     var values = [Float](repeating: 0, count: count)

@@ -243,7 +243,17 @@ nonisolated private struct Builder {
   /// Poisson waypoints on land, toured greedily then untangled with 2-opt (water crossings cost more).
   private mutating func makeRoad() {
     var r = rng("road")
-    let mz = MapNoise("\(seed):meander")
+    let way = waypoints(&r)
+    let a = r.uniform(0, 2 * Double.pi)
+    let ux = cos(a)
+    let uy = sin(a)
+    var start = way[0]
+    for p in way where p.x * ux + p.y * uy < start.x * ux + start.y * uy { start = p }
+    road = meander(untangled(tour(way, from: start)))
+  }
+
+  /// Points on land away from the coast, the sheet's edges and the cartouche, spaced apart.
+  private func waypoints(_ r: inout MapRandom) -> [CGPoint] {
     var candidates: [CGPoint] = []
     for j in 0..<ny {
       for i in 0..<nx {
@@ -267,12 +277,11 @@ nonisolated private struct Builder {
       let deepest = landD.indices.max { landD[$0] < landD[$1] } ?? 0
       way = [CGPoint(x: MapGrid.x(deepest % nx), y: MapGrid.y(deepest / nx))]
     }
-    let a = r.uniform(0, 2 * Double.pi)
-    let ux = cos(a)
-    let uy = sin(a)
-    var start = way[0]
-    for p in way where p.x * ux + p.y * uy < start.x * ux + start.y * uy { start = p }
+    return way
+  }
 
+  /// Every waypoint, always going on to the cheapest one left.
+  private func tour(_ way: [CGPoint], from start: CGPoint) -> [CGPoint] {
     var path = [start]
     var rest = way.filter { $0 != start }
     while !rest.isEmpty {
@@ -288,6 +297,12 @@ nonisolated private struct Builder {
       }
       path.append(rest.remove(at: bestIndex))
     }
+    return path
+  }
+
+  /// Turns stretches of the path around for as long as that makes it cheaper.
+  private func untangled(_ tour: [CGPoint]) -> [CGPoint] {
+    var path = tour
     var improved = true
     while improved {
       improved = false
@@ -310,6 +325,12 @@ nonisolated private struct Builder {
         }
       }
     }
+    return path
+  }
+
+  /// The path as a curve that winds a little to both sides.
+  private func meander(_ path: [CGPoint]) -> [CGPoint] {
+    let mz = MapNoise("\(seed):meander")
     let curve = MapGrid.resample(MapGrid.catmull(path), step: 2)
     var meander: [CGPoint] = []
     for (k, p) in curve.enumerated() {
@@ -322,7 +343,7 @@ nonisolated private struct Builder {
       let off = 6 * mz.fbm(Double(k) * 2.0 / 34, 3.7, octaves: 3)
       meander.append(CGPoint(x: p.x - dy / l * off, y: p.y + dx / l * off))
     }
-    road = MapGrid.resample(meander, step: 2)
+    return MapGrid.resample(meander, step: 2)
   }
 
   /// Every grid point belongs to the chapter of its nearest (every other) road point.
@@ -394,34 +415,44 @@ nonisolated private struct Builder {
       if out.count >= 2 { break }
       let source = CGPoint(x: MapGrid.x(i), y: MapGrid.y(j))
       if out.contains(where: { MapGrid.dist(source, $0[0]) < 70 }) { continue }
-      var path = [(i, j)]
-      var seen: Set<Int> = [j * nx + i]
-      while land[path[path.count - 1].1 * nx + path[path.count - 1].0] && path.count < 300 {
-        let (ci, cj) = path[path.count - 1]
-        var best: (Int, Int)?
-        var bestCost = 0.0
-        for a in -1...1 {
-          for b in -1...1 where a != 0 || b != 0 {
-            let qi = ci + a
-            let qj = cj + b
-            guard !seen.contains(qj * nx + qi), 0 < qi, qi < nx - 1, 0 < qj, qj < ny - 1 else { continue }
-            let c = h[qj * nx + qi] + 0.014 * landD[qj * nx + qi] + r.uniform(0, 0.006)
-            if best == nil || c < bestCost {
-              best = (qi, qj)
-              bestCost = c
-            }
-          }
-        }
-        guard let next = best else { break }
-        seen.insert(next.1 * nx + next.0)
-        path.append(next)
-      }
+      let path = course(from: (i, j), &r)
       let end = path[path.count - 1]
       if land[end.1 * nx + end.0] || path.count < 14 { continue }
       let points = path.map { CGPoint(x: MapGrid.x($0.0), y: MapGrid.y($0.1)) }
       out.append(MapGrid.simplify(MapGrid.chaikin(points, closed: false, iterations: 3), closed: false, eps: 0.25))
     }
     return out
+  }
+
+  /// Grid points from a source downhill, to the sea unless it gets stuck.
+  private func course(from source: (Int, Int), _ r: inout MapRandom) -> [(Int, Int)] {
+    var path = [source]
+    var seen: Set<Int> = [source.1 * nx + source.0]
+    while land[path[path.count - 1].1 * nx + path[path.count - 1].0] && path.count < 300 {
+      guard let next = lowest(around: path[path.count - 1], except: seen, &r) else { break }
+      seen.insert(next.1 * nx + next.0)
+      path.append(next)
+    }
+    return path
+  }
+
+  /// The neighbor that's lowest and nearest the coast, with a little chance to it.
+  private func lowest(around point: (Int, Int), except seen: Set<Int>, _ r: inout MapRandom) -> (Int, Int)? {
+    var best: (Int, Int)?
+    var bestCost = 0.0
+    for a in -1...1 {
+      for b in -1...1 where a != 0 || b != 0 {
+        let qi = point.0 + a
+        let qj = point.1 + b
+        guard !seen.contains(qj * nx + qi), 0 < qi, qi < nx - 1, 0 < qj, qj < ny - 1 else { continue }
+        let c = h[qj * nx + qi] + 0.014 * landD[qj * nx + qi] + r.uniform(0, 0.006)
+        if best == nil || c < bestCost {
+          best = (qi, qj)
+          bestCost = c
+        }
+      }
+    }
+    return best
   }
 
   // MARK: Decoration

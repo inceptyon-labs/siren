@@ -417,36 +417,50 @@ struct Lettering {
       var stack: [Int] = []
       var shape: [Int] = []
       for start in mask.indices where !seen[start] && inside[start] > thick && inside[start] < 1e6 {
-        seen[start] = true
-        stack.append(start)
-        shape = []
-        var outside = false
-        while let i = stack.popLast() {
-          shape.append(i)
-          if zones[i] != 2 || inside[i] > thick * 1.6 { outside = true }
-          let x = i % columns
-          let y = i / columns
-          // Near the word's edge, and still thick there.
-          let reach = Int(inside[i])
-          if x - reach < margin - 1 || x + reach > columns - margin || y - reach < margin - 1
-            || y + reach > rows - margin
-          {
-            outside = true
-          }
-          for j in [x > 0 ? i - 1 : -1, x < columns - 1 ? i + 1 : -1, i - columns, i + columns]
-          where j >= 0 && j < mask.count && !seen[j] && inside[j] > thick {
-            seen[j] = true
-            stack.append(j)
-          }
-        }
-        if outside {
-          any = true
-          for i in shape { core[i] = true }
-        }
+        guard fillThick(from: start, inside, over: thick, &seen, &stack, &shape) else { continue }
+        any = true
+        for i in shape { core[i] = true }
       }
       guard any else { return nil }
       let around = distances { core[$0] }
       return mask.indices.map { mask[$0] > 0.3 && around[$0] <= thick * 1.25 + 1 ? 1 : 0 }
+    }
+
+    /// Collects the thick pixels joined to `start` in `shape`, and tells whether they're picture.
+    private func fillThick(
+      from start: Int,
+      _ inside: [Float],
+      over thick: Float,
+      _ seen: inout [Bool],
+      _ stack: inout [Int],
+      _ shape: inout [Int]
+    ) -> Bool {
+      seen[start] = true
+      stack.append(start)
+      shape = []
+      var isPicture = false
+      while let i = stack.popLast() {
+        shape.append(i)
+        if isPastLetters(i, inside[i], thick) { isPicture = true }
+        let x = i % columns
+        for j in [x > 0 ? i - 1 : -1, x < columns - 1 ? i + 1 : -1, i - columns, i + columns]
+        where j >= 0 && j < inside.count && !seen[j] && inside[j] > thick {
+          seen[j] = true
+          stack.append(j)
+        }
+      }
+      return isPicture
+    }
+
+    /// Whether a thick pixel, `depth` from its shape's edge, is off the word or thicker than any letter.
+    @inline(__always) private func isPastLetters(_ i: Int, _ depth: Float, _ thick: Float) -> Bool {
+      if zones[i] != 2 || depth > thick * 1.6 { return true }
+      let x = i % columns
+      let y = i / columns
+      // Near the word's edge, and still thick there.
+      let reach = Int(depth)
+      return x - reach < margin - 1 || x + reach > columns - margin || y - reach < margin - 1
+        || y + reach > rows - margin
     }
 
     /// How far each pixel is from the nearest one that matches.
@@ -515,85 +529,127 @@ struct Lettering {
       return split
     }
 
+    /// The ink in a mask, and the part of it in shapes that could be letters.
+    private struct Tally {
+      /// On the word, in shapes like letters.
+      var good: Float = 0
+      /// On the word.
+      var all: Float = 0
+      /// Past the word.
+      var beyond: Float = 0
+      var letters: Float = 0
+      var top: Float
+      var bottom: Float = 0
+    }
+
+    /// A shape of joined ink.
+    private struct Shape {
+      var area: Float = 0
+      var onWord: Float = 0
+      /// How much of it is cut off by the patch's edge.
+      var front: Float = 0
+      var low: SIMD2<Int>
+      var high = SIMD2(0, 0)
+    }
+
     /// How much this looks like the word that was read here, 0 to 1: shapes as tall as letters, about
     /// as many as there should be, with crisp edges, and little else.
     func score(_ found: [Float], traced: Bool = false) -> Float {
       var mask = found
-      var lost: Float = 0
-      var beyond: Float = 0
-      if !traced, let blobs = blobs(found) {
-        for i in mask.indices where blobs[i] > 0 && mask[i] > 0.5 {
-          mask[i] = 0
-          if zones[i] == 2 { lost += 1 } else { beyond += 1 }
-        }
-      }
+      var tally = Tally(top: Float(rows))
+      if !traced { dropBlobs(&mask, &tally) }
       var seen = [Bool](repeating: false, count: mask.count)
       var stack: [Int] = []
-      var good: Float = 0
-      var all = lost
-      var letters: Float = 0
-      var top = Float(rows)
-      var bottom: Float = 0
       var edges: [Float] = []
-      let height = Float(tall)
       for start in mask.indices where !seen[start] && mask[start] > 0.5 && zones[start] == 2 {
-        seen[start] = true
-        stack.append(start)
-        var area: Float = 0
-        var onWord: Float = 0
-        var front: Float = 0
-        var low = SIMD2(columns, rows)
-        var high = SIMD2(0, 0)
-        while let i = stack.popLast() {
-          let x = i % columns
-          let y = i / columns
-          area += 1
-          if zones[i] == 2 { onWord += 1 }
-          low = SIMD2(min(low.x, x), min(low.y, y))
-          high = SIMD2(max(high.x, x), max(high.y, y))
-          if x == 0 || y == 0 || x == columns - 1 || y == rows - 1 { front += 1 }
-          for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-            let nx = x + dx
-            let ny = y + dy
-            guard nx >= 0, ny >= 0, nx < columns, ny < rows else { continue }
-            let j = ny * columns + nx
-            if mask[j] > 0.5 {
-              if !seen[j] { seen[j] = true; stack.append(j) }
-            } else if zones[i] == 2 {
-              // A step further, past the soft edge.
-              let bx = min(max(nx + dx, 0), columns - 1)
-              let by = min(max(ny + dy, 0), rows - 1)
-              edges.append(simd_distance(colors[i], colors[by * columns + bx]))
-            }
+        add(fillInk(from: start, mask, &seen, &stack, &edges), to: &tally)
+      }
+      return rating(tally, edges, found)
+    }
+
+    /// Takes the picture out of a mask, and counts what's lost with it.
+    private func dropBlobs(_ mask: inout [Float], _ tally: inout Tally) {
+      guard let blobs = blobs(mask) else { return }
+      for i in mask.indices where blobs[i] > 0 && mask[i] > 0.5 {
+        mask[i] = 0
+        if zones[i] == 2 { tally.all += 1 } else { tally.beyond += 1 }
+      }
+    }
+
+    /// Measures the ink joined to `start`, and adds how far the colors on its edges are apart to `edges`.
+    private func fillInk(
+      from start: Int,
+      _ mask: [Float],
+      _ seen: inout [Bool],
+      _ stack: inout [Int],
+      _ edges: inout [Float]
+    ) -> Shape {
+      seen[start] = true
+      stack.append(start)
+      var shape = Shape(low: SIMD2(columns, rows))
+      while let i = stack.popLast() {
+        let x = i % columns
+        let y = i / columns
+        shape.area += 1
+        if zones[i] == 2 { shape.onWord += 1 }
+        shape.low = SIMD2(min(shape.low.x, x), min(shape.low.y, y))
+        shape.high = SIMD2(max(shape.high.x, x), max(shape.high.y, y))
+        if isRim(x, y) { shape.front += 1 }
+        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+          let nx = x + dx
+          let ny = y + dy
+          guard nx >= 0, ny >= 0, nx < columns, ny < rows else { continue }
+          let j = ny * columns + nx
+          if mask[j] > 0.5 {
+            if !seen[j] { seen[j] = true; stack.append(j) }
+          } else if zones[i] == 2 {
+            // A step further, past the soft edge.
+            let bx = min(max(nx + dx, 0), columns - 1)
+            let by = min(max(ny + dy, 0), rows - 1)
+            edges.append(simd_distance(colors[i], colors[by * columns + bx]))
           }
         }
-        all += onWord
-        beyond += area - onWord
-        let size = SIMD2(Float(high.x - low.x + 1), Float(high.y - low.y + 1))
-        guard size.y > height * (box.hasLowercase ? 0.25 : 0.42), front < height * 0.5, area > height * height * 0.02
-        else { continue }
-        // Capitals are as tall as the word.
-        good += onWord * (box.hasLowercase ? 1 : min(1, size.y / height / 0.5))
-        top = min(top, Float(low.y))
-        bottom = max(bottom, Float(high.y + 1))
-        // Letters that touch are one shape.
-        letters += max(1, (size.x / (height * 0.85)).rounded())
       }
+      return shape
+    }
+
+    @inline(__always) private func isRim(_ x: Int, _ y: Int) -> Bool {
+      x == 0 || y == 0 || x == columns - 1 || y == rows - 1
+    }
+
+    /// Counts a shape's ink, and its letters if it's as tall as one.
+    private func add(_ shape: Shape, to tally: inout Tally) {
+      let height = Float(tall)
+      tally.all += shape.onWord
+      tally.beyond += shape.area - shape.onWord
+      let size = SIMD2(Float(shape.high.x - shape.low.x + 1), Float(shape.high.y - shape.low.y + 1))
+      guard size.y > height * (box.hasLowercase ? 0.25 : 0.42), shape.front < height * 0.5,
+        shape.area > height * height * 0.02
+      else { return }
+      // Capitals are as tall as the word.
+      tally.good += shape.onWord * (box.hasLowercase ? 1 : min(1, size.y / height / 0.5))
+      tally.top = min(tally.top, Float(shape.low.y))
+      tally.bottom = max(tally.bottom, Float(shape.high.y + 1))
+      // Letters that touch are one shape.
+      tally.letters += max(1, (size.x / (height * 0.85)).rounded())
+    }
+
+    private func rating(_ tally: Tally, _ edges: [Float], _ found: [Float]) -> Float {
       let word = Float(zones.count { $0 == 2 })
-      let cover = all / word
-      guard cover > 0.03, cover < 0.75, letters > 0 else { return 0 }
-      let full = box.hasLowercase ? min(1, (bottom - top) / height / 0.6) : 1
+      let cover = tally.all / word
+      guard cover > 0.03, cover < 0.75, tally.letters > 0 else { return 0 }
+      let full = box.hasLowercase ? min(1, (tally.bottom - tally.top) / Float(tall) / 0.6) : 1
       let expected = Float(box.letters)
-      let count = min(letters, expected) / max(letters, expected)
+      let count = min(tally.letters, expected) / max(tally.letters, expected)
       // Real edges are about as clear all the way around. Where they aren't, the split cuts through
       // a letter or runs along the picture.
       let clear = Self.portion(0.75, of: edges)
       let even = edges.reduce(0) { $0 + min(1, $1 / max(clear * 0.6, 0.01)) } / Float(max(edges.count, 1))
       let crisp = min(1, clear / 0.2) * even
       // Letters end where the word does.
-      let spill = min(1, beyond / max(Float(zones.count { $0 == 1 }), 1) / cover)
+      let spill = min(1, tally.beyond / max(Float(zones.count { $0 == 1 }), 1) / cover)
       let fits = PenDrawing.step(0.75, 0.6, cover)
-      return good / all * full * (0.35 + 0.65 * count) * (0.2 + 0.8 * crisp) * fits * (1 - 0.85 * spill)
+      return tally.good / tally.all * full * (0.35 + 0.65 * count) * (0.2 + 0.8 * crisp) * fits * (1 - 0.85 * spill)
         / (1 + 0.07 * specks(found) / expected)
     }
 
@@ -816,48 +872,72 @@ struct Lettering {
     /// Removes shapes that run out of the box along a wide front, which are part of the picture, and
     /// shapes that aren't on the word at all.
     private func dropStrays(_ ink: inout [Float], plain: Bool) {
+      let count = box.columns * box.rows
+      var seen = [Bool](repeating: false, count: count)
+      var shape: [Int] = []
+      for start in 0..<count where !seen[start] && ink[start] > 0.3 {
+        let extent = fill(from: start, ink, &seen, &shape)
+        dropStray(shape, extent, &ink, plain: plain)
+      }
+      dropFaint(&ink)
+    }
+
+    /// How a shape on the cover's own pixels lies on the word.
+    private struct Extent {
+      /// How many of its pixels are at the box's edge.
+      var front = 0
+      var onWord = 0
+      /// Where its part on the word starts and ends, 0 to 1 down the word.
+      var top: Float = 1
+      var bottom: Float = 0
+    }
+
+    /// Collects the ink joined to `start` in `shape`, and measures it.
+    private func fill(from start: Int, _ ink: [Float], _ seen: inout [Bool], _ shape: inout [Int]) -> Extent {
       let w = box.columns
       let h = box.rows
-      var seen = [Bool](repeating: false, count: w * h)
-      var stack: [Int] = []
-      var shape: [Int] = []
-      for start in 0..<w * h where !seen[start] && ink[start] > 0.3 {
-        stack = [start]
-        shape = []
-        seen[start] = true
-        var front = 0
-        var onWord = 0
-        var top: Float = 1
-        var bottom: Float = 0
-        while let i = stack.popLast() {
-          shape.append(i)
-          let x = i % w
-          let y = i / w
-          if box.zone(x, y) == 2 {
-            onWord += 1
-            let down = box.place(x, y).y
-            top = min(top, down)
-            bottom = max(bottom, down)
-          }
-          var edge = false
-          for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-            let nx = x + dx
-            let ny = y + dy
-            guard nx >= 0, ny >= 0, nx < w, ny < h, box.zone(nx, ny) > 0 else { edge = true; continue }
-            let j = ny * w + nx
-            if !seen[j], ink[j] > 0.3 { seen[j] = true; stack.append(j) }
-          }
-          if edge { front += 1 }
+      var stack = [start]
+      shape = []
+      seen[start] = true
+      var extent = Extent()
+      while let i = stack.popLast() {
+        shape.append(i)
+        let x = i % w
+        let y = i / w
+        if box.zone(x, y) == 2 {
+          extent.onWord += 1
+          let down = box.place(x, y).y
+          extent.top = min(extent.top, down)
+          extent.bottom = max(extent.bottom, down)
         }
-        // The end of something outside the box, such as a word nearby.
-        let scrap = front > 2 && bottom - top < 0.4
-        guard scrap || Float(front) > box.tall * 0.5 || onWord * 3 < shape.count else { continue }
-        // A letter that touches the picture keeps the part that's on the word.
-        let letter = !scrap && onWord * 4 > shape.count * 3
-        if plain, letter || front <= 2 { continue }
-        for i in shape where !letter || box.zone(i % w, i / w) != 2 { ink[i] = 0 }
+        var edge = false
+        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+          let nx = x + dx
+          let ny = y + dy
+          guard nx >= 0, ny >= 0, nx < w, ny < h, box.zone(nx, ny) > 0 else { edge = true; continue }
+          let j = ny * w + nx
+          if !seen[j], ink[j] > 0.3 { seen[j] = true; stack.append(j) }
+        }
+        if edge { extent.front += 1 }
       }
-      // Faint patches that belong to no shape.
+      return extent
+    }
+
+    /// Clears a shape if it's a stray, or only its part off the word if it's a letter that touches the picture.
+    private func dropStray(_ shape: [Int], _ extent: Extent, _ ink: inout [Float], plain: Bool) {
+      let front = extent.front
+      // The end of something outside the box, such as a word nearby.
+      let scrap = front > 2 && extent.bottom - extent.top < 0.4
+      guard scrap || Float(front) > box.tall * 0.5 || extent.onWord * 3 < shape.count else { return }
+      let letter = !scrap && extent.onWord * 4 > shape.count * 3
+      if plain, letter || front <= 2 { return }
+      for i in shape where !letter || box.zone(i % box.columns, i / box.columns) != 2 { ink[i] = 0 }
+    }
+
+    /// Clears faint patches that belong to no shape.
+    private func dropFaint(_ ink: inout [Float]) {
+      let w = box.columns
+      let h = box.rows
       let solid = ink
       for i in 0..<w * h where solid[i] > 0 && solid[i] <= 0.3 {
         let x = i % w

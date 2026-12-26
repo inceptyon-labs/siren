@@ -106,10 +106,6 @@ struct CoverArtwork: View {
   var body: some View {
     Canvas { ctx, size in
       let s = size.width / 100
-      func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> CGRect {
-        CGRect(x: x * s, y: y * s, width: w * s, height: h * s)
-      }
-      func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * s, y: y * s) }
       let p = spec.palette
 
       let titleColor = spec.layout == .saltRoad ? Color(sirenHex: 0x163F45) : Color(sirenHex: p.title)
@@ -148,127 +144,10 @@ struct CoverArtwork: View {
       let artOffset = max(0, blockBottom + 2 - 31)
 
       let background = spec.layout == .saltRoad ? 0xEAD3A0 : p.sky
-      ctx.fill(Path(rect(0, 0, 100, 100)), with: .color(Color(sirenHex: background)))
+      ctx.fill(Path(CGRect(x: 0, y: 0, width: 100 * s, height: 100 * s)), with: .color(Color(sirenHex: background)))
       var art = ctx
       art.translateBy(x: 0, y: artOffset * s)
-      func fill(_ path: Path, _ hex: UInt32) { art.fill(path, with: .color(Color(sirenHex: hex))) }
-
-      switch spec.layout {
-      case .saltRoad:
-        fill(Path(rect(0, 0, 100, 100)), 0xEAD3A0)
-        fill(Path(ellipseIn: rect(51, 35, 30, 30)), 0xC0522B)
-        fill(Path(rect(0, 50, 100, 50)), 0x1E6971)
-        fill(Path(rect(0, 50, 100, 5)), 0x2C7C83)
-        for r in [
-          (52.0, 53.4, 9.0, 1.6), (68, 53.4, 11, 1.6), (55, 58.6, 5, 1.5), (70, 58.6, 7, 1.5), (73, 64, 3, 1.4),
-        ] {
-          fill(Path(rect(r.0, r.1, r.2, r.3)), 0xE39A66)
-        }
-        var left = Path()
-        left.move(to: pt(0, 79))
-        left.addCurve(to: pt(37, 87), control1: pt(13, 76), control2: pt(25, 78))
-        left.addLines([pt(34, 100), pt(0, 100)])
-        fill(left, 0xD6AE6E)
-        var right = Path()
-        right.move(to: pt(100, 75))
-        right.addCurve(to: pt(60, 87), control1: pt(86, 75), control2: pt(72, 79))
-        right.addLines([pt(63, 100), pt(100, 100)])
-        fill(right, 0xC2914F)
-        var road = Path()
-        road.addLines([pt(28, 100), pt(63.5, 50.5), pt(64.5, 50.5), pt(58, 100)])
-        fill(road, 0xF4EAD2)
-        var dash = Path()
-        dash.move(to: pt(43, 100))
-        dash.addLine(to: pt(64, 50.5))
-        art.stroke(
-          dash,
-          with: .color(Color(sirenHex: 0xC0522B)),
-          style: StrokeStyle(lineWidth: 0.8 * s, dash: [2.4 * s, 2.4 * s])
-        )
-
-      case .sunSea:
-        fill(Path(rect(0, 0, 100, 100)), p.sky)
-        fill(Path(ellipseIn: rect(30, 40, 40, 40)), p.sun)
-        fill(Path(rect(0, 62, 100, 38)), p.mid)
-        for i in 0..<5 { fill(Path(rect(18 + Double(i) * 3, 68 + Double(i) * 6, 64 - Double(i) * 6, 1.6)), p.sun) }
-
-      case .mountains:
-        fill(Path(rect(0, 0, 100, 100)), p.sky)
-        fill(Path(ellipseIn: rect(62, 34, 16, 16)), p.sun)
-        var back = Path()
-        back.addLines([pt(0, 78), pt(28, 46), pt(46, 66), pt(68, 40), pt(100, 74), pt(100, 100), pt(0, 100)])
-        fill(back, p.mid)
-        var front = Path()
-        front.addLines([pt(0, 88), pt(22, 70), pt(40, 84), pt(62, 64), pt(100, 90), pt(100, 100), pt(0, 100)])
-        fill(front, p.deep)
-
-      case .tree:
-        fill(Path(rect(0, 0, 100, 100)), p.sky)
-        fill(Path(rect(0, 82, 100, 18)), p.deep)
-        fill(Path(rect(47, 58, 6, 26)), p.deep)
-        fill(Path(ellipseIn: rect(26, 34, 48, 36)), p.mid)
-        for c in [(36.0, 46.0), (52, 40), (60, 54), (44, 58), (30, 54)] {
-          fill(Path(ellipseIn: rect(c.0, c.1, 5, 5)), p.sun)
-        }
-
-      case .moonHills:
-        fill(Path(rect(0, 0, 100, 100)), p.sky)
-        fill(Path(ellipseIn: rect(56, 34, 22, 22)), p.sun)
-        fill(Path(ellipseIn: rect(62, 31, 20, 20)), p.sky)
-        var hill = Path()
-        hill.move(to: pt(0, 76))
-        hill.addCurve(to: pt(100, 70), control1: pt(30, 58), control2: pt(66, 86))
-        hill.addLines([pt(100, 100), pt(0, 100)])
-        fill(hill, p.mid)
-        var low = Path()
-        low.move(to: pt(0, 90))
-        low.addCurve(to: pt(100, 84), control1: pt(40, 78), control2: pt(70, 96))
-        low.addLines([pt(100, 100), pt(0, 100)])
-        fill(low, p.deep)
-        fill(Path(rect(30, 80, 3, 8)), p.sun)
-
-      case .tower:
-        fill(Path(rect(0, 0, 100, 100)), p.sky)
-        fill(Path(rect(0, 74, 100, 26)), p.mid)
-        var tower = Path()
-        tower.addLines([pt(44, 80), pt(47, 44), pt(53, 44), pt(56, 80)])
-        fill(tower, p.deep)
-        fill(Path(rect(45.5, 38, 9, 6)), p.sun)
-        var roof = Path()
-        roof.addLines([pt(44, 38), pt(50, 31), pt(56, 38)])
-        fill(roof, p.deep)
-        var beam = Path()
-        beam.addLines([pt(55, 40), pt(100, 30), pt(100, 46)])
-        art.fill(beam, with: .color(Color(sirenHex: p.sun).opacity(0.45)))
-
-      case .ship:
-        fill(Path(rect(0, 0, 100, 100)), p.sky)
-        fill(Path(ellipseIn: rect(66, 32, 14, 14)), p.sun)
-        fill(Path(rect(0, 70, 100, 30)), p.deep)
-        var hull = Path()
-        hull.addLines([pt(30, 68), pt(70, 68), pt(64, 76), pt(36, 76)])
-        fill(hull, p.mid)
-        var sail = Path()
-        sail.addLines([pt(50, 40), pt(50, 66), pt(34, 66)])
-        fill(sail, p.title)
-        var sail2 = Path()
-        sail2.addLines([pt(52, 44), pt(52, 66), pt(64, 66)])
-        fill(sail2, p.sun)
-
-      case .waves:
-        fill(Path(rect(0, 0, 100, 100)), p.sky)
-        for i in 0..<4 {
-          let y = 52 + Double(i) * 12
-          var wave = Path()
-          wave.move(to: pt(0, y))
-          for k in 0..<5 {
-            let x = Double(k) * 20
-            wave.addQuadCurve(to: pt(x + 20, y), control: pt(x + 10, y - 7))
-          }
-          wave.addLines([pt(100, 100), pt(0, 100)])
-          fill(wave, i % 2 == 0 ? p.mid : p.deep)
-        }
-      }
+      JacketArt(ctx: art, s: s, p: p).draw(spec.layout)
 
       var y = 9 * s
       for (line, height) in zip(lines, lineHeights) {
@@ -278,6 +157,158 @@ struct CoverArtwork: View {
       ctx.draw(byline, at: CGPoint(x: 50 * s, y: y + 2.5 * s), anchor: .top)
     }
     .aspectRatio(1, contentMode: .fit)
+  }
+}
+
+/// The picture on a jacket, below its title.
+private struct JacketArt {
+  let ctx: GraphicsContext
+  /// The size of a grid square.
+  let s: CGFloat
+  let p: CoverPalette
+
+  func draw(_ layout: CoverLayout) {
+    switch layout {
+    case .saltRoad: saltRoad()
+    case .sunSea: sunSea()
+    case .mountains: mountains()
+    case .tree: tree()
+    case .moonHills: moonHills()
+    case .tower: tower()
+    case .ship: ship()
+    case .waves: waves()
+    }
+  }
+
+  private func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> CGRect {
+    CGRect(x: x * s, y: y * s, width: w * s, height: h * s)
+  }
+
+  private func pt(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * s, y: y * s) }
+
+  private func fill(_ path: Path, _ hex: UInt32) { ctx.fill(path, with: .color(Color(sirenHex: hex))) }
+
+  private func saltRoad() {
+    fill(Path(rect(0, 0, 100, 100)), 0xEAD3A0)
+    fill(Path(ellipseIn: rect(51, 35, 30, 30)), 0xC0522B)
+    fill(Path(rect(0, 50, 100, 50)), 0x1E6971)
+    fill(Path(rect(0, 50, 100, 5)), 0x2C7C83)
+    for r in [
+      (52.0, 53.4, 9.0, 1.6), (68, 53.4, 11, 1.6), (55, 58.6, 5, 1.5), (70, 58.6, 7, 1.5), (73, 64, 3, 1.4),
+    ] {
+      fill(Path(rect(r.0, r.1, r.2, r.3)), 0xE39A66)
+    }
+    var left = Path()
+    left.move(to: pt(0, 79))
+    left.addCurve(to: pt(37, 87), control1: pt(13, 76), control2: pt(25, 78))
+    left.addLines([pt(34, 100), pt(0, 100)])
+    fill(left, 0xD6AE6E)
+    var right = Path()
+    right.move(to: pt(100, 75))
+    right.addCurve(to: pt(60, 87), control1: pt(86, 75), control2: pt(72, 79))
+    right.addLines([pt(63, 100), pt(100, 100)])
+    fill(right, 0xC2914F)
+    var road = Path()
+    road.addLines([pt(28, 100), pt(63.5, 50.5), pt(64.5, 50.5), pt(58, 100)])
+    fill(road, 0xF4EAD2)
+    var dash = Path()
+    dash.move(to: pt(43, 100))
+    dash.addLine(to: pt(64, 50.5))
+    ctx.stroke(
+      dash,
+      with: .color(Color(sirenHex: 0xC0522B)),
+      style: StrokeStyle(lineWidth: 0.8 * s, dash: [2.4 * s, 2.4 * s])
+    )
+  }
+
+  private func sunSea() {
+    fill(Path(rect(0, 0, 100, 100)), p.sky)
+    fill(Path(ellipseIn: rect(30, 40, 40, 40)), p.sun)
+    fill(Path(rect(0, 62, 100, 38)), p.mid)
+    for i in 0..<5 { fill(Path(rect(18 + Double(i) * 3, 68 + Double(i) * 6, 64 - Double(i) * 6, 1.6)), p.sun) }
+  }
+
+  private func mountains() {
+    fill(Path(rect(0, 0, 100, 100)), p.sky)
+    fill(Path(ellipseIn: rect(62, 34, 16, 16)), p.sun)
+    var back = Path()
+    back.addLines([pt(0, 78), pt(28, 46), pt(46, 66), pt(68, 40), pt(100, 74), pt(100, 100), pt(0, 100)])
+    fill(back, p.mid)
+    var front = Path()
+    front.addLines([pt(0, 88), pt(22, 70), pt(40, 84), pt(62, 64), pt(100, 90), pt(100, 100), pt(0, 100)])
+    fill(front, p.deep)
+  }
+
+  private func tree() {
+    fill(Path(rect(0, 0, 100, 100)), p.sky)
+    fill(Path(rect(0, 82, 100, 18)), p.deep)
+    fill(Path(rect(47, 58, 6, 26)), p.deep)
+    fill(Path(ellipseIn: rect(26, 34, 48, 36)), p.mid)
+    for c in [(36.0, 46.0), (52, 40), (60, 54), (44, 58), (30, 54)] {
+      fill(Path(ellipseIn: rect(c.0, c.1, 5, 5)), p.sun)
+    }
+  }
+
+  private func moonHills() {
+    fill(Path(rect(0, 0, 100, 100)), p.sky)
+    fill(Path(ellipseIn: rect(56, 34, 22, 22)), p.sun)
+    fill(Path(ellipseIn: rect(62, 31, 20, 20)), p.sky)
+    var hill = Path()
+    hill.move(to: pt(0, 76))
+    hill.addCurve(to: pt(100, 70), control1: pt(30, 58), control2: pt(66, 86))
+    hill.addLines([pt(100, 100), pt(0, 100)])
+    fill(hill, p.mid)
+    var low = Path()
+    low.move(to: pt(0, 90))
+    low.addCurve(to: pt(100, 84), control1: pt(40, 78), control2: pt(70, 96))
+    low.addLines([pt(100, 100), pt(0, 100)])
+    fill(low, p.deep)
+    fill(Path(rect(30, 80, 3, 8)), p.sun)
+  }
+
+  private func tower() {
+    fill(Path(rect(0, 0, 100, 100)), p.sky)
+    fill(Path(rect(0, 74, 100, 26)), p.mid)
+    var tower = Path()
+    tower.addLines([pt(44, 80), pt(47, 44), pt(53, 44), pt(56, 80)])
+    fill(tower, p.deep)
+    fill(Path(rect(45.5, 38, 9, 6)), p.sun)
+    var roof = Path()
+    roof.addLines([pt(44, 38), pt(50, 31), pt(56, 38)])
+    fill(roof, p.deep)
+    var beam = Path()
+    beam.addLines([pt(55, 40), pt(100, 30), pt(100, 46)])
+    ctx.fill(beam, with: .color(Color(sirenHex: p.sun).opacity(0.45)))
+  }
+
+  private func ship() {
+    fill(Path(rect(0, 0, 100, 100)), p.sky)
+    fill(Path(ellipseIn: rect(66, 32, 14, 14)), p.sun)
+    fill(Path(rect(0, 70, 100, 30)), p.deep)
+    var hull = Path()
+    hull.addLines([pt(30, 68), pt(70, 68), pt(64, 76), pt(36, 76)])
+    fill(hull, p.mid)
+    var sail = Path()
+    sail.addLines([pt(50, 40), pt(50, 66), pt(34, 66)])
+    fill(sail, p.title)
+    var sail2 = Path()
+    sail2.addLines([pt(52, 44), pt(52, 66), pt(64, 66)])
+    fill(sail2, p.sun)
+  }
+
+  private func waves() {
+    fill(Path(rect(0, 0, 100, 100)), p.sky)
+    for i in 0..<4 {
+      let y = 52 + Double(i) * 12
+      var wave = Path()
+      wave.move(to: pt(0, y))
+      for k in 0..<5 {
+        let x = Double(k) * 20
+        wave.addQuadCurve(to: pt(x + 20, y), control: pt(x + 10, y - 7))
+      }
+      wave.addLines([pt(100, 100), pt(0, 100)])
+      fill(wave, i % 2 == 0 ? p.mid : p.deep)
+    }
   }
 }
 

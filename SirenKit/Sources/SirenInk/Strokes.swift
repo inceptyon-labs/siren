@@ -35,52 +35,84 @@ extension Lettering.Patch {
     return PenDrawing.step(0.05, 0.11, jump) * (1 - PenDrawing.step(0.7, 1.5, slope))
   }
 
-  func strokes(_ mask: [Float]) -> Strokes? {
-    struct Run {
-      var start: Int, step: Int, count: Int
-      var length: Float, clear: Float
-    }
-    let on = mask.indices.map { mask[$0] > 0.5 && zones[$0] > 0 }
-    var runs: [Run] = []
-    runs.reserveCapacity(2000)
-    // The shortest clear way across each pixel.
-    var across = [Float](repeating: .infinity, count: mask.count)
+  /// A straight way across a shape, from edge to edge.
+  private struct Run {
+    var start: Int, step: Int, count: Int
+    var length: Float, clear: Float
+  }
+
+  /// The ways across the shapes in one direction whose ends are both edges. `across` keeps the length of
+  /// the shortest clear one at each pixel.
+  private func addRuns(
+    _ dx: Int,
+    _ dy: Int,
+    _ on: UnsafeBufferPointer<Bool>,
+    _ across: UnsafeMutableBufferPointer<Float>,
+    to runs: inout [Run]
+  ) {
     let w = columns
-    let h = rows
-    on.withUnsafeBufferPointer { on in
-      across.withUnsafeMutableBufferPointer { across in
-        for (dx, dy) in [(1, 0), (0, 1), (1, 1), (-1, 1)] {
-          let d = dy * w + dx
-          let unit: Float = dx * dy == 0 ? 1 : 1.4142
-          for y in 0..<h {
-            for x in 0..<w where on[y * w + x] {
-              let i = y * w + x
-              if x >= dx, x - dx < w, y >= dy, on[i - d] { continue }
-              var count = 1
-              var u = x + dx
-              var v = y + dy
-              while u >= 0, u < w, v < h, on[v * w + u] { count += 1; u += dx; v += dy }
-              var clear = edge(i, x, y, -dx, -dy)
-              if clear > 0 { clear = min(clear, edge(i + (count - 1) * d, u - dx, v - dy, dx, dy)) }
-              guard clear > 0 else { continue }
-              let run = Run(start: i, step: d, count: count, length: Float(count) * unit, clear: clear)
-              runs.append(run)
-              if clear > 0.5 { for k in 0..<count { across[i + k * d] = min(across[i + k * d], run.length) } }
-            }
-          }
+    let d = dy * w + dx
+    let unit: Float = dx * dy == 0 ? 1 : 1.4142
+    for y in 0..<rows {
+      for x in 0..<w where on[y * w + x] {
+        let i = y * w + x
+        if x >= dx, x - dx < w, y >= dy, on[i - d] { continue }
+        let count = runLength(x, y, dx, dy, on)
+        var clear = edge(i, x, y, -dx, -dy)
+        if clear > 0 {
+          clear = min(clear, edge(i + (count - 1) * d, x + (count - 1) * dx, y + (count - 1) * dy, dx, dy))
         }
+        guard clear > 0 else { continue }
+        let run = Run(start: i, step: d, count: count, length: Float(count) * unit, clear: clear)
+        runs.append(run)
+        guard clear > 0.5 else { continue }
+        for k in 0..<count { across[i + k * d] = min(across[i + k * d], run.length) }
       }
     }
-    let widths = across.indices.filter { zones[$0] == 2 && across[$0] < Float(tall) * 0.5 }.map { across[$0] / 64 }
-    guard widths.count > tall / 2 else { return nil }
-    let width = max(1, Self.portion(0.5, of: widths) * 64)
-    var support = [Float](repeating: 0, count: mask.count)
+  }
+
+  /// How many pixels in a row are on, from this one.
+  @inline(__always) private func runLength(
+    _ x: Int,
+    _ y: Int,
+    _ dx: Int,
+    _ dy: Int,
+    _ on: UnsafeBufferPointer<Bool>
+  ) -> Int {
+    var count = 1
+    var u = x + dx
+    var v = y + dy
+    while u >= 0, u < columns, v < rows, on[v * columns + u] { count += 1; u += dx; v += dy }
+    return count
+  }
+
+  /// How sure it is that each pixel is on a stroke of this width: how clear the best of the runs over it is.
+  private func support(_ runs: [Run], width: Float) -> [Float] {
+    var support = [Float](repeating: 0, count: zones.count)
     let low = width * 1.4 + 1
     let high = width * 2 + 2
     for run in runs where run.clear > 0 && run.length < high {
       let vote = run.clear * (1 - PenDrawing.step(low, high, run.length))
       for k in 0..<run.count { support[run.start + k * run.step] = max(support[run.start + k * run.step], vote) }
     }
+    return support
+  }
+
+  func strokes(_ mask: [Float]) -> Strokes? {
+    let on = mask.indices.map { mask[$0] > 0.5 && zones[$0] > 0 }
+    var runs: [Run] = []
+    runs.reserveCapacity(2000)
+    // The shortest clear way across each pixel.
+    var across = [Float](repeating: .infinity, count: mask.count)
+    on.withUnsafeBufferPointer { on in
+      across.withUnsafeMutableBufferPointer { across in
+        for (dx, dy) in [(1, 0), (0, 1), (1, 1), (-1, 1)] { addRuns(dx, dy, on, across, to: &runs) }
+      }
+    }
+    let widths = across.indices.filter { zones[$0] == 2 && across[$0] < Float(tall) * 0.5 }.map { across[$0] / 64 }
+    guard widths.count > tall / 2 else { return nil }
+    let width = max(1, Self.portion(0.5, of: widths) * 64)
+    let support = support(runs, width: width)
     // Where strokes meet there's no short way across, so they reach a little further.
     let away = distances { support[$0] > 0.5 }
     let reach = max(1, width * 0.7)
@@ -150,44 +182,54 @@ extension Lettering.Patch {
       }
       tried.sort { $0.1 > $1.1 }
     }
-    for (start, _) in tried.prefix(best.score < 0.85 ? 4 : 1) {
-      var current = start
-      var reached: Float = 0
-      for _ in 0..<2 {
-        guard let ink = ink(of: current.mask) else { break }
-        var masks: [[Float]] = [current.mask]
-        let near = min(0.1, max(0.04, ink.stray * 2.5))
-        for reach in [near, near * 1.7, near * 2.8] {
-          masks.append(
-            colors.indices.map { zones[$0] > 0 && simd_distance(colors[$0], ink.colors[$0]) < reach ? 1 : 0 }
-          )
-        }
-        var improved = false
-        for start in masks {
-          guard let cut = strokes(start), var next = fitted(cut.mask, letter: ink.colors) else { continue }
-          let away = distances { cut.mask[$0] > 0.5 }
-          next.gate = away.map { PenDrawing.step(2.2, 1.2, $0) }
-          next.core = nil
-          guard let result = strokes(mask(next)) else { continue }
-          let near = distances { result.mask[$0] > 0.5 }
-          next.gate = near.map { PenDrawing.step(1.9, 0.9, $0) }
-          let value = worth(result)
-          if value > reached {
-            reached = value
-            current = result
-            improved = true
-          }
-          if value > best.score {
-            next.traced = true
-            next = colored(next)
-            next.score = value
-            best = next
-          }
-        }
-        if !improved { break }
-      }
-    }
+    for (start, _) in tried.prefix(best.score < 0.85 ? 4 : 1) { retrace(start, &best) }
     return split.isSure && best.score < 0.45 ? split : best
+  }
+
+  /// Draws strokes again in their own color for as long as that makes them more like the word, and
+  /// keeps the split in `best` when it beats the one there.
+  private func retrace(_ start: Strokes, _ best: inout Lettering.Split) {
+    var current = start
+    var reached: Float = 0
+    for _ in 0..<2 {
+      guard let ink = ink(of: current.mask) else { break }
+      var improved = false
+      for mask in [current.mask] + inked(ink) {
+        guard let (split, result) = redrawn(mask, in: ink.colors) else { continue }
+        let value = worth(result)
+        if value > reached {
+          reached = value
+          current = result
+          improved = true
+        }
+        if value > best.score {
+          best = colored(split)
+          best.traced = true
+          best.score = value
+        }
+      }
+      if !improved { break }
+    }
+  }
+
+  /// Everything in the letters' color, from the closest matches to looser ones.
+  private func inked(_ ink: (colors: [Color], stray: Float)) -> [[Float]] {
+    let near = min(0.1, max(0.04, ink.stray * 2.5))
+    return [near, near * 1.7, near * 2.8].map { reach in
+      colors.indices.map { zones[$0] > 0 && simd_distance(colors[$0], ink.colors[$0]) < reach ? 1 : 0 }
+    }
+  }
+
+  /// The split that a mask's strokes make in this color, and the strokes in it.
+  private func redrawn(_ start: [Float], in letter: [Color]) -> (Lettering.Split, Strokes)? {
+    guard let cut = strokes(start), var next = fitted(cut.mask, letter: letter) else { return nil }
+    let away = distances { cut.mask[$0] > 0.5 }
+    next.gate = away.map { PenDrawing.step(2.2, 1.2, $0) }
+    next.core = nil
+    guard let result = strokes(mask(next)) else { return nil }
+    let near = distances { result.mask[$0] > 0.5 }
+    next.gate = near.map { PenDrawing.step(1.9, 0.9, $0) }
+    return (next, result)
   }
 
   /// Everything on the word in one color, for each of the colors there.

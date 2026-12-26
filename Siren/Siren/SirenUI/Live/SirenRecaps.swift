@@ -118,34 +118,19 @@ final class SirenRecaps {
     let key = Key(scope: scope, bookID: player.id)
     let now = Date()
     let position = player.playbackProgress.totalProgress * player.playbackProgress.total
-    var log = log(key)
+    let log = log(key)
 
-    if playing != key {
-      // Just started, or came back to, this book.
-      playing = key
-      if pending?.bookID != key.bookID { pending = nil }
-      if owed?.key != key { owed = nil }
-      if let last = log.lastPlayed, now.timeIntervalSince(last) >= Self.away {
-        let heard = log.segments.filter { $0.end <= position + 60 }.sorted { $0.end < $1.end }.suffix(3)
-        if heard.last.map({ position - $0.end < Self.segment * 2 }) == true {
-          let language = (try? LocalBook.fetch(bookID: key.bookID))?.language
-          pending = Recap(
-            scope: scope,
-            bookID: key.bookID,
-            title: player.title,
-            summaries: heard.map(\.summary),
-            language: language
-          )
-        } else if position >= 120 {
-          owed = Owed(key: key, start: max(position - Self.segment, 0), end: position, title: player.title)
-        }
-      }
-    }
+    if playing != key { begin(key, title: player.title, at: position, now, log) }
     if let owed, owed.key == key {
       summarize(key, from: owed.start, to: owed.end, show: owed.title)
     }
+    keepUp(with: key, at: position, now, log)
+  }
 
-    // Each ten minutes heard, summarized (at most the last fifteen, after a jump ahead).
+  /// Notes how far you've listened, and has each ten minutes heard summarized (at most the last
+  /// fifteen, after a jump ahead).
+  private func keepUp(with key: Key, at position: Double, _ now: Date, _ log: Log) {
+    var log = log
     let summarized = log.segments.map(\.end).filter { $0 <= position + 1 }.max()
     if summarized == nil { log.unsummarizedFrom = min(log.unsummarizedFrom ?? position, position) }
     log.lastPlayed = now
@@ -157,6 +142,28 @@ final class SirenRecaps {
     let covered = summarized ?? log.unsummarizedFrom ?? position
     if position - covered >= Self.segment {
       summarize(key, from: max(covered, position - Self.segment * 1.5), to: position, show: nil)
+    }
+  }
+
+  /// You just started, or came back to, this book. After a while away its recap is shown, or the last
+  /// ten minutes are owed one when nothing near `position` is summarized.
+  private func begin(_ key: Key, title: String, at position: Double, _ now: Date, _ log: Log) {
+    playing = key
+    if pending?.bookID != key.bookID { pending = nil }
+    if owed?.key != key { owed = nil }
+    guard let last = log.lastPlayed, now.timeIntervalSince(last) >= Self.away else { return }
+    let heard = log.segments.filter { $0.end <= position + 60 }.sorted { $0.end < $1.end }.suffix(3)
+    if heard.last.map({ position - $0.end < Self.segment * 2 }) == true {
+      let language = (try? LocalBook.fetch(bookID: key.bookID))?.language
+      pending = Recap(
+        scope: key.scope,
+        bookID: key.bookID,
+        title: title,
+        summaries: heard.map(\.summary),
+        language: language
+      )
+    } else if position >= 120 {
+      owed = Owed(key: key, start: max(position - Self.segment, 0), end: position, title: title)
     }
   }
 

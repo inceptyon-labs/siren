@@ -216,9 +216,35 @@ nonisolated struct FogMap: Sendable {
 
   /// The current chapter is lettered on the fog just past the marker, clear of the charted ground.
   private func labelAnchor(key: FogMapReveal.Key, heard: [Bool], marker: CGPoint, flags: [CGPoint]) -> CGPoint? {
+    let near = Self.widened(heard)
+    var boxes = [Self.cartouche.insetBy(dx: -6, dy: -6)]
+    boxes += flags.map(Self.flagBox)
+    boxes.append(CGRect(x: marker.x - 15, y: marker.y - 15, width: 30, height: 30))
+    let chapter = Int32(key.chapter - 1)
+    let fs = 12.5
+    let width = max(Double(FogMapReveal.lettering(key.chapterTitle).count) * fs * 0.46, 30)
+    let height = fs * 2.1
+    var best: (score: Double, point: CGPoint)?
+    for j in 0..<MapGrid.ny {
+      for i in 0..<MapGrid.nx {
+        let x = MapGrid.x(i)
+        let y = MapGrid.y(j)
+        let d = hypot(x - marker.x, y - marker.y)
+        guard d < 120, let label = Label(x: x, y: y, width: width, height: height) else { continue }
+        var dark = Double(label.samples.filter { near[MapGrid.index($0.0, $0.1)] }.count)
+        if regions[MapGrid.index(x, y)] != chapter { dark += 0.4 }
+        let occupied = Double(boxes.filter { $0.intersects(label.box) }.count)
+        let score = d * 0.35 + 400 * occupied + 160 * dark
+        if best == nil || score < best!.score { best = (score, CGPoint(x: x, y: y)) }
+      }
+    }
+    return best?.point
+  }
+
+  /// The charted ground and everything within five grid points of it.
+  private static func widened(_ heard: [Bool]) -> [Bool] {
     let nx = MapGrid.nx
     let ny = MapGrid.ny
-    let w = Self.sheet
     var near = [Bool](repeating: false, count: nx * ny)
     let disk = (-5...5).flatMap { a in (-5...5).compactMap { b in a * a + b * b <= 25 ? (a, b) : nil } }
     for j in 0..<ny {
@@ -230,42 +256,29 @@ nonisolated struct FogMap: Sendable {
         }
       }
     }
-    func fogged(_ x: Double, _ y: Double) -> Bool { !near[MapGrid.index(x, y)] }
+    return near
+  }
 
-    var boxes = [Self.cartouche.insetBy(dx: -6, dy: -6)]
-    boxes += flags.map(Self.flagBox)
-    boxes.append(CGRect(x: marker.x - 15, y: marker.y - 15, width: 30, height: 30))
-    let chapter = Int32(key.chapter - 1)
-    let fs = 12.5
-    let width = max(Double(FogMapReveal.lettering(key.chapterTitle).count) * fs * 0.46, 30)
-    let height = fs * 2.1
-    var best: (score: Double, point: CGPoint)?
-    for j in 0..<ny {
-      for i in 0..<nx {
-        let x = MapGrid.x(i)
-        let y = MapGrid.y(j)
-        let d = hypot(x - marker.x, y - marker.y)
-        guard d < 120 else { continue }
-        let x0 = x - width / 2
-        let y0 = y - height * 0.62
-        let x1 = x + width / 2
-        let y1 = y + height * 0.38
-        if x0 < 14 || x1 > w - 14 || y0 < 14 || y1 > w - 14 { continue }
-        let e = 9.0
-        let samples = [
-          (x0, y0), (x1, y0), (x0, y1), (x1, y1), (x, y0), (x, y1),
-          (x0 - e, y0 - e), (x1 + e, y0 - e), (x0 - e, y1 + e), (x1 + e, y1 + e),
-          (x, y0 - e), (x, y1 + e), (x0 - e, y), (x1 + e, y),
-        ]
-        var dark = Double(samples.filter { !fogged($0.0, $0.1) }.count)
-        if regions[MapGrid.index(x, y)] != chapter { dark += 0.4 }
-        let box = CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
-        let occupied = Double(boxes.filter { $0.intersects(box) }.count)
-        let score = d * 0.35 + 400 * occupied + 160 * dark
-        if best == nil || score < best!.score { best = (score, CGPoint(x: x, y: y)) }
-      }
+  /// Where the current chapter's lettering would be with its middle at a point; nil if that's off the sheet.
+  private struct Label {
+    let box: CGRect
+    /// Points on the lettering's edge, and a little outside it, that should be fogged.
+    let samples: [(Double, Double)]
+
+    init?(x: Double, y: Double, width: Double, height: Double) {
+      let x0 = x - width / 2
+      let y0 = y - height * 0.62
+      let x1 = x + width / 2
+      let y1 = y + height * 0.38
+      if x0 < 14 || x1 > sheet - 14 || y0 < 14 || y1 > sheet - 14 { return nil }
+      let e = 9.0
+      samples = [
+        (x0, y0), (x1, y0), (x0, y1), (x1, y1), (x, y0), (x, y1),
+        (x0 - e, y0 - e), (x1 + e, y0 - e), (x0 - e, y1 + e), (x1 + e, y1 + e),
+        (x, y0 - e), (x, y1 + e), (x0 - e, y), (x1 + e, y),
+      ]
+      box = CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
     }
-    return best?.point
   }
 }
 

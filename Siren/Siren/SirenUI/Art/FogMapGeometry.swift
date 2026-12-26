@@ -417,35 +417,32 @@ nonisolated enum MapGrid {
 
   /// Distance (in cells) to the nearest `true` cell; two-pass chamfer.
   static func chamfer(_ mask: [Bool]) -> [Double] {
-    let r2 = 1.4142
     var d = mask.map { $0 ? 0.0 : 1e9 }
     for j in 0..<ny {
-      for i in 0..<nx {
-        var v = d[j * nx + i]
-        if v == 0 { continue }
-        if i > 0 { v = min(v, d[j * nx + i - 1] + 1) }
-        if j > 0 {
-          v = min(v, d[(j - 1) * nx + i] + 1)
-          if i > 0 { v = min(v, d[(j - 1) * nx + i - 1] + r2) }
-          if i < nx - 1 { v = min(v, d[(j - 1) * nx + i + 1] + r2) }
-        }
-        d[j * nx + i] = v
-      }
+      for i in 0..<nx { lower(&d, i, j, from: -1) }
     }
     for j in stride(from: ny - 1, through: 0, by: -1) {
-      for i in stride(from: nx - 1, through: 0, by: -1) {
-        var v = d[j * nx + i]
-        if v == 0 { continue }
-        if i < nx - 1 { v = min(v, d[j * nx + i + 1] + 1) }
-        if j < ny - 1 {
-          v = min(v, d[(j + 1) * nx + i] + 1)
-          if i < nx - 1 { v = min(v, d[(j + 1) * nx + i + 1] + r2) }
-          if i > 0 { v = min(v, d[(j + 1) * nx + i - 1] + r2) }
-        }
-        d[j * nx + i] = v
-      }
+      for i in stride(from: nx - 1, through: 0, by: -1) { lower(&d, i, j, from: 1) }
     }
     return d
+  }
+
+  /// Lowers a cell's distance to what the cells already passed allow: the one before it in its row, and
+  /// the three in the row before. `side` is -1 where those have lower indices, 1 where they have higher ones.
+  @inline(__always) private static func lower(_ d: inout [Double], _ i: Int, _ j: Int, from side: Int) {
+    let r2 = 1.4142
+    let k = j * nx + i
+    var v = d[k]
+    if v == 0 { return }
+    let columns = 0..<nx
+    if columns.contains(i + side) { v = min(v, d[k + side] + 1) }
+    if j + side >= 0 && j + side < ny {
+      let row = k + side * nx
+      v = min(v, d[row] + 1)
+      if columns.contains(i + side) { v = min(v, d[row + side] + r2) }
+      if columns.contains(i - side) { v = min(v, d[row - side] + r2) }
+    }
+    d[k] = v
   }
 
   static func blur(_ field: [Double], passes: Int) -> [Double] {
