@@ -16,7 +16,7 @@ import ActivityKit
 final class SessionManager {
   static let shared = SessionManager()
 
-  private let taskIdentifier = "com.inceptyon.siren.close-session"  // SIREN: Siren identifiers
+  private let taskIdentifier = "com.inceptyon.siren.close-session"
   private let sessionIDKey = "activeSessionID"
   private let retryCountKey = "sessionCloseRetryCount"
   private let inactivityTimeout: TimeInterval = 10 * 60
@@ -126,7 +126,7 @@ extension SessionManager {
   ) async throws -> (session: Session, updatedItem: any PlayableItem) {
     AppLogger.session.info("Fetching session from server...")
 
-    let serverID = ModelContextProvider.shared.activeServerID  // SIREN
+    let serverID = ModelContextProvider.shared.activeServerID
     let audiobookshelfSession = try await audiobookshelf.sessions.start(
       itemID: itemID,
       episodeID: episodeID,
@@ -135,7 +135,7 @@ extension SessionManager {
     )
 
     guard PlayerManager.shared.current?.id == (episodeID ?? itemID),
-      ModelContextProvider.shared.activeServerID == serverID  // SIREN: this session is the other account's
+      ModelContextProvider.shared.activeServerID == serverID  // this session is the other account's
     else {
       throw CancellationError()
     }
@@ -221,7 +221,7 @@ extension SessionManager {
     )
     playbackSession.tracks =
       audiobookshelfSession.audioTracks?.map(Track.init) ?? updatedItem.orderedTracks
-    logFailedSave(to: AppLogger.session) { try playbackSession.save() }  // SIREN
+    logFailedSave(to: AppLogger.session) { try playbackSession.save() }
     current = playbackSession
 
     UserDefaults.standard.set(0, forKey: retryCountKey)
@@ -232,13 +232,13 @@ extension SessionManager {
   }
 
   private func refreshProgress(itemID: String, episodeID: String? = nil) {
-    let serverID = ModelContextProvider.shared.activeServerID  // SIREN
+    let serverID = ModelContextProvider.shared.activeServerID
     Task {
       do {
         let progressID = episodeID.map { "\(itemID)/\($0)" } ?? itemID
         guard
           let apiProgress = try await audiobookshelf.progress.fetch(bookID: progressID),
-          ModelContextProvider.shared.activeServerID == serverID,  // SIREN: not into another account's database
+          ModelContextProvider.shared.activeServerID == serverID,  // not into another account's database
           let mediaProgress = try MediaProgress.fetch(bookID: episodeID ?? itemID)
         else { return }
         mediaProgress.update(from: apiProgress)
@@ -265,7 +265,7 @@ extension SessionManager {
       displayAuthor: item.details
     )
     session.tracks = item.orderedTracks
-    logFailedSave(to: AppLogger.session) { try session.save() }  // SIREN
+    logFailedSave(to: AppLogger.session) { try session.save() }
     current = session
     AppLogger.session.info("Started local session: \(session.id)")
   }
@@ -274,7 +274,7 @@ extension SessionManager {
     isDownloaded: Bool = false,
     session closing: PlaybackSession? = nil
   ) async throws {
-    // SIREN: a session handed in may no longer be `current` (the player moved on); it still gets
+    // A session handed in may no longer be `current` (the player moved on); it still gets
     // its last listening time sent and its server session closed
     guard let session = closing ?? current else {
       AppLogger.session.debug("Session already closed or no session to close")
@@ -282,7 +282,7 @@ extension SessionManager {
     }
     let isCurrent = session === current
 
-    logFailedSave(to: AppLogger.session) { try session.save() }  // SIREN
+    logFailedSave(to: AppLogger.session) { try session.save() }
 
     if session.isRemote {
       if session.pendingListeningTime > 0 {
@@ -309,7 +309,7 @@ extension SessionManager {
       } catch {
         AppLogger.session.error("Failed to close remote session: \(error)")
 
-        // SIREN: not the playing session any more; the server expires it, and any time it still
+        // Not the playing session any more; the server expires it, and any time it still
         // owes is sent by syncUnsyncedSessions
         guard isCurrent else { return }
 
@@ -356,7 +356,7 @@ extension SessionManager {
           "Successfully closed and synced local session: \(session.id)"
         )
       } catch {
-        logFailedSave(to: AppLogger.session) { try session.save() }  // SIREN
+        logFailedSave(to: AppLogger.session) { try session.save() }
         AppLogger.session.error(
           "Failed to sync local session: \(error). Session will be synced on next app startup."
         )
@@ -377,7 +377,7 @@ extension SessionManager {
 
     session.currentTime = currentTime
     session.updatedAt = min(now, endOfSessionDay)
-    logFailedSave(to: AppLogger.session) { try session.save() }  // SIREN
+    logFailedSave(to: AppLogger.session) { try session.save() }
 
     guard session.pendingListeningTime >= 20, now.timeIntervalSince(lastSyncAt) >= 10 else {
       return
@@ -401,12 +401,12 @@ extension SessionManager {
     )
     session.timeListening += timeListening
     session.pendingListeningTime -= timeListening
-    logFailedSave(to: AppLogger.session) { try session.save() }  // SIREN
+    logFailedSave(to: AppLogger.session) { try session.save() }
   }
 
   /// Sends every session still holding listening time for the active sign-in, now. For logout,
   /// just before that sign-in's data is deleted.
-  func sendPendingSessions() async {  // SIREN
+  func sendPendingSessions() async {
     let serverID = ModelContextProvider.shared.activeServerID
     for session in (try? PlaybackSession.fetchUnsynced()) ?? [] where session !== current {
       guard ModelContextProvider.shared.activeServerID == serverID else { return }
@@ -435,7 +435,7 @@ extension SessionManager {
     try await audiobookshelf.sessions.syncLocalSession(SessionSync(session))
     session.timeListening += session.pendingListeningTime
     session.pendingListeningTime = 0
-    logFailedSave(to: AppLogger.session) { try session.save() }  // SIREN
+    logFailedSave(to: AppLogger.session) { try session.save() }
   }
 
   private func syncRemoteSession(_ session: PlaybackSession) async throws {
@@ -458,7 +458,7 @@ extension SessionManager {
       AppLogger.session.error("Failed to sync local session: \(error)")
     }
 
-    // SIREN: a switch to another account while it was sent has closed the session
+    // A switch to another account while it was sent has closed the session
     if session === current, !Calendar.current.isDate(session.startedAt, inSameDayAs: .now) {
       let newSession = PlaybackSession(
         libraryItemID: session.libraryItemID,
@@ -470,7 +470,7 @@ extension SessionManager {
         displayAuthor: session.displayAuthor
       )
       newSession.tracks = session.tracks
-      logFailedSave(to: AppLogger.session) { try newSession.save() }  // SIREN
+      logFailedSave(to: AppLogger.session) { try newSession.save() }
       current = newSession
       AppLogger.session.info("Day changed, started new local session: \(newSession.id)")
     }
@@ -505,7 +505,7 @@ extension SessionManager {
     AppLogger.session.info("Syncing \(unsyncedSessions.count) unsynced sessions")
 
     lastUnsyncedSyncAt = .now
-    // SIREN: these sessions belong to this sign-in; a profile switch mid-way stops the run, so
+    // These sessions belong to this sign-in; a profile switch mid-way stops the run, so
     // none goes to the other account
     let serverID = ModelContextProvider.shared.activeServerID
     unsyncedSyncTask = Task {
@@ -518,7 +518,7 @@ extension SessionManager {
           AppLogger.session.info("Profile switched; leaving the rest of the sessions for later")
           return
         }
-        // SIREN: the playing session sends its own time
+        // The playing session sends its own time
         guard session !== current else { continue }
         do {
           if session.isRemote {
@@ -530,7 +530,7 @@ extension SessionManager {
           syncedCount += 1
         } catch {
           if let networkError = error as? NetworkError, case .httpError(let statusCode, _) = networkError {
-            // SIREN: one session the server can't take doesn't hold up the others
+            // One session the server can't take doesn't hold up the others
             if statusCode >= 500 {
               hadServerError = true
               AppLogger.session.error("Server error \(statusCode) for session \(session.id); trying the rest")
@@ -559,7 +559,7 @@ extension SessionManager {
     }
   }
 
-  // SIREN: a session the server keeps refusing is given up after a few tries instead of being
+  // A session the server keeps refusing is given up after a few tries instead of being
   // retried on every launch
   private static let rejectionsKey = "siren.sessionRejections"
   private static let maxRejections = 3
@@ -792,7 +792,7 @@ extension SessionSync {
       updatedAt: Int(session.updatedAt.timeIntervalSince1970 * 1000),
       deviceInfo: SessionSync.DeviceInfo(
         deviceID: SessionService.deviceID,
-        clientName: "Siren iOS",  // SIREN: Siren name
+        clientName: "Siren iOS",
         model: Device.model
       )
     )

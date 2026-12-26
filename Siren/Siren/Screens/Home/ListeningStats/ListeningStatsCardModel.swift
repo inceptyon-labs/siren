@@ -1,7 +1,7 @@
 import API
 import Combine
 import Foundation
-import Logging  // SIREN
+import Logging
 import Models
 import UIKit
 import WidgetKit
@@ -30,14 +30,14 @@ final class ListeningStatsCardModel: ListeningStatsCard.Model {
 
   private func fetchStats() async {
     do {
-      let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
+      let serverID = Audiobookshelf.shared.authentication.server?.id
       let stats = try await Audiobookshelf.shared.authentication.fetchListeningStats()
-      // SIREN: the widgets show the active account's listening
+      // The widgets show the active account's listening
       guard Audiobookshelf.shared.authentication.server?.id == serverID else { return }
-      loadError = nil  // SIREN
+      loadError = nil
       processStats(stats)
     } catch {
-      // SIREN: a week already on the card stays
+      // A week already on the card stays
       AppLogger.viewModel.error("Failed to fetch listening stats: \(error)")
       if weekData.isEmpty { loadError = error.localizedDescription }
       isLoading = false
@@ -75,7 +75,7 @@ final class ListeningStatsCardModel: ListeningStatsCard.Model {
       daysInARow: daysInARow
     )
 
-    if let sharedDefaults = UserDefaults(suiteName: "group.com.inceptyon.siren"),  // SIREN: Siren identifiers
+    if let sharedDefaults = UserDefaults(suiteName: "group.com.inceptyon.siren"),
       let encoded = try? JSONEncoder().encode(data)
     {
       sharedDefaults.set(encoded, forKey: "listeningStats")

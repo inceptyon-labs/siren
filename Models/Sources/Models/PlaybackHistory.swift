@@ -1,5 +1,5 @@
 import Foundation
-import Logging  // SIREN
+import Logging
 import SwiftData
 
 @Model
@@ -75,7 +75,7 @@ extension PlaybackHistory {
       lastEntry.title = title
       lastEntry.position = position
       lastEntry.timestamp = Date()
-      save(context)  // SIREN
+      save(context)
       return
     }
 
@@ -86,11 +86,11 @@ extension PlaybackHistory {
       position: position
     )
     context.insert(entry)
-    save(context)  // SIREN
+    save(context)
     lastEntry = entry
   }
 
-  private static func save(_ context: ModelContext) {  // SIREN
+  private static func save(_ context: ModelContext) {
     do {
       try context.save()
     } catch {

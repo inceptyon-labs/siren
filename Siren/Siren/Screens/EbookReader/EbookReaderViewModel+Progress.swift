@@ -30,7 +30,7 @@ extension EbookReaderViewModel {
 
     let ebookLocation = try? location?.jsonString()
 
-    logFailedSave(to: AppLogger.viewModel) {  // SIREN
+    logFailedSave(to: AppLogger.viewModel) {
       try MediaProgress.updateEbookProgress(for: bookID, ebookProgress: progress, ebookLocation: ebookLocation)
     }
 
@@ -54,7 +54,7 @@ extension EbookReaderViewModel {
         )
         AppLogger.viewModel.debug("Synced ebook progress: \(progress)")
       } catch {
-        hasUnsyncedProgress = true  // SIREN: try again with the next update or on leaving
+        hasUnsyncedProgress = true  // try again with the next update or on leaving
         AppLogger.viewModel.error("Failed to sync ebook progress: \(error)")
       }
     }
@@ -82,7 +82,7 @@ extension EbookReaderViewModel {
     guard let bookID else { return }
 
     do {
-      logFailedSave(to: AppLogger.viewModel) { try MediaProgress.markAsFinished(for: bookID) }  // SIREN
+      logFailedSave(to: AppLogger.viewModel) { try MediaProgress.markAsFinished(for: bookID) }
       try await audiobookshelf.progress.markAsFinished(bookID: bookID)
     } catch {
       AppLogger.viewModel.error("Failed to mark ebook as finished: \(error)")

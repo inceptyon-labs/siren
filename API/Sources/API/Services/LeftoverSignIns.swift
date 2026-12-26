@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-// SIREN: iOS keeps an app's Keychain items when the app is deleted, so installing it again would sign in
+// iOS keeps an app's Keychain items when the app is deleted, so installing it again would sign in
 // whoever used it before. The first launch of a new install removes them. When it isn't certain that the
 // install is new, they stay.
 enum LeftoverSignIns {

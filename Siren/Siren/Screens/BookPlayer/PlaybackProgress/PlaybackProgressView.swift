@@ -93,7 +93,7 @@ struct PlaybackProgressView: View {
 
               lastDragLocationX = value.location.x
 
-              setProgress(progress)  // SIREN
+              setProgress(progress)
             }
             .onEnded { _ in
               model.onProgressChanged(model.progress)
@@ -104,10 +104,10 @@ struct PlaybackProgressView: View {
         )
       }
       .frame(height: 16)
-      .accessibilityElement(children: .ignore)  // SIREN
-      .accessibilityLabel("Playback position")  // SIREN
-      .accessibilityValue(spokenTime(model.current))  // SIREN
-      .accessibilityAdjustableAction { direction in  // SIREN
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Playback position")
+      .accessibilityValue(spokenTime(model.current))
+      .accessibilityAdjustableAction { direction in
         switch direction {
         case .increment: skipScrubber(by: preferences.skipForwardInterval)
         case .decrement: skipScrubber(by: -preferences.skipBackwardInterval)
@@ -148,7 +148,6 @@ struct PlaybackProgressView: View {
     }
   }
 
-  // SIREN
   private func setProgress(_ progress: Double) {
     let clampedProgress = min(max(0, progress), 1)
     let total = model.current + model.remaining
@@ -157,7 +156,6 @@ struct PlaybackProgressView: View {
     model.remaining = total - model.current
   }
 
-  // SIREN
   private func skipScrubber(by seconds: TimeInterval) {
     let total = model.current + model.remaining
     guard total > 0 else { return }
@@ -165,7 +163,6 @@ struct PlaybackProgressView: View {
     model.onProgressChanged(model.progress)
   }
 
-  // SIREN
   private func spokenTime(_ duration: TimeInterval) -> String {
     Duration.seconds(duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
   }

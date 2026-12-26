@@ -15,7 +15,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   var lastQueuedDownloadsRefresh: Date?
   var lastComplicationTransfer: (savedAt: Date, currentTime: Double, rate: Float)?
   var rateTransferTask: Task<Void, Never>?
-  private(set) var contextServerID: String?  // SIREN: whose positions `context` has
+  private(set) var contextServerID: String?  // whose positions `context` has
 
   private enum Keys {
     static let watchDownloadedBookIDs = "watch_downloaded_book_ids"
@@ -54,7 +54,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   }
 
   func updateContext() {
-    // SIREN: the Watch takes the positions as the connection's, so both have to be one sign-in's
+    // The Watch takes the positions as the connection's, so both have to be one sign-in's
     if Audiobookshelf.shared.authentication.server != nil {
       guard let serverID = WatchSignIn.activeServerID else { return }
       let switched = contextServerID != nil && contextServerID != serverID
@@ -149,14 +149,14 @@ extension WatchConnectivityManager: WCSessionDelegate {
             bookID: bookID,
             podcastID: message["podcastID"] as? String,
             currentTime: message["currentTime"] as? Double,
-            serverID: message["serverID"] as? String  // SIREN
+            serverID: message["serverID"] as? String
           )
         }
       case "changePlaybackRate":
         if let rate = message["rate"] as? Float {
           PlayerManager.shared.current?.speed.onValueChanged(Double(rate))
         }
-      case "reportProgress":  // SIREN: from a Watch app that doesn't wait for an answer
+      case "reportProgress":  // from a Watch app that doesn't wait for an answer
         _ = await listening.handleProgressReport(message)
       default:
         AppLogger.watchConnectivity.warning(
@@ -192,7 +192,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
 
     case "addBookmark":
       Task { @MainActor in
-        SirenWatchBookmarks.receive(userInfo, activeServerID: WatchSignIn.activeServerID)  // SIREN
+        SirenWatchBookmarks.receive(userInfo, activeServerID: WatchSignIn.activeServerID)
       }
 
     default:
@@ -217,7 +217,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
       case "startSession":
         await handleStartSession(message, replyHandler: replyHandler)
 
-      case "reportProgress":  // SIREN: after an error, the Watch keeps the listening
+      case "reportProgress":  // after an error, the Watch keeps the listening
         replyHandler(await listening.handleProgressReport(message) ? [:] : ["error": "Progress not saved"])
 
       case "fetchSectionBooks":

@@ -38,7 +38,7 @@ extension DownloadManager {
         clearDownloadedPaths(of: book)
       } else {
         NarrationImporter.shared.removeNarration(from: book)
-        logFailedSave(to: AppLogger.download) { try book.delete() }  // SIREN
+        logFailedSave(to: AppLogger.download) { try book.delete() }
       }
     }
 
@@ -67,7 +67,7 @@ extension DownloadManager {
       if book.localCoverURL == nil {
         book.coverFile = nil
       }
-      logFailedSave(to: AppLogger.download) { try book.save() }  // SIREN
+      logFailedSave(to: AppLogger.download) { try book.save() }
     }
 
     AppLogger.download.info("Deleted ebook download for book: \(bookID)")
@@ -91,9 +91,9 @@ extension DownloadManager {
       if PlayerManager.shared.current?.id == episodeID {
         episode.track?.relativePath = nil
         episode.coverFile = nil
-        logFailedSave(to: AppLogger.download) { try episode.save() }  // SIREN
+        logFailedSave(to: AppLogger.download) { try episode.save() }
       } else {
-        logFailedSave(to: AppLogger.download) { try episode.delete() }  // SIREN
+        logFailedSave(to: AppLogger.download) { try episode.delete() }
       }
     }
 
@@ -107,7 +107,7 @@ extension DownloadManager {
     }
     book.ebookFile = nil
     book.coverFile = nil
-    logFailedSave(to: AppLogger.download) { try book.save() }  // SIREN
+    logFailedSave(to: AppLogger.download) { try book.save() }
   }
 
   func removeCompleted() {
@@ -139,7 +139,7 @@ extension DownloadManager {
     }
 
     for request in (try? DownloadRequest.fetchAll()) ?? [] {
-      logFailedSave(to: AppLogger.download) { try request.delete() }  // SIREN
+      logFailedSave(to: AppLogger.download) { try request.delete() }
     }
 
     do {
@@ -159,7 +159,7 @@ extension DownloadManager {
       }
       for episode in (try? LocalEpisode.fetchAll()) ?? [] {
         episode.track?.relativePath = nil
-        logFailedSave(to: AppLogger.download) { try episode.save() }  // SIREN
+        logFailedSave(to: AppLogger.download) { try episode.save() }
       }
 
       downloadStates = downloadStates.mapValues { _ in .notDownloaded }
@@ -212,9 +212,9 @@ extension DownloadManager {
       book.tracks.allSatisfy({ $0.relativePath == nil }),
       PlayerManager.shared.current?.id != itemID
     {
-      logFailedSave(to: AppLogger.download) { try book.delete() }  // SIREN
+      logFailedSave(to: AppLogger.download) { try book.delete() }
     } else {
-      logFailedSave(to: AppLogger.download) { try book.save() }  // SIREN
+      logFailedSave(to: AppLogger.download) { try book.save() }
     }
   }
 
@@ -227,7 +227,7 @@ extension DownloadManager {
     )
 
     if PlayerManager.shared.current?.id != itemID {
-      logFailedSave(to: AppLogger.download) { try episode.delete() }  // SIREN
+      logFailedSave(to: AppLogger.download) { try episode.delete() }
     }
   }
 }

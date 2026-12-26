@@ -195,7 +195,7 @@ struct SirenInviteView: View {
         let date = Date.now.formatted(date: .abbreviated, time: .omitted)
         let name = "Siren invite for \(member.username), \(date)"
         let key = try await HouseholdAdmin.makeKey(for: member, name: name)
-        // SIREN: their own ReadMeABook account and token, in the same code
+        // Their own ReadMeABook account and token, in the same code
         var requestsInvite: DeepLinkManager.ExportConnection.RequestsInvite?
         if wantsRequests, let client = requests.client {
           guard let admin = requests.user?.username else {
@@ -227,13 +227,13 @@ struct SirenInviteView: View {
           token: .apiKey(key: key),
           customHeaders: server.customHeaders,
           alias: server.alias,
-          alternativeURL: server.alternativeURL  // SIREN: works at home and away
+          alternativeURL: server.alternativeURL  // works at home and away
         )
         guard
           let url = DeepLinkManager.createConnectionDeepLink(
             from: connection,
             includeToken: true,
-            athenaURL: Athena.saved?.url,  // SIREN: Picks for You set up on their phone too
+            athenaURL: Athena.saved?.url,  // Picks for You set up on their phone too
             requests: requestsInvite
           )
         else {

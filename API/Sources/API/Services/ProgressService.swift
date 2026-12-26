@@ -1,6 +1,6 @@
 import Foundation
 
-public final class ProgressService: Sendable {  // SIREN: SirenKit calls it in Swift 6 mode
+public final class ProgressService: Sendable {  // SirenKit calls it in Swift 6 mode
   private let audiobookshelf: Audiobookshelf
 
   init(audiobookshelf: Audiobookshelf) {
@@ -90,7 +90,7 @@ public final class ProgressService: Sendable {  // SIREN: SirenKit calls it in S
     do {
       return try await send(request)
     } catch let error as NetworkError {
-      throw error  // SIREN: callers need the status code
+      throw error  // callers need the status code
     } catch {
       throw Audiobookshelf.AudiobookshelfError.networkError(
         "\(failure): \(error.localizedDescription)"

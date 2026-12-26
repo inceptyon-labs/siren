@@ -41,7 +41,7 @@ final class SirenRequests {
 
   /// The Audiobookshelf server's custom headers when ReadMeABook is on the same domain, so one
   /// proxy sign-in (a Cloudflare Access service token) covers both. Elsewhere none go.
-  static func serverHeaders(for url: URL) -> [String: String] {  // SIREN
+  static func serverHeaders(for url: URL) -> [String: String] {
     guard let server = Audiobookshelf.shared.authentication.server, !server.customHeaders.isEmpty,
       let host = url.host()?.lowercased()
     else { return [:] }

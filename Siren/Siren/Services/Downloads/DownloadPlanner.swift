@@ -16,10 +16,10 @@ enum DownloadPlanner {
     itemID: String,
     kind: DownloadRequest.Kind
   ) async throws -> (files: [DownloadFile], totalBytes: Int64) {
-    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
+    let serverID = Audiobookshelf.shared.authentication.server?.id
     let book = try await Audiobookshelf.shared.books.fetch(id: itemID)
     let context = try await currentServerContext()
-    try checkActiveProfile(is: serverID)  // SIREN
+    try checkActiveProfile(is: serverID)
 
     let serverHasAudio = book.mediaType.contains(.audiobook) && !(book.tracks ?? []).isEmpty
     let serverHasEbook = book.mediaType.contains(.ebook)
@@ -32,7 +32,7 @@ enum DownloadPlanner {
       throw URLError(.badURL)
     }
 
-    logFailedSave(to: AppLogger.download) { try LocalBook(from: book).save() }  // SIREN
+    logFailedSave(to: AppLogger.download) { try LocalBook(from: book).save() }
 
     var files: [DownloadFile] = []
 
@@ -61,7 +61,7 @@ enum DownloadPlanner {
     at ebookURL: URL,
     context: ServerContext
   ) throws -> DownloadFile {
-    // SIREN: the extension comes from the server, so only a plain one is used
+    // The extension comes from the server, so only a plain one is used
     let ext =
       book.media.ebookFile?.metadata.ext.safeFileExtension
       ?? ebookURL.pathExtension.safeFileExtension
@@ -117,10 +117,10 @@ enum DownloadPlanner {
     episodeID: String,
     podcastID: String
   ) async throws -> (files: [DownloadFile], totalBytes: Int64) {
-    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
+    let serverID = Audiobookshelf.shared.authentication.server?.id
     let podcast = try await Audiobookshelf.shared.podcasts.fetch(id: podcastID)
     let context = try await currentServerContext()
-    try checkActiveProfile(is: serverID)  // SIREN
+    try checkActiveProfile(is: serverID)
 
     saveEpisodeRecord(podcast: podcast, podcastID: podcastID, episodeID: episodeID)
 
@@ -172,7 +172,7 @@ enum DownloadPlanner {
     let ext = audioTrack.sanitizedExt
     let fileSize = audioTrack.metadata?.size ?? apiEpisode.size ?? 0
 
-    logFailedSave(to: AppLogger.download) { try LocalPodcast(from: podcast).save() }  // SIREN
+    logFailedSave(to: AppLogger.download) { try LocalPodcast(from: podcast).save() }
     guard let localPodcast = try? LocalPodcast.fetch(podcastID: podcastID) else { return }
 
     let localEpisode = LocalEpisode(
@@ -198,7 +198,7 @@ enum DownloadPlanner {
         Chapter(id: $0.id, start: $0.start, end: $0.end, title: $0.title)
       }
     )
-    logFailedSave(to: AppLogger.download) { try localEpisode.save() }  // SIREN
+    logFailedSave(to: AppLogger.download) { try localEpisode.save() }
   }
 
   private static func currentServerContext() async throws -> ServerContext {
@@ -218,7 +218,7 @@ enum DownloadPlanner {
     )
   }
 
-  // SIREN: another profile can become active while a request is waiting
+  // Another profile can become active while a request is waiting
   static func checkActiveProfile(is serverID: String?) throws {
     guard Audiobookshelf.shared.authentication.server?.id == serverID else { throw CancellationError() }
   }
@@ -282,6 +282,6 @@ extension AudioTrack {
     default: break
     }
 
-    return metadata?.ext?.safeFileExtension ?? ".mp3"  // SIREN: server text, only a plain extension
+    return metadata?.ext?.safeFileExtension ?? ".mp3"  // server text, only a plain extension
   }
 }

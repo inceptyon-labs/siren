@@ -14,7 +14,6 @@ extension WatchConnectivityManager {
       return
     }
 
-    // SIREN
     guard WatchSignIn.belongsToActive(message) else {
       replyHandler(["error": "Another profile is active"])
       return
@@ -138,7 +137,6 @@ extension WatchConnectivityManager {
       replyHandler(["error": "Missing bookID"])
       return
     }
-    // SIREN
     guard WatchSignIn.belongsToActive(message) else {
       replyHandler(["error": "Another profile is active"])
       return
@@ -175,7 +173,7 @@ extension WatchConnectivityManager {
 
         guard let current = PlayerManager.shared.current, current.id == bookID else { return }
 
-        // SIREN: another profile's place isn't this one's
+        // Another profile's place isn't this one's
         if let currentTime, WatchListening.belongs(serverID, to: WatchSignIn.activeServerID),
           let player = current as? BookPlayerModel
         {

@@ -22,10 +22,10 @@ extension BookDetailsView {
         guard model.coverURL != nil else { return }
         isShowingFullScreenCover = true
       }
-      .accessibilityElement(children: .ignore)  // SIREN
-      .accessibilityLabel("Cover")  // SIREN
-      .accessibilityAddTraits(model.coverURL != nil ? .isButton : [])  // SIREN
-      .accessibilityAction { isShowingFullScreenCover = model.coverURL != nil }  // SIREN
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Cover")
+      .accessibilityAddTraits(model.coverURL != nil ? .isButton : [])
+      .accessibilityAction { isShowingFullScreenCover = model.coverURL != nil }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background {
         LazyImage(url: model.coverURL) { state in
@@ -60,10 +60,10 @@ extension BookDetailsView {
         guard model.coverURL != nil else { return }
         isShowingFullScreenCover = true
       }
-      .accessibilityElement(children: .ignore)  // SIREN
-      .accessibilityLabel("Cover")  // SIREN
-      .accessibilityAddTraits(model.coverURL != nil ? .isButton : [])  // SIREN
-      .accessibilityAction { isShowingFullScreenCover = model.coverURL != nil }  // SIREN
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Cover")
+      .accessibilityAddTraits(model.coverURL != nil ? .isButton : [])
+      .accessibilityAction { isShowingFullScreenCover = model.coverURL != nil }
 
       if showsActionButtons {
         actionButtons

@@ -14,7 +14,7 @@ enum AudiobookIndexer {
     }
 
     Task {
-      // SIREN: the index holds one profile's books; drop the last profile's before adding these
+      // The index holds one profile's books; drop the last profile's before adding these
       try? await CSSearchableIndex.default().deleteAppEntities(ofType: AudiobookEntity.self)
 
       guard ModelContextProvider.shared.activeServerID != nil else {

@@ -42,7 +42,7 @@ struct BookmarkViewerSheet: View {
             }
           } label: {
             Image(systemName: "arrow.up.arrow.down.circle")
-              .accessibilityLabel("Sort")  // SIREN
+              .accessibilityLabel("Sort")
           }
           .tint(.primary)
         }
@@ -112,7 +112,7 @@ struct BookmarkViewerSheet: View {
               editTitle = bookmark.title
             }) {
               Image(systemName: "pencil")
-                .accessibilityLabel("Edit bookmark")  // SIREN
+                .accessibilityLabel("Edit bookmark")
                 .foregroundStyle(Color.accentColor)
                 .font(.body)
             }
@@ -122,7 +122,7 @@ struct BookmarkViewerSheet: View {
               model.onDeleteBookmark(bookmark)
             }) {
               Image(systemName: "trash")
-                .accessibilityLabel("Delete bookmark")  // SIREN
+                .accessibilityLabel("Delete bookmark")
                 .foregroundStyle(.red)
                 .font(.body)
             }

@@ -21,7 +21,7 @@ struct LibraryOptionsMenu: View {
       }
     } label: {
       Image(systemName: "ellipsis")
-        .accessibilityLabel("Library options")  // SIREN
+        .accessibilityLabel("Library options")
     }
     .queueChoiceDialog($model.queueChoice, onSelect: { model.books?.onQueueChoiceSelected($0, scope: $1) })
     .tint(.primary)

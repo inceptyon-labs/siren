@@ -76,7 +76,7 @@ public final class ModelContextProvider {
       AppLogger.persistence.error(
         "Failed to create persistent model container for server \(serverID): \(error)"
       )
-      // SIREN: move the unreadable store aside instead of deleting it; it can hold progress and
+      // Move the unreadable store aside instead of deleting it; it can hold progress and
       // bookmarks that never reached the server
       let stamp = Int(Date().timeIntervalSince1970)
       let backup = dbURL.deletingLastPathComponent().appending(path: "Unreadable-\(stamp)")
@@ -110,7 +110,7 @@ public final class ModelContextProvider {
   private func databaseURL(for serverID: String) -> URL {
     let containerURL =
       FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"  // SIREN: Siren identifiers
+        forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"
       )
       ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
 

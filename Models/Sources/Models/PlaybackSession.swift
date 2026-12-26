@@ -88,7 +88,7 @@ extension PlaybackSession {
   public static func fetchUnsynced() throws -> [PlaybackSession] {
     let context = ModelContextProvider.shared.context
     let predicate = #Predicate<PlaybackSession> { session in
-      session.pendingListeningTime > 0  // SIREN: streamed sessions too
+      session.pendingListeningTime > 0
     }
     let descriptor = FetchDescriptor<PlaybackSession>(
       predicate: predicate,
@@ -108,7 +108,7 @@ extension PlaybackSession {
 
   public func save() throws {
     let context = ModelContextProvider.shared.context
-    // SIREN: a session of the account that was active before a switch stays with that account
+    // A session of the account that was active before a switch stays with that account
     if let modelContext, modelContext !== context { return try modelContext.save() }
     if let existing = try PlaybackSession.fetch(id: self.id) {
       existing.currentTime = self.currentTime
@@ -120,7 +120,7 @@ extension PlaybackSession {
     } else {
       context.insert(self)
     }
-    try context.save()  // SIREN
+    try context.save()
   }
 
 }

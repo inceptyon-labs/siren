@@ -21,7 +21,7 @@ final class SirenPro {
 
   private init() {
     #if DEBUG
-    // SIREN: -SirenScreenshotPro YES unlocks Pro for App Store screenshots, without storing it
+    // -SirenScreenshotPro YES unlocks Pro for App Store screenshots, without storing it
     if SirenScreenshotMode.unlocksPro { isUnlocked = true }
     #endif
   }
@@ -100,7 +100,7 @@ final class SirenPro {
 
   private func set(_ owned: Bool) {
     #if DEBUG
-    if SirenScreenshotMode.unlocksPro { return }  // SIREN: screenshots keep Pro on
+    if SirenScreenshotMode.unlocksPro { return }  // screenshots keep Pro on
     #endif
     guard owned != isUnlocked else { return }
     isUnlocked = owned

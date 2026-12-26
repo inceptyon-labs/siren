@@ -46,7 +46,7 @@ struct WatchComplicationState: Codable {
 }
 
 enum WatchComplicationStorage {
-  private static let suiteName = "group.com.inceptyon.siren"  // SIREN: Siren identifiers
+  private static let suiteName = "group.com.inceptyon.siren"
   private static let stateKey = "watchComplicationState"
 
   static var sharedDefaults: UserDefaults? {
@@ -70,7 +70,7 @@ enum WatchComplicationStorage {
   }
 
   static func coverURL(for bookID: String) -> URL? {
-    // SIREN: the id comes from the server, so only a plain name is used; `../` would reach other folders
+    // The id comes from the server, so only a plain name is used; `../` would reach other folders
     guard !bookID.hasPrefix("."),
       bookID.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) })
     else { return nil }

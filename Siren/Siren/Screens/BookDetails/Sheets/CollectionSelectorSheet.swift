@@ -14,7 +14,6 @@ struct CollectionSelectorSheet: View {
         if model.isLoading && model.playlists.isEmpty {
           loadingView
         } else if model.playlists.isEmpty, let error = model.loadError {
-          // SIREN
           SirenLoadError(
             title: model.mode == .playlists ? "Couldn't Load Playlists" : "Couldn't Load Collections",
             message: error,
@@ -148,7 +147,7 @@ struct CollectionSelectorSheet: View {
                 model.onRemoveFromPlaylist(playlist)
               }) {
                 Image(systemName: "minus.circle.fill")
-                  .accessibilityLabel("Remove book")  // SIREN
+                  .accessibilityLabel("Remove book")
                   .foregroundStyle(.red)
                   .font(.title2)
               }
@@ -158,7 +157,7 @@ struct CollectionSelectorSheet: View {
                 model.onAddToPlaylist(playlist)
               }) {
                 Image(systemName: "plus.circle")
-                  .accessibilityLabel("Add book")  // SIREN
+                  .accessibilityLabel("Add book")
                   .foregroundStyle(Color.accentColor)
                   .font(.title2)
               }
@@ -212,7 +211,7 @@ extension CollectionSelectorSheet {
     let id = UUID()
     var isPresented: Bool
     var isLoading: Bool
-    var loadError: String?  // SIREN: why there is nothing to show
+    var loadError: String?  // why there is nothing to show
     var playlists: [CollectionRow.Model]
     var playlistsContainingBook: Set<String>
     var newPlaylistName: String

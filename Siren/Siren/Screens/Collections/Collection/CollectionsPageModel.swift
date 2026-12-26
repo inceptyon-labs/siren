@@ -144,7 +144,7 @@ final class CollectionsPageModel: CollectionsPage.Model {
       }
 
       currentPage += 1
-      loadError = nil  // SIREN
+      loadError = nil
     } catch {
       guard !Task.isCancelled else {
         isLoadingNextPage = false
@@ -152,7 +152,7 @@ final class CollectionsPageModel: CollectionsPage.Model {
         return
       }
 
-      // SIREN: a failed refresh keeps the list, and its footer offers to try again
+      // A failed refresh keeps the list, and its footer offers to try again
       AppLogger.viewModel.error("Failed to fetch \(mode): \(error)")
       pageLoadFailed = true
       hasMorePages = true

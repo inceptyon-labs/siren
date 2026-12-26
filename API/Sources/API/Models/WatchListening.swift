@@ -1,6 +1,6 @@
 import Foundation
 
-// SIREN: whose listening is whose, for the Watch app and the iPhone app that sends it to the server
+// Whose listening is whose, for the Watch app and the iPhone app that sends it to the server
 
 public enum WatchListening {
   /// Whether the iPhone may save listening that came from the Watch for this sign-in. Versions that

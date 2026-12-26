@@ -42,7 +42,7 @@ extension WatchBook {
       id: id,
       podcastID: response["podcastID"] as? String,
       sessionID: response["sessionID"] as? String,
-      serverID: response["serverID"] as? String,  // SIREN
+      serverID: response["serverID"] as? String,
       title: title,
       authorName: response["authorName"] as? String,
       coverURL: coverURL,

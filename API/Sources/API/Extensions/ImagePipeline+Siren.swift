@@ -2,10 +2,9 @@ import Foundation
 import Nuke
 
 extension ImagePipeline {
-  // SIREN: Siren identifiers
   nonisolated private static let dataCache = try? DataCache(name: "com.inceptyon.siren.images")
 
-  // SIREN: custom headers go only to the server's own hosts (covers also come from Audible's CDN
+  // Custom headers go only to the server's own hosts (covers also come from Audible's CDN
   // and request servers, which must not see them)
   nonisolated static func siren(customHeaders: [String: String]?, hosts: Set<String>) -> ImagePipeline {
     ImagePipeline {

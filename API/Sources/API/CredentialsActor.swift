@@ -80,7 +80,7 @@ actor CredentialsActor {
           Audiobookshelf.shared.authentication.updateToken(server.id, token: fallback)
           return fallback
         }
-        // SIREN: keep the refresh token. A 401 or 403 can come from a proxy in front of the
+        // Keep the refresh token. A 401 or 403 can come from a proxy in front of the
         // server (an expired access policy), and wiping the sign-in then can't be undone. The
         // server shows as signed out, and refresh is tried again after the backoff set above.
         server.status = .authenticationError

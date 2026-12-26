@@ -99,7 +99,7 @@ final class PodcastCardModel: BookCard.Model {
   private func observeMediaProgress() {
     let episodeID = id
     progressObservation = Task { [weak self] in
-      for await _ in MediaProgress.observe(bookID: episodeID) {  // SIREN
+      for await _ in MediaProgress.observe(bookID: episodeID) {
         self?.cover.progress = MediaProgress.progress(for: episodeID)
       }
     }

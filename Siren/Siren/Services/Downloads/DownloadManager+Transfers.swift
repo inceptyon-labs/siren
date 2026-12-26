@@ -36,7 +36,7 @@ extension DownloadManager {
     guard let download = active, download.files[relativePath] != nil else { return }
     download.bytesWritten[relativePath] = bytesWritten
 
-    guard download.isForActiveProfile else { return }  // SIREN
+    guard download.isForActiveProfile else { return }
     guard Date().timeIntervalSince(lastProgressPublish) >= 0.1 else { return }
     lastProgressPublish = Date()
     downloadStates[download.itemID] = .downloading(progress: download.progress)
@@ -57,7 +57,7 @@ extension DownloadManager {
     download.bytesCompleted += DownloadStorage.diskSize(of: file.destination)
 
     guard download.files.isEmpty else {
-      guard download.isForActiveProfile else { return }  // SIREN
+      guard download.isForActiveProfile else { return }
       downloadStates[download.itemID] = .downloading(progress: download.progress)
       return
     }

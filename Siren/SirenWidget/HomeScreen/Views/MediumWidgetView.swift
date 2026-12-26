@@ -7,7 +7,6 @@ import WidgetKit
 struct MediumWidgetView: View {
   let entry: SirenWidgetEntry
   let playbackState: PlaybackState
-  // SIREN: Siren identifiers
   @AppStorage("timeRemainingAdjustsWithSpeed", store: UserDefaults(suiteName: "group.com.inceptyon.siren"))
   var timeRemainingAdjustsWithSpeed: Bool = true
 

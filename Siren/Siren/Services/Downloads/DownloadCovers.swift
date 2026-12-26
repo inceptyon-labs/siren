@@ -40,7 +40,7 @@ enum DownloadCovers {
       }
 
       guard let coverFile = URL(string: relativePath),
-        Audiobookshelf.shared.authentication.server?.id == serverID  // SIREN
+        Audiobookshelf.shared.authentication.server?.id == serverID
       else { return }
 
       if let book = try? LocalBook.fetch(bookID: itemID) {

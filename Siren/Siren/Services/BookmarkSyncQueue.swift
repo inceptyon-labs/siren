@@ -11,7 +11,7 @@ final class BookmarkSyncQueue {
 
   private init() {}
 
-  // SIREN: deletes that haven't reached the server, kept per sign-in so they can be retried and
+  // Deletes that haven't reached the server, kept per sign-in so they can be retried and
   // so the next pull doesn't bring the bookmark back
   private static let pendingDeletesKey = "siren.pendingBookmarkDeletes"
 
@@ -25,7 +25,7 @@ final class BookmarkSyncQueue {
     }
   }
 
-  // SIREN: a request can answer after a switch to another account. Nothing more is sent or saved then;
+  // A request can answer after a switch to another account. Nothing more is sent or saved then;
   // what's left waits until its own account is active again.
   private var activeServerID: String? { Audiobookshelf.shared.authentication.server?.id }
 
@@ -35,12 +35,12 @@ final class BookmarkSyncQueue {
       return
     }
 
-    let serverID = activeServerID  // SIREN
+    let serverID = activeServerID
     task = Task {
       defer { task = nil }
 
-      await retryPendingDeletes(for: serverID)  // SIREN
-      guard activeServerID == serverID else { return }  // SIREN
+      await retryPendingDeletes(for: serverID)
+      guard activeServerID == serverID else { return }
 
       do {
         var pendingBookmarks = try Bookmark.fetchAll()
@@ -54,7 +54,7 @@ final class BookmarkSyncQueue {
         AppLogger.player.info("Syncing \(pendingBookmarks.count) pending bookmark(s)")
 
         for bookmark in pendingBookmarks {
-          await sync(bookmark, for: serverID, retrying: true)  // SIREN
+          await sync(bookmark, for: serverID, retrying: true)
         }
 
         AppLogger.player.info("Bookmark sync completed")
@@ -66,8 +66,8 @@ final class BookmarkSyncQueue {
 
   /// Sends a bookmark. A retry may be an edit the server already has a copy of, so it updates
   /// first and creates only when the server has none.
-  private func sync(_ bookmark: Bookmark, for serverID: String?, retrying: Bool = false) async {  // SIREN
-    guard activeServerID == serverID else { return }  // SIREN
+  private func sync(_ bookmark: Bookmark, for serverID: String?, retrying: Bool = false) async {
+    guard activeServerID == serverID else { return }
     let bookID = bookmark.bookID
     let title = bookmark.title
     let time = bookmark.time
@@ -75,26 +75,26 @@ final class BookmarkSyncQueue {
     do {
       let createdBookmark: User.Bookmark
       if retrying {
-        createdBookmark = try await updateOrCreate(bookmark, for: serverID)  // SIREN
+        createdBookmark = try await updateOrCreate(bookmark, for: serverID)
       } else {
         createdBookmark = try await Audiobookshelf.shared.bookmarks.create(bookID: bookID, title: title, time: time)
       }
 
-      guard activeServerID == serverID else { return }  // SIREN
+      guard activeServerID == serverID else { return }
       bookmark.status = .synced
       bookmark.createdAt = Date(
         timeIntervalSince1970: TimeInterval(createdBookmark.createdAt / 1000)
       )
-      logFailedSave(to: AppLogger.player) { try bookmark.save() }  // SIREN
+      logFailedSave(to: AppLogger.player) { try bookmark.save() }
 
-      // SIREN: a bookmark's title is the person's own note, so no log line here has it
+      // A bookmark's title is the person's own note, so no log line here has it
       AppLogger.player.info("Successfully synced bookmark at \(time)s in \(bookID)")
     } catch {
-      guard activeServerID == serverID else { return }  // SIREN
+      guard activeServerID == serverID else { return }
       bookmark.status = .failed
       try? bookmark.save()
 
-      AppLogger.player.error("Failed to sync bookmark at \(time)s in \(bookID): \(error)")  // SIREN
+      AppLogger.player.error("Failed to sync bookmark at \(time)s in \(bookID): \(error)")
     }
   }
 
@@ -113,9 +113,9 @@ final class BookmarkSyncQueue {
 
     try bookmark.save()
 
-    let serverID = activeServerID  // SIREN
+    let serverID = activeServerID
     Task { @MainActor in
-      await sync(bookmark, for: serverID)  // SIREN
+      await sync(bookmark, for: serverID)
     }
 
     return bookmark
@@ -133,9 +133,9 @@ final class BookmarkSyncQueue {
     bookmark.status = .pending
     try bookmark.save()
 
-    let serverID = activeServerID  // SIREN
+    let serverID = activeServerID
     Task { @MainActor in
-      guard activeServerID == serverID else { return }  // SIREN
+      guard activeServerID == serverID else { return }
       do {
         let apiBookmark = User.Bookmark(
           bookID: bookID,
@@ -147,9 +147,9 @@ final class BookmarkSyncQueue {
         _ = try await Audiobookshelf.shared.bookmarks.update(bookmark: apiBookmark)
 
         bookmark.status = .synced
-        logFailedSave(to: AppLogger.player) { try bookmark.save() }  // SIREN
+        logFailedSave(to: AppLogger.player) { try bookmark.save() }
 
-        AppLogger.player.info("Successfully updated bookmark at \(time)s in \(bookID)")  // SIREN
+        AppLogger.player.info("Successfully updated bookmark at \(time)s in \(bookID)")
       } catch {
         bookmark.status = .failed
         try? bookmark.save()
@@ -167,21 +167,21 @@ final class BookmarkSyncQueue {
     try bookmark.delete()
     pendingDeletes.insert(key)
 
-    let serverID = activeServerID  // SIREN
+    let serverID = activeServerID
     Task { @MainActor in
-      guard activeServerID == serverID else { return }  // SIREN
+      guard activeServerID == serverID else { return }
       do {
         try await Audiobookshelf.shared.bookmarks.delete(bookID: bookID, time: time)
-        guard activeServerID == serverID else { return }  // SIREN
+        guard activeServerID == serverID else { return }
         pendingDeletes.remove(key)
-        AppLogger.player.info("Successfully deleted bookmark from server at \(time)s in \(bookID)")  // SIREN
+        AppLogger.player.info("Successfully deleted bookmark from server at \(time)s in \(bookID)")
       } catch {
         AppLogger.player.error("Failed to delete bookmark from server, will retry: \(error)")
       }
     }
   }
 
-  private func updateOrCreate(_ bookmark: Bookmark, for serverID: String?) async throws -> User.Bookmark {  // SIREN
+  private func updateOrCreate(_ bookmark: Bookmark, for serverID: String?) async throws -> User.Bookmark {
     let apiBookmark = User.Bookmark(
       bookID: bookmark.bookID,
       time: Double(bookmark.time),
@@ -191,7 +191,7 @@ final class BookmarkSyncQueue {
     do {
       return try await Audiobookshelf.shared.bookmarks.update(bookmark: apiBookmark)
     } catch NetworkError.httpError(let statusCode, _) where statusCode == 404 {
-      guard activeServerID == serverID else { throw CancellationError() }  // SIREN
+      guard activeServerID == serverID else { throw CancellationError() }
       return try await Audiobookshelf.shared.bookmarks.create(
         bookID: bookmark.bookID,
         title: bookmark.title,
@@ -200,9 +200,9 @@ final class BookmarkSyncQueue {
     }
   }
 
-  private func retryPendingDeletes(for serverID: String?) async {  // SIREN
+  private func retryPendingDeletes(for serverID: String?) async {
     for key in pendingDeletes {
-      guard activeServerID == serverID else { return }  // SIREN
+      guard activeServerID == serverID else { return }
       let parts = key.split(separator: "|", maxSplits: 1)
       guard parts.count == 2, let time = Int(parts[1]) else {
         pendingDeletes.remove(key)
@@ -210,10 +210,10 @@ final class BookmarkSyncQueue {
       }
       do {
         try await Audiobookshelf.shared.bookmarks.delete(bookID: String(parts[0]), time: time)
-        guard activeServerID == serverID else { return }  // SIREN
+        guard activeServerID == serverID else { return }
         pendingDeletes.remove(key)
       } catch NetworkError.httpError(let statusCode, _) where statusCode == 404 {
-        guard activeServerID == serverID else { return }  // SIREN
+        guard activeServerID == serverID else { return }
         pendingDeletes.remove(key)  // already gone on the server
       } catch {
         AppLogger.player.error("Failed to delete bookmark from server: \(error)")

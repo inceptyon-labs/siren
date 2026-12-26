@@ -55,7 +55,7 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
           }
         }
 
-        logFailedSave(to: AppLogger.general) { try context.save() }  // SIREN
+        logFailedSave(to: AppLogger.general) { try context.save() }
       }
 
       try? await Task.sleep(for: .seconds(0.5))
@@ -75,11 +75,11 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
   }
 
   override func onRemoveDownload(bookID: String, serverID: String) {
-    guard !SirenProfiles.shared.isLockedAway(serverID) else { return }  // SIREN: Face ID profiles
+    guard !SirenProfiles.shared.isLockedAway(serverID) else { return }
     if serverID == Audiobookshelf.shared.authentication.server?.id {
       DownloadManager.shared.deleteDownload(for: bookID)
     } else {
-      // SIREN: the same safe folder names the downloads were saved under
+      // The same safe folder names the downloads were saved under
       try? FileManager.default.removeItem(at: DownloadStorage.audiobookDirectory(serverID: serverID, bookID: bookID))
       try? FileManager.default.removeItem(at: DownloadStorage.ebookDirectory(serverID: serverID, bookID: bookID))
 
@@ -87,7 +87,7 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
         let predicate = #Predicate<LocalBook> { $0.bookID == bookID }
         if let book = try? context.fetch(FetchDescriptor<LocalBook>(predicate: predicate)).first {
           context.delete(book)
-          logFailedSave(to: AppLogger.general) { try context.save() }  // SIREN
+          logFailedSave(to: AppLogger.general) { try context.save() }
         }
       }
     }
@@ -129,7 +129,7 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
   ) {
     guard
       let appGroupURL = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"  // SIREN: Siren identifiers
+        forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"
       )
     else {
       return (0, 0, 0, 0, 0, 0, 0)
@@ -199,7 +199,7 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
     let servers = Audiobookshelf.shared.authentication.servers
     guard
       let appGroupURL = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"  // SIREN: Siren identifiers
+        forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"
       )
     else { return [] }
 
@@ -209,7 +209,7 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
 
     var result: [StoragePreferencesView.ServerDownloads] = []
 
-    // SIREN: a profile that asks for Face ID keeps its downloads out of this list
+    // A profile that asks for Face ID keeps its downloads out of this list
     for server in sortedServers where !SirenProfiles.shared.isLockedAway(server.id) {
       let serverDir = appGroupURL.appendingPathComponent(server.id)
       let context = try? ModelContextProvider.shared.context(for: server.id)

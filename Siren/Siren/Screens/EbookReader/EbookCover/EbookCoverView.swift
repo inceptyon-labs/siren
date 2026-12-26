@@ -96,14 +96,14 @@ struct EbookCoverView: View {
     .ignoresSafeArea()
     .contentShape(.rect)
     .onTapGesture(perform: toggleControls)
-    .accessibilityElement(children: .ignore)  // SIREN
-    .accessibilityLabel(model.title ?? "Book cover")  // SIREN
-    .accessibilityHint(showsControls ? "Hides the buttons" : "Shows the buttons")  // SIREN
-    .accessibilityAddTraits(.isButton)  // SIREN
-    .accessibilityAction { toggleControls() }  // SIREN
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(model.title ?? "Book cover")
+    .accessibilityHint(showsControls ? "Hides the buttons" : "Shows the buttons")
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction { toggleControls() }
   }
 
-  private func toggleControls() {  // SIREN
+  private func toggleControls() {
     withAnimation(.easeInOut(duration: 0.2)) { showsControls.toggle() }
   }
 

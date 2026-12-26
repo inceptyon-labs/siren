@@ -23,7 +23,7 @@ enum WatchDirectSession {
   static func start(for book: WatchBook, forDownload: Bool, serverID: String?) async -> WatchBook? {
     let audiobookshelf = Audiobookshelf.shared
     guard let server = audiobookshelf.authentication.server,
-      WatchListening.belongs(serverID, to: server.id)  // SIREN
+      WatchListening.belongs(serverID, to: server.id)
     else { return nil }
 
     AppLogger.watchConnectivity.info("Starting direct session for \(book.id), forDownload=\(forDownload)")
@@ -47,7 +47,7 @@ enum WatchDirectSession {
         id: book.id,
         podcastID: book.podcastID,
         sessionID: source.sessionID,
-        serverID: server.id,  // SIREN
+        serverID: server.id,
         title: details.title,
         authorName: details.authorName,
         coverURL: details.coverURL?.appending(queryItems: [URLQueryItem(name: "width", value: "200")]),

@@ -19,7 +19,7 @@ final class ActiveDownload {
   let podcastID: String?
   let priority: Float
   let totalBytes: Int64
-  let serverID: String?  // SIREN: the profile it's for, which may no longer be the active one
+  let serverID: String?  // the profile it's for, which may no longer be the active one
   var files: [String: DownloadFile]
   var bytesWritten: [String: Int64] = [:]
   var bytesCompleted: Int64
@@ -40,10 +40,9 @@ final class ActiveDownload {
     self.files = files
     self.bytesCompleted = bytesCompleted
     self.totalBytes = totalBytes
-    self.serverID = files.keys.first?.split(separator: "/").first.map(String.init)  // SIREN
+    self.serverID = files.keys.first?.split(separator: "/").first.map(String.init)
   }
 
-  // SIREN
   var isForActiveProfile: Bool { serverID == Audiobookshelf.shared.authentication.server?.id }
 
   var progress: Double {

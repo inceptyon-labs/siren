@@ -47,7 +47,7 @@ public final class NetworkDiscoveryService: @unchecked Sendable {
   }
 
   private func getNetworkRanges() async -> [[String]] {
-    // SIREN: scan the device's own networks first, not only four fixed subnets
+    // Scan the device's own networks first, not only four fixed subnets
     var seen = Set<String>()
     let bases = (LocalSubnet.prefixes() + ["192.168.1", "192.168.0", "10.0.0", "10.0.1"])
       .filter { seen.insert($0).inserted }

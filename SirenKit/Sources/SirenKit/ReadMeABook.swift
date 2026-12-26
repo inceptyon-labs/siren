@@ -340,7 +340,7 @@ public struct ReadMeABook: Sendable {
     if !query.isEmpty { url.append(queryItems: query) }
     var request = URLRequest(url: url, timeoutInterval: 30)
     request.httpMethod = method
-    for (key, value) in account.headers {  // SIREN: a proxy's headers, before ReadMeABook's own
+    for (key, value) in account.headers {  // a proxy's headers, before ReadMeABook's own
       request.setValue(value, forHTTPHeaderField: key)
     }
     if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }

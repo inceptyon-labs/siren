@@ -1,6 +1,6 @@
 import API
 import Foundation
-import Logging  // SIREN
+import Logging
 import Models
 
 final class LibraryPageModel: LibraryPage.Model {
@@ -91,7 +91,7 @@ final class LibraryPageModel: LibraryPage.Model {
 
     self.search = SearchViewModel()
 
-    self.actions = Self.collectionActions.union([.playAll, .downloadAll])  // SIREN
+    self.actions = Self.collectionActions.union([.playAll, .downloadAll])
   }
 
   private static var collectionActions: LibraryPage.Model.Actions {
@@ -120,7 +120,7 @@ final class LibraryPageModel: LibraryPage.Model {
     isLoadingNextPage = false
     currentPage = 0
     hasMorePages = true
-    // SIREN: the list stays on screen until its first page is back
+    // The list stays on screen until its first page is back
 
     if isRoot {
       await filters?.refresh()
@@ -129,7 +129,7 @@ final class LibraryPageModel: LibraryPage.Model {
     await loadBooks()
   }
 
-  // SIREN: for another sort or filter, which the old list doesn't match
+  // For another sort or filter, which the old list doesn't match
   private func reload() async {
     fetched.removeAll()
     items.removeAll()
@@ -152,7 +152,7 @@ final class LibraryPageModel: LibraryPage.Model {
     }
 
     Task {
-      await reload()  // SIREN
+      await reload()
     }
   }
 
@@ -189,7 +189,7 @@ final class LibraryPageModel: LibraryPage.Model {
   func onCollapseSeriesToggled() {
     exitSelection()
     Task {
-      await reload()  // SIREN
+      await reload()
     }
   }
 
@@ -264,24 +264,24 @@ final class LibraryPageModel: LibraryPage.Model {
   func onResetAllProgressTapped() {
     if isSelecting {
       guard !selectedIDs.isEmpty else { return }
-      apply(.reset, to: selectedBooks)  // SIREN
+      apply(.reset, to: selectedBooks)
       exitSelection()
     } else {
-      apply(.reset, to: allBooks)  // SIREN
+      apply(.reset, to: allBooks)
     }
   }
 
   func onMarkAllFinishedTapped() {
     if isSelecting {
       guard !selectedIDs.isEmpty else { return }
-      apply(.finish, to: selectedBooks)  // SIREN
+      apply(.finish, to: selectedBooks)
       exitSelection()
     } else {
-      apply(.finish, to: allBooks)  // SIREN
+      apply(.finish, to: allBooks)
     }
   }
 
-  // SIREN: one message for the whole list, and the menu then follows the progress the books really have
+  // One message for the whole list, and the menu then follows the progress the books really have
   private func apply(_ change: SirenProgressChange, to books: [BookCard.Model]) {
     Task {
       await change.apply(to: books.compactMap(\.contextMenu))
@@ -332,7 +332,7 @@ final class LibraryPageModel: LibraryPage.Model {
 
   private func updateActions() {
     guard case .series = filter else { return }
-    var updatedActions = actions.intersection([.addToPlaylist, .addToCollection, .playAll, .downloadAll])  // SIREN
+    var updatedActions = actions.intersection([.addToPlaylist, .addToCollection, .playAll, .downloadAll])
     for case let .book(model) in items {
       let progress = MediaProgress.progress(for: model.id)
       if progress > 0 {
@@ -356,7 +356,7 @@ final class LibraryPageModel: LibraryPage.Model {
     filter = resolved
 
     Task {
-      await reload()  // SIREN
+      await reload()
     }
   }
 
@@ -417,14 +417,14 @@ final class LibraryPageModel: LibraryPage.Model {
       }
 
       currentPage += 1
-      loadError = nil  // SIREN
+      loadError = nil
 
       totalCount = response.total
       hasMorePages = (currentPage * itemsPerPage) < response.total
     } catch {
       guard generation == loadGeneration else { return }
 
-      // SIREN: a failed refresh keeps the list, and a canceled one isn't a failure
+      // A failed refresh keeps the list, and a canceled one isn't a failure
       if !Task.isCancelled {
         AppLogger.viewModel.error("Failed to fetch books: \(error)")
         pageLoadFailed = true

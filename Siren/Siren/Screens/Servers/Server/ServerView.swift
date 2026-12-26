@@ -88,7 +88,7 @@ struct ServerView: View {
     }
     .scrollContentBackground(.hidden)
     .background(theme.colors.background.page.ignoresSafeArea())
-    .navigationTitle("Audiobookshelf")  // SIREN: says which server
+    .navigationTitle("Audiobookshelf")  // says which server
     .alert("Scan Local Network", isPresented: $model.showDiscoveryPortAlert) {
       TextField("Discovery Port", text: $model.discoveryPort)
         .keyboardType(.numberPad)
@@ -103,7 +103,7 @@ struct ServerView: View {
       Text("Enter the port number to scan for Audiobookshelf servers on your local network.")
     }
     .onAppear(perform: model.onAppear)
-    .sirenGrownUpsOnly()  // SIREN: kids profile
+    .sirenGrownUpsOnly()
   }
 
   @ViewBuilder
@@ -244,7 +244,7 @@ struct ServerView: View {
         }
         Button("Cancel", role: .cancel) {}
       } message: {
-        // SIREN: say what goes
+        // Say what goes
         Text(
           "Logging out removes this sign-in from this device, with its downloads and any listening that hasn't reached the server yet. Siren tries to send that first."
         )
@@ -323,7 +323,7 @@ extension ServerView {
     var connectionSharingModel: ConnectionSharingPage.Model?
 
     /// The profile this screen shows, nil while adding one.
-    var profileID: String? { nil }  // SIREN: Face ID for locked profiles
+    var profileID: String? { nil }
 
     var isTypingScheme: Bool {
       let lowercased = serverURL.lowercased()

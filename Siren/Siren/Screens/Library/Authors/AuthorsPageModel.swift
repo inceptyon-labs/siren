@@ -33,7 +33,7 @@ final class AuthorsPageModel: AuthorsPage.Model {
     isLoadingNextPage = false
     currentPage = 0
     hasMorePages = true
-    // SIREN: the list stays on screen until its first page is back
+    // The list stays on screen until its first page is back
     await loadAuthors()
   }
 
@@ -63,11 +63,11 @@ final class AuthorsPageModel: AuthorsPage.Model {
         .map { AuthorCardModel(author: $0) }
         .filter { $0.bookCount > 0 }
 
-      if currentPage == 0 { allAuthors.removeAll() }  // SIREN
+      if currentPage == 0 { allAuthors.removeAll() }
       allAuthors.append(contentsOf: authorCards)
       sections = buildSections(from: allAuthors)
       currentPage += 1
-      loadError = nil  // SIREN
+      loadError = nil
 
       totalCount = response.total
       hasMorePages = (currentPage * itemsPerPage) < response.total
@@ -81,7 +81,7 @@ final class AuthorsPageModel: AuthorsPage.Model {
 
       AppLogger.viewModel.error("Failed to fetch authors: \(error)")
       pageLoadFailed = true
-      if allAuthors.isEmpty { loadError = error.localizedDescription }  // SIREN: a failed refresh keeps the list
+      if allAuthors.isEmpty { loadError = error.localizedDescription }  // a failed refresh keeps the list
     }
 
     isLoadingNextPage = false
@@ -107,7 +107,7 @@ final class AuthorsPageModel: AuthorsPage.Model {
       preferences.authorsSortAscending = true
     }
     Task {
-      // SIREN: the old list doesn't match the new sort
+      // The old list doesn't match the new sort
       allAuthors.removeAll()
       sections = []
       await refresh()

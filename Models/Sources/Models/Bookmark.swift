@@ -86,7 +86,7 @@ extension Bookmark {
   public func save() throws {
     let context = ModelContextProvider.shared.context
 
-    // SIREN: a bookmark of the account that was active before a switch stays with that account
+    // A bookmark of the account that was active before a switch stays with that account
     if let modelContext, modelContext !== context { return try modelContext.save() }
 
     if let existingBookmark = try Bookmark.fetch(bookID: self.bookID, time: self.time) {
@@ -96,13 +96,13 @@ extension Bookmark {
       context.insert(self)
     }
 
-    try context.save()  // SIREN
+    try context.save()
   }
 
   public func delete() throws {
-    let context = modelContext ?? ModelContextProvider.shared.context  // SIREN: see save()
+    let context = modelContext ?? ModelContextProvider.shared.context  // see save()
     context.delete(self)
-    try context.save()  // SIREN
+    try context.save()
   }
 
   /// Takes in the server's bookmarks. A local one with a change not sent yet keeps it, and one
@@ -110,7 +110,7 @@ extension Bookmark {
   public static func syncFromAPI(userData: User, deleted: Set<String> = []) throws {
     let context = ModelContextProvider.shared.context
 
-    // SIREN: read once; a fetch for each of the server's bookmarks blocks the main thread
+    // Read once; a fetch for each of the server's bookmarks blocks the main thread
     var saved = Dictionary(
       try Bookmark.fetchAll().map { (pendingKey(bookID: $0.bookID, time: $0.time), $0) },
       uniquingKeysWith: { first, _ in first }
@@ -118,19 +118,19 @@ extension Bookmark {
 
     for apiBookmark in userData.bookmarks {
       let remote = Bookmark(from: apiBookmark)
-      let key = pendingKey(bookID: remote.bookID, time: remote.time)  // SIREN
+      let key = pendingKey(bookID: remote.bookID, time: remote.time)
 
-      if let local = saved[key] {  // SIREN
-        // SIREN: a pending or failed edit is the newer copy
+      if let local = saved[key] {
+        // A pending or failed edit is the newer copy
         guard local.status == .synced else { continue }
         local.title = remote.title
         local.createdAt = remote.createdAt
-      } else if !deleted.contains(key) {  // SIREN
+      } else if !deleted.contains(key) {
         context.insert(remote)
-        saved[key] = remote  // SIREN
+        saved[key] = remote
       }
     }
 
-    try context.save()  // SIREN
+    try context.save()
   }
 }

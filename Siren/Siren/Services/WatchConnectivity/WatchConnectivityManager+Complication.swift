@@ -31,7 +31,7 @@ extension WatchConnectivityManager {
     userInfo["playbackRate"] = context["playbackRate"]
     userInfo["progress"] = context["progress"]
     userInfo["progressUpdatedAt"] = context["progressUpdatedAt"]
-    userInfo["serverID"] = contextServerID  // SIREN
+    userInfo["serverID"] = contextServerID
     session.transferCurrentComplicationUserInfo(userInfo)
 
     if let nowPlaying = context["nowPlaying"] as? [String: Any],

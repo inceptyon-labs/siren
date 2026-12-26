@@ -25,7 +25,6 @@ struct LatestView: View {
       ProgressView("Loading...")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else if model.episodes.isEmpty, let error = model.loadError {
-      // SIREN
       SirenLoadError(title: "Couldn't Load Episodes", message: error) {
         Task { await model.refresh() }
       }
@@ -208,7 +207,7 @@ extension LatestView {
   @Observable
   class Model: ObservableObject {
     var isLoading: Bool
-    var loadError: String?  // SIREN: why there is nothing to show
+    var loadError: String?  // why there is nothing to show
     var episodes: [Episode]
     var currentEpisodeID: String?
     var isPlaying: Bool

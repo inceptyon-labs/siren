@@ -11,7 +11,7 @@ import UIKit
 final class DownloadManager: NSObject, ObservableObject {
   static let shared = DownloadManager()
 
-  nonisolated static let sessionIdentifier = "com.inceptyon.siren.download"  // SIREN: Siren identifiers
+  nonisolated static let sessionIdentifier = "com.inceptyon.siren.download"
 
   enum DownloadState: Equatable {
     case notDownloaded
@@ -156,7 +156,7 @@ final class DownloadManager: NSObject, ObservableObject {
   func updateDownloadStates() {
     guard Audiobookshelf.shared.libraries.current != nil else { return }
 
-    // SIREN: reads each table once and publishes once, only when something changed
+    // Reads each table once and publishes once, only when something changed
     let queued = Set(((try? DownloadRequest.fetchAll()) ?? []).filter { !$0.hasFailed }.map(\.itemID))
     let books = ((try? LocalBook.fetchAll()) ?? []).map { ($0.bookID, $0.isDownloaded) }
     let episodes = ((try? LocalEpisode.fetchAll()) ?? []).map { ($0.episodeID, $0.isDownloaded) }
@@ -174,7 +174,7 @@ final class DownloadManager: NSObject, ObservableObject {
     if states != downloadStates { downloadStates = states }
   }
 
-  // SIREN: downloads belong to one profile, but item ids are the same for every profile on a server
+  // Downloads belong to one profile, but item ids are the same for every profile on a server
   func reloadStatesAfterSwitch() {
     downloadStates = [:]
     updateDownloadStates()
@@ -182,7 +182,7 @@ final class DownloadManager: NSObject, ObservableObject {
   }
 
   func isDownloading(for bookID: String) -> Bool {
-    active?.itemID == bookID && active?.isForActiveProfile == true  // SIREN
+    active?.itemID == bookID && active?.isForActiveProfile == true
   }
 
   func startDownload(_ book: Book, kind: DownloadRequest.Kind = .book) {
@@ -255,7 +255,7 @@ final class DownloadManager: NSObject, ObservableObject {
   ) {
     if kind == .episode, podcastID == nil { return }
 
-    // SIREN: an id that isn't a plain name (a slash, `..`) can only come from a broken or hostile
+    // An id that isn't a plain name (a slash, `..`) can only come from a broken or hostile
     // server; its files would never land where the app looks for them.
     guard itemID.isSafePathComponent, podcastID?.isSafePathComponent ?? true else {
       AppLogger.download.error("Refusing download with an unusable item id")
@@ -267,10 +267,10 @@ final class DownloadManager: NSObject, ObservableObject {
     if let existing = try? DownloadRequest.fetch(itemID: itemID), existing.kind != kind {
       kind = .book
       existing.kind = .book
-      logFailedSave(to: AppLogger.download) { try existing.save() }  // SIREN
+      logFailedSave(to: AppLogger.download) { try existing.save() }
     }
 
-    guard !isDownloading(for: itemID) else { return }  // SIREN: another profile's download doesn't count
+    guard !isDownloading(for: itemID) else { return }  // another profile's download doesn't count
 
     if kind != .ebook, downloadStates[itemID] == .downloaded {
       DownloadRecords.reapRequestIfSatisfied(for: itemID)
@@ -285,7 +285,7 @@ final class DownloadManager: NSObject, ObservableObject {
 
     AppLogger.download.info("Queueing \(kind.rawValue) download for book: \(itemID)")
 
-    let newRequest = DownloadRequest(  // SIREN: named, so a failed save is logged
+    let newRequest = DownloadRequest(
       itemID: itemID,
       kind: kind,
       podcastID: podcastID,
@@ -324,7 +324,7 @@ final class DownloadManager: NSObject, ObservableObject {
     isPreparing = true
     downloadStates[itemID] = .downloading(progress: 0)
 
-    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
+    let serverID = Audiobookshelf.shared.authentication.server?.id
     Task {
       do {
         let started = try await prepare(itemID: itemID, kind: kind, podcastID: podcastID)
@@ -333,7 +333,7 @@ final class DownloadManager: NSObject, ObservableObject {
         }
       } catch {
         isPreparing = false
-        // SIREN: the profile changed meanwhile, so its request waits until it's back
+        // The profile changed meanwhile, so its request waits until it's back
         guard Audiobookshelf.shared.authentication.server?.id == serverID else { return startNextIfIdle() }
         AppLogger.download.error("Download failed for \(itemID): \(error.localizedDescription)")
         fail(itemID: itemID, error: error)
@@ -346,7 +346,7 @@ final class DownloadManager: NSObject, ObservableObject {
     kind: DownloadRequest.Kind,
     podcastID: String?
   ) async throws -> Bool {
-    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
+    let serverID = Audiobookshelf.shared.authentication.server?.id
     let plan: (files: [DownloadFile], totalBytes: Int64)
     switch kind {
     case .book, .ebook:
@@ -361,7 +361,7 @@ final class DownloadManager: NSObject, ObservableObject {
       Toast(error: "Storage limit reached").show()
       throw CancellationError()
     }
-    try DownloadPlanner.checkActiveProfile(is: serverID)  // SIREN
+    try DownloadPlanner.checkActiveProfile(is: serverID)
 
     let request = try? DownloadRequest.fetch(itemID: itemID)
 
@@ -424,7 +424,7 @@ final class DownloadManager: NSObject, ObservableObject {
   }
 
   func finish(itemID: String, kind: DownloadRequest.Kind) {
-    // SIREN: the files of a profile that's no longer active are picked up when it's back
+    // The files of a profile that's no longer active are picked up when it's back
     let isForActiveProfile = active?.isForActiveProfile ?? true
     active = nil
     guard isForActiveProfile else {
@@ -455,14 +455,14 @@ final class DownloadManager: NSObject, ObservableObject {
 
   func fail(itemID: String, error: Error) {
     cancelActiveTasks(for: itemID)
-    let isForActiveProfile = active?.isForActiveProfile ?? true  // SIREN
+    let isForActiveProfile = active?.isForActiveProfile ?? true
     active = nil
 
     let isOffline = !NetworkMonitor.shared.isConnected
     let wasCancelled = (error as? URLError)?.code == .cancelled || error is CancellationError
 
     if !isOffline {
-      if isForActiveProfile, let request = try? DownloadRequest.fetch(itemID: itemID) {  // SIREN
+      if isForActiveProfile, let request = try? DownloadRequest.fetch(itemID: itemID) {
         request.failureCount += 1
         try? request.save()
       }

@@ -49,7 +49,7 @@ public final class LocalBook {
 
     guard
       let appGroupURL = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"  // SIREN: Siren identifiers
+        forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"
       )
     else {
       return nil
@@ -65,7 +65,7 @@ public final class LocalBook {
 
     guard
       let appGroupURL = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"  // SIREN: Siren identifiers
+        forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"
       )
     else {
       return nil
@@ -164,13 +164,13 @@ extension LocalBook {
     let context = ModelContextProvider.shared.context
 
     guard modelContext == nil else {
-      try context.save()  // SIREN
+      try context.save()
       return
     }
 
     guard let existingItem = try LocalBook.fetch(bookID: bookID) else {
       context.insert(self)
-      try context.save()  // SIREN
+      try context.save()
       return
     }
 
@@ -221,13 +221,13 @@ extension LocalBook {
       context.delete(self)
     }
 
-    try context.save()  // SIREN
+    try context.save()
   }
 
   public func delete() throws {
     let context = ModelContextProvider.shared.context
     context.delete(self)
-    try context.save()  // SIREN
+    try context.save()
   }
 
   public static func updateDisplayOrders(_ bookIDsInOrder: [String]) throws {
@@ -237,7 +237,7 @@ extension LocalBook {
         book.displayOrder = index
       }
     }
-    try context.save()  // SIREN
+    try context.save()
   }
 
   public var orderedChapters: [Chapter] {

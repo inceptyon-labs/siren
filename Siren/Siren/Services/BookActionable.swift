@@ -12,14 +12,14 @@ public protocol BookActionable {
 @MainActor
 extension BookActionable {
   public func markAsFinished() async throws {
-    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
-    // SIREN: the server still gets the mark if the save fails
+    let serverID = Audiobookshelf.shared.authentication.server?.id
+    // The server still gets the mark if the save fails
     logFailedSave(to: AppLogger.general) { try MediaProgress.markAsFinished(for: bookID) }
 
     try await Audiobookshelf.shared.progress.markAsFinished(bookID: bookID)
 
     if UserPreferences.shared.removeDownloadOnCompletion,
-      Audiobookshelf.shared.authentication.server?.id == serverID  // SIREN: not another account's download
+      Audiobookshelf.shared.authentication.server?.id == serverID  // not another account's download
     {
       if DownloadManager.shared.downloadStates[bookID] == .downloaded, PlayerManager.shared.current?.id != bookID {
         removeDownload()

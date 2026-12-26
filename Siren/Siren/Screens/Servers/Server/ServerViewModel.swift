@@ -15,7 +15,7 @@ final class ServerViewModel: ServerView.Model {
   private var server: Server?
   private var pendingConnectionID: String?
 
-  override var profileID: String? { server?.id }  // SIREN: Face ID for locked profiles
+  override var profileID: String? { server?.id }
 
   private final class NewServerAuthViewModel: AuthenticationView.Model {
     weak var parent: ServerViewModel?
@@ -458,7 +458,7 @@ final class ServerViewModel: ServerView.Model {
   }
 
   private func logOut(_ serverID: String) async {
-    // SIREN: send this sign-in's listening before its database goes, and end it on the server
+    // Send this sign-in's listening before its database goes, and end it on the server
     if audiobookshelf.authentication.server?.id == serverID {
       (playerManager.current as? BookPlayerModel)?.stopPlayer()
       try? await SessionManager.shared.closeSession()
@@ -471,7 +471,7 @@ final class ServerViewModel: ServerView.Model {
 
     audiobookshelf.logout(serverID: serverID)
     WatchConnectivityManager.shared.updateContext()
-    AudiobookIndexer.populate()  // SIREN: drop this sign-in's books from Spotlight and Siri
+    AudiobookIndexer.populate()  // drop this sign-in's books from Spotlight and Siri
     server = nil
 
     let newAuthModel = NewServerAuthViewModel(parent: self)
@@ -485,7 +485,7 @@ final class ServerViewModel: ServerView.Model {
     selectedLibrary = nil
 
     if let appGroupURL = FileManager.default.containerURL(
-      forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"  // SIREN: Siren identifiers
+      forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"
     ) {
       let serverDirectory = appGroupURL.appendingPathComponent(serverID)
 

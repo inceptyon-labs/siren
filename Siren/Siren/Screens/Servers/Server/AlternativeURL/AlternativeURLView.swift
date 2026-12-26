@@ -1,4 +1,4 @@
-import API  // SIREN
+import API
 import Combine
 import SwiftUI
 
@@ -19,7 +19,7 @@ struct AlternativeURLView: View {
           if !model.url.isEmpty {
             Button(action: model.onClearURL) {
               Image(systemName: "xmark.circle.fill")
-                .accessibilityLabel("Clear URL")  // SIREN
+                .accessibilityLabel("Clear URL")
                 .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
@@ -36,7 +36,7 @@ struct AlternativeURLView: View {
       }
       .listRowBackground(theme.colors.background.card)
 
-      if let server = model.savedServer, !model.hasUnsavedChanges {  // SIREN
+      if let server = model.savedServer, !model.hasUnsavedChanges {
         SirenAddressChoice(server: server)
           .listRowBackground(theme.colors.background.card)
       }
@@ -71,7 +71,7 @@ extension AlternativeURLView {
     var savedURL: String
     var isValidating: Bool
     var error: String?
-    var savedServer: Server?  // SIREN
+    var savedServer: Server?
 
     var hasUnsavedChanges: Bool {
       url.trimmingCharacters(in: .whitespacesAndNewlines) != savedURL

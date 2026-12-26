@@ -5,7 +5,7 @@ struct WatchBook: Codable, Identifiable {
   let podcastID: String?
   let sessionID: String?
   /// The sign-in the session or the download was made with.
-  var serverID: String?  // SIREN
+  var serverID: String?
   let title: String
   let authorName: String?
   var coverURL: URL?
@@ -50,7 +50,7 @@ struct WatchBook: Codable, Identifiable {
     id: String,
     podcastID: String? = nil,
     sessionID: String? = nil,
-    serverID: String? = nil,  // SIREN
+    serverID: String? = nil,
     title: String,
     authorName: String?,
     coverURL: URL?,
@@ -62,7 +62,7 @@ struct WatchBook: Codable, Identifiable {
     self.id = id
     self.podcastID = podcastID
     self.sessionID = sessionID
-    self.serverID = serverID  // SIREN
+    self.serverID = serverID
     self.title = title
     self.authorName = authorName
     self.coverURL = coverURL
@@ -83,7 +83,7 @@ struct WatchBook: Codable, Identifiable {
     self.id = id
     self.podcastID = dictionary["podcastID"] as? String
     self.sessionID = nil
-    self.serverID = nil  // SIREN
+    self.serverID = nil
     self.title = title
     self.authorName = dictionary["author"] as? String
     self.coverURL = (dictionary["coverURL"] as? String).flatMap { URL(string: $0) }

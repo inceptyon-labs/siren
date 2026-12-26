@@ -1,6 +1,6 @@
 import Foundation
 
-// SIREN: lets SirenKit call Audiobookshelf endpoints that upstream has no service for. Requests
+// Lets SirenKit call Audiobookshelf endpoints that this package has no service for. Requests
 // go through the signed-in server's NetworkService, so they get its custom headers, token
 // refresh and alternative URL.
 extension Audiobookshelf {

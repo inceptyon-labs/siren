@@ -1,6 +1,6 @@
 import API
 import Foundation
-import Logging  // SIREN
+import Logging
 import Models
 
 final class BookCardContextMenuModel: BookCardContextMenu.Model {
@@ -253,14 +253,14 @@ final class BookCardContextMenuModel: BookCardContextMenu.Model {
   }
 
   override func onMarkAsFinishedTapped() {
-    Task { await SirenProgressChange.finish.apply(to: [self]) }  // SIREN
+    Task { await SirenProgressChange.finish.apply(to: [self]) }
   }
 
   override func onResetProgressTapped() {
-    Task { await SirenProgressChange.reset.apply(to: [self]) }  // SIREN
+    Task { await SirenProgressChange.reset.apply(to: [self]) }
   }
 
-  // SIREN: returns false if the request failed
+  // Returns false if the request failed
   override func apply(_ change: SirenProgressChange) async -> Bool {
     let book: any BookActionable =
       switch item {
@@ -312,7 +312,6 @@ final class BookCardContextMenuModel: BookCardContextMenu.Model {
     else { return }
 
     Task {
-      // SIREN
       do {
         try await Audiobookshelf.shared.progress.removeFromContinueListening(id)
         onRemoveFromContinueListening()

@@ -21,7 +21,7 @@ enum WatchPayload {
       customHeaders: server.customHeaders,
       alternativeURL: server.alternativeURL,
       isUsingAlternativeURL: server.isUsingAlternativeURL,
-      allowsHTTPFallback: server.allowsHTTPFallback  // SIREN
+      allowsHTTPFallback: server.allowsHTTPFallback
     )
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys

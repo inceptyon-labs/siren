@@ -8,21 +8,21 @@ public final class SessionService {
   public enum SessionType {
     case player
     case watch
-    case tv  // SIREN: the Apple TV app
+    case tv
 
     var deviceID: String {
       switch self {
       case .player: SessionService.deviceID
       case .watch: SessionService.deviceID + "-watch"
-      case .tv: SessionService.deviceID  // SIREN: the Apple TV app
+      case .tv: SessionService.deviceID
       }
     }
 
     var clientName: String {
       switch self {
-      case .player: "Siren iOS"  // SIREN: Siren name
-      case .watch: "Siren Watch"  // SIREN: Siren name
-      case .tv: "Siren TV"  // SIREN: the Apple TV app
+      case .player: "Siren iOS"
+      case .watch: "Siren Watch"
+      case .tv: "Siren TV"
       }
     }
 
@@ -30,7 +30,7 @@ public final class SessionService {
       switch self {
       case .player: "ios"
       case .watch: "watchos"
-      case .tv: "tvos"  // SIREN: the Apple TV app
+      case .tv: "tvos"
       }
     }
   }
@@ -159,7 +159,7 @@ public final class SessionService {
     do {
       _ = try await networkService.send(request)
     } catch let error as NetworkError {
-      throw error  // SIREN: callers need the status code; a 404 means the server closed the session
+      throw error  // callers need the status code; a 404 means the server closed the session
     } catch {
       throw Audiobookshelf.AudiobookshelfError.networkError(
         "Failed to sync session: \(error.localizedDescription)"

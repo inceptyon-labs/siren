@@ -31,7 +31,6 @@ struct AudiobookshelfInfoView: View {
       .font(.body)
 
       Text(
-        // SIREN: Siren name
         "It stores your audiobooks and podcasts, tracks your progress, and serves them to apps like Siren. There is no Siren account and no Siren cloud, so your library stays on hardware you control."
       )
       .font(.body)
@@ -89,7 +88,6 @@ struct AudiobookshelfInfoView: View {
         .controlSize(.large)
       }
 
-      // SIREN: upstream's Discord link removed
     }
     .frame(maxWidth: 520)
     .frame(maxWidth: .infinity)

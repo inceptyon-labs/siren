@@ -25,7 +25,7 @@ struct GeneralPreferencesView: View {
           .listRowBackground(theme.colors.background.card)
         #endif
 
-        // SIREN: Siren has one look, so the theme and accent pickers are gone
+        // Siren has one look, so the theme and accent pickers are gone
 
         ColorSchemePickerView()
           .listRowBackground(theme.colors.background.card)

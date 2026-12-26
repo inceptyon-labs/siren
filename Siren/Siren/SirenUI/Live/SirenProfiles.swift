@@ -49,7 +49,7 @@ final class SirenProfiles {
       // After init: the cover's view reads `shared`, which isn't set until init returns.
       Task { @MainActor in self.verify() }
     } else if let activeID, locked.contains(activeID) {
-      // SIREN: opening Siren on a locked profile asks too, not only switching to it
+      // Opening Siren on a locked profile asks too, not only switching to it
       verifiedID = nil
       Task { @MainActor in self.verify() }
     }

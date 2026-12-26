@@ -91,18 +91,18 @@ final class PinnedPlaylistManager: ObservableObject {
       return nil
     }
 
-    // SIREN: after a switch to another account, this playlist says nothing about that one's books
+    // After a switch to another account, this playlist says nothing about that one's books
     let serverID = Audiobookshelf.shared.authentication.server?.id
     func checkAccount() throws {
       guard Audiobookshelf.shared.authentication.server?.id == serverID else { throw CancellationError() }
     }
 
     var playlist = try await Audiobookshelf.shared.playlists.fetch(id: config.playlistID)
-    try checkAccount()  // SIREN
+    try checkAccount()
 
     if config.removeCompleted {
       playlist = await removeCompletedItems(from: playlist)
-      try checkAccount()  // SIREN
+      try checkAccount()
     }
 
     if config.autoDownload != .off {

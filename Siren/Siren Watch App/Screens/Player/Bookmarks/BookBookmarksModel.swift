@@ -5,14 +5,14 @@ final class BookBookmarksModel: BookmarksSheet.Model {
   weak var playerModel: BookPlayerModel?
 
   private let bookID: String
-  private let serverID: String?  // SIREN: the profile that's listening
+  private let serverID: String?  // the profile that's listening
   private let store = WatchBookmarkStore.shared
   private let connectivityManager = WatchConnectivityManager.shared
 
   init(playerModel: BookPlayerModel) {
     self.playerModel = playerModel
     self.bookID = playerModel.bookID
-    self.serverID = playerModel.serverID  // SIREN
+    self.serverID = playerModel.serverID
     super.init()
   }
 
@@ -45,7 +45,7 @@ final class BookBookmarksModel: BookmarksSheet.Model {
     let title = title ?? formatter.string(from: Date())
 
     store.add(WatchBookmark(time: time, title: title), for: bookID)
-    connectivityManager.sendBookmark(bookID: bookID, title: title, time: time, serverID: serverID)  // SIREN
+    connectivityManager.sendBookmark(bookID: bookID, title: title, time: time, serverID: serverID)
     bookmarks = store.bookmarks(for: bookID)
 
     return true

@@ -61,7 +61,6 @@ struct LibraryPage: View {
       ProgressView("Loading books...")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else if model.items.isEmpty, let error = model.loadError {
-      // SIREN
       SirenLoadError(
         title: model.kind == .podcasts ? "Couldn't Load Podcasts" : "Couldn't Load Books",
         message: error,
@@ -108,7 +107,7 @@ struct LibraryPage: View {
         }
         .tint(.primary)
       }
-    } else if let books = model.books, books.actions.contains(.downloadAll) {  // SIREN: podcast pages don't have it
+    } else if let books = model.books, books.actions.contains(.downloadAll) {  // podcast pages don't have it
       ToolbarItem(placement: .topBarTrailing) {
         ConfirmationButton(
           confirmation: .init(
@@ -231,13 +230,13 @@ extension LibraryPage {
       static let addToPlaylist = Actions(rawValue: 1 << 2)
       static let addToCollection = Actions(rawValue: 1 << 3)
       static let playAll = Actions(rawValue: 1 << 4)
-      static let downloadAll = Actions(rawValue: 1 << 5)  // SIREN
+      static let downloadAll = Actions(rawValue: 1 << 5)
     }
 
     var isLoading: Bool
     var hasMorePages: Bool
     var pageLoadFailed: Bool = false
-    var loadError: String?  // SIREN: why there is nothing to show
+    var loadError: String?  // why there is nothing to show
     var totalCount: Int?
     var kind: Kind = .books
 

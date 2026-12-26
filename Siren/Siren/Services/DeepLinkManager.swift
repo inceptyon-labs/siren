@@ -1,7 +1,7 @@
 import API
 import Combine
 import Foundation
-import Logging  // SIREN
+import Logging
 import SirenKit
 import SwiftUI
 
@@ -10,14 +10,14 @@ class DeepLinkManager: ObservableObject {
 
   @Published var pendingExportConnection: ExportConnection?
   /// A link that signs in by itself, waiting for the person to say yes.
-  @Published var pendingSignIn: ExportConnection?  // SIREN: confirm before a link signs in
+  @Published var pendingSignIn: ExportConnection?  // confirm before a link signs in
   @Published private(set) var isImportingConnection = false
 
   private init() {}
 
   func handleDeepLink(_ url: URL) {
     guard
-      url.scheme == "siren",  // SIREN: Siren identifiers
+      url.scheme == "siren",
       let components = URLComponents(url: url, resolvingAgainstBaseURL: true)
     else { return }
 
@@ -35,7 +35,7 @@ class DeepLinkManager: ObservableObject {
 
   private func handlePlayDeepLink(_ components: URLComponents) {
     let bookID = String(components.path.dropFirst())
-    guard bookID.isSafePathComponent else { return }  // SIREN: an id, not a path (`../`)
+    guard bookID.isSafePathComponent else { return }  // an id, not a path (`../`)
     let playerManager = PlayerManager.shared
 
     Task {
@@ -45,7 +45,7 @@ class DeepLinkManager: ObservableObject {
 
   private func handleOpenDeepLink(_ components: URLComponents) {
     let bookID = String(components.path.dropFirst())
-    guard bookID.isSafePathComponent else { return }  // SIREN: an id, not a path (`../`)
+    guard bookID.isSafePathComponent else { return }  // an id, not a path (`../`)
     let playerManager = PlayerManager.shared
 
     Task {
@@ -59,7 +59,7 @@ class DeepLinkManager: ObservableObject {
       return
     }
 
-    // SIREN: a kids profile can't add sign-ins, and a link that carries one waits for a yes
+    // A kids profile can't add sign-ins, and a link that carries one waits for a yes
     if SirenProfiles.shared.isKidsActive {
       Toast(error: "Leave the kids profile to add a sign-in").show()
       return
@@ -72,7 +72,7 @@ class DeepLinkManager: ObservableObject {
     importConnection(exportConnection)
   }
 
-  /// SIREN: the Athena a link would add: none when this phone has one already.
+  /// The Athena a link would add: none when this phone has one already.
   static func newAthena(in connection: ExportConnection) -> URL? {
     guard Athena.saved == nil, let url = connection.athenaURL, url.scheme == "https" || url.scheme == "http"
     else { return nil }
@@ -96,14 +96,14 @@ class DeepLinkManager: ObservableObject {
   }
 
   private func validateAndImportConnection(_ exportConnection: ExportConnection) async {
-    // SIREN: a link without a sign-in only fills in the server; the person adds any headers it
+    // A link without a sign-in only fills in the server; the person adds any headers it
     // needs and signs in there
     guard exportConnection.token != nil else {
       pendingExportConnection = exportConnection
       return
     }
 
-    // SIREN: the link can carry the home address and a public one; sign in on whichever answers
+    // The link can carry the home address and a public one; sign in on whichever answers
     // from here, and keep the other as the alternative
     let addresses = [exportConnection.url, exportConnection.alternativeURL].compactMap { $0 }
     var reachable: URL?
@@ -136,9 +136,9 @@ class DeepLinkManager: ObservableObject {
       if let alternative = addresses.first(where: { $0 != serverURL }) {
         Audiobookshelf.shared.authentication.updateAlternativeURL(connectionID, url: alternative)
       }
-      // SIREN: an invite brings the household's Athena along, unless this phone has one already
+      // An invite brings the household's Athena along, unless this phone has one already
       if let athena = Self.newAthena(in: exportConnection) { Athena.save(athena) }
-      // SIREN: and Book Requests, with the ReadMeABook account the admin made for them
+      // And Book Requests, with the ReadMeABook account the admin made for them
       var savedRequests = true
       if let requests = exportConnection.requests, requests.url.scheme == "https" || requests.url.scheme == "http" {
         let account = RequestsAccount(
@@ -157,7 +157,7 @@ class DeepLinkManager: ObservableObject {
       if savedRequests {
         Toast(success: "Connection imported successfully").show()
       } else {
-        Toast(error: "Connection imported, but Book Requests couldn't be set up").show()  // SIREN
+        Toast(error: "Connection imported, but Book Requests couldn't be set up").show()
       }
     } catch {
       Toast(error: "Server reachable, but Audiobookshelf credentials failed").show()
@@ -187,11 +187,11 @@ class DeepLinkManager: ObservableObject {
       return nil
     }
 
-    return URL(string: "siren://connection/\(base64)")  // SIREN: Siren identifiers
+    return URL(string: "siren://connection/\(base64)")
   }
 
   static func decodeConnectionDeepLink(_ url: URL) -> ExportConnection? {
-    guard url.scheme == "siren",  // SIREN: Siren identifiers
+    guard url.scheme == "siren",
       let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
       components.host == "connection",
       let data = Data(base64Encoded: String(components.path.dropFirst()))
@@ -207,11 +207,11 @@ extension DeepLinkManager {
   public struct ExportConnection: Codable, Sendable, Equatable, Identifiable {
     public let url: URL
     /// The server's other address (home or public), so the link works in and out of the house.
-    public let alternativeURL: URL?  // SIREN
+    public let alternativeURL: URL?
     /// The household's Athena, for Picks for You; only invites carry it.
-    public var athenaURL: URL?  // SIREN
+    public var athenaURL: URL?
     /// A ReadMeABook account made for this person, for Book Requests; only invites carry it.
-    public var requests: RequestsInvite?  // SIREN
+    public var requests: RequestsInvite?
 
     public struct RequestsInvite: Codable, Sendable, Equatable {
       public let url: URL
@@ -228,7 +228,7 @@ extension DeepLinkManager {
     init?(_ connection: Connection, includeToken: Bool = false) {
       url = connection.serverURL
       alternativeURL = connection.alternativeURL
-      // SIREN: custom headers are often proxy secrets, so they travel only with the credentials
+      // Custom headers are often proxy secrets, so they travel only with the credentials
       headers = includeToken ? connection.customHeaders : [:]
       alias = connection.alias
 
@@ -259,7 +259,7 @@ struct DeepLinkHandlerModifier: ViewModifier {
       .sheet(item: $deepLinkManager.pendingExportConnection) { exportConnection in
         ServerListPage(model: ServerListModel(pendingExportConnection: exportConnection))
       }
-      // SIREN: confirm before a link signs in
+      // Confirm before a link signs in
       .alert(
         "Sign In from This Link?",
         isPresented: Binding(

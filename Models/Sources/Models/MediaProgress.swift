@@ -21,7 +21,7 @@ public final class MediaProgress {
 
   public var remaining: TimeInterval { max(0, duration - currentTime) }
 
-  private var hasProgress: Bool { isFinished || progress > 0 || (ebookProgress ?? 0) > 0 }  // SIREN
+  private var hasProgress: Bool { isFinished || progress > 0 || (ebookProgress ?? 0) > 0 }
 
   public init(
     bookID: String,
@@ -183,7 +183,7 @@ extension MediaProgress {
   public func save() throws {
     let context = ModelContextProvider.shared.context
 
-    // SIREN: a row of the account that was active before a switch stays with that account
+    // A row of the account that was active before a switch stays with that account
     if let modelContext, modelContext !== context { return try modelContext.save() }
 
     if let existingProgress = try MediaProgress.fetch(bookID: bookID) {
@@ -202,23 +202,23 @@ extension MediaProgress {
       context.insert(self)
     }
 
-    // SIREN: before the save, so the screen shows the current position even if it fails
+    // Before the save, so the screen shows the current position even if it fails
     if progress > 0 {
       MediaProgress.cache[bookID] = progress
     } else if let progress = ebookProgress {
       MediaProgress.cache[bookID] = progress
     }
 
-    try context.save()  // SIREN
+    try context.save()
   }
 
   public func delete() throws {
-    let context = modelContext ?? ModelContextProvider.shared.context  // SIREN: see save()
+    let context = modelContext ?? ModelContextProvider.shared.context  // see save()
     context.delete(self)
-    if context === ModelContextProvider.shared.context {  // SIREN
+    if context === ModelContextProvider.shared.context {
       MediaProgress.cache.removeValue(forKey: self.bookID)
     }
-    try context.save()  // SIREN: after the cache, which changes even if this fails
+    try context.save()  // after the cache, which changes even if this fails
   }
 
   public static func getOrCreate(
@@ -250,7 +250,7 @@ extension MediaProgress {
     progress: Double,
     lastUpdate: Date = Date()
   ) throws {
-    defer { cache[bookID] = progress }  // SIREN: even if the save fails
+    defer { cache[bookID] = progress }  // even if the save fails
     if let existingProgress = try MediaProgress.fetch(bookID: bookID) {
       existingProgress.currentTime = currentTime
       existingProgress.duration = duration
@@ -322,7 +322,7 @@ extension MediaProgress {
     cache[bookID] = 1.0
   }
 
-  // SIREN: true for a finished mark or reading progress saved here while the server couldn't be reached.
+  // True for a finished mark or reading progress saved here while the server couldn't be reached.
   // The listening position doesn't count, because playback sessions send it.
   private func isAhead(of apiProgress: User.MediaProgress) -> Bool {
     guard Int(lastUpdate.timeIntervalSince1970) > apiProgress.lastUpdate / 1000 else { return false }
@@ -334,7 +334,7 @@ extension MediaProgress {
 
   /// Returns the rows holding progress that never reached the server, for the caller to send.
   @MainActor
-  @discardableResult  // SIREN
+  @discardableResult
   public static func syncFromAPI(userData: User, currentPlayingBookID: String? = nil) throws -> [MediaProgress] {
     let context = ModelContextProvider.shared.context
 
@@ -348,13 +348,12 @@ extension MediaProgress {
       uniquingKeysWith: { first, _ in first }
     )
 
-    var unsent: [MediaProgress] = []  // SIREN
+    var unsent: [MediaProgress] = []
     for apiProgress in userData.mediaProgress {
       let bookID = apiProgress.episodeId ?? apiProgress.libraryItemId
 
       let item: MediaProgress
       if let existing = progressMap[bookID] {
-        // SIREN
         if bookID != currentPlayingBookID, !pendingSessionBookIDs.contains(bookID), existing.isAhead(of: apiProgress) {
           unsent.append(existing)
         }
@@ -384,7 +383,7 @@ extension MediaProgress {
           continue
         }
 
-        // SIREN: only the server gives a row its id, so this one was made here and never got there
+        // Only the server gives a row its id, so this one was made here and never got there
         if localProgress.id == nil, localProgress.hasProgress {
           unsent.append(localProgress)
           continue
@@ -395,7 +394,7 @@ extension MediaProgress {
       }
     }
 
-    try context.save()  // SIREN
+    try context.save()
     return unsent
   }
 }

@@ -1,6 +1,6 @@
 import API
 import Foundation
-import Logging  // SIREN
+import Logging
 
 final class PodcastLibraryPageModel: LibraryPage.Model {
   private let audiobookshelf = Audiobookshelf.shared
@@ -68,13 +68,13 @@ final class PodcastLibraryPageModel: LibraryPage.Model {
     isLoadingNextPage = false
     currentPage = 0
     hasMorePages = true
-    // SIREN: the list stays on screen until its first page is back
+    // The list stays on screen until its first page is back
 
     await filters?.refresh()
     await loadPodcasts()
   }
 
-  // SIREN: for another sort or filter, which the old list doesn't match
+  // For another sort or filter, which the old list doesn't match
   private func reload() async {
     fetched.removeAll()
     items.removeAll()
@@ -91,7 +91,7 @@ final class PodcastLibraryPageModel: LibraryPage.Model {
     }
 
     Task {
-      await reload()  // SIREN
+      await reload()
     }
   }
 
@@ -136,7 +136,7 @@ final class PodcastLibraryPageModel: LibraryPage.Model {
     filter = resolved
 
     Task {
-      await reload()  // SIREN
+      await reload()
     }
   }
 
@@ -145,7 +145,7 @@ final class PodcastLibraryPageModel: LibraryPage.Model {
 
     isLoadingNextPage = true
     isLoading = currentPage == 0
-    pageLoadFailed = false  // SIREN
+    pageLoadFailed = false
 
     do {
       let filterString: String?
@@ -199,7 +199,7 @@ final class PodcastLibraryPageModel: LibraryPage.Model {
       items = fetched
 
       currentPage += 1
-      loadError = nil  // SIREN
+      loadError = nil
       totalCount = response.total
       hasMorePages = (currentPage * itemsPerPage) < response.total
     } catch {
@@ -209,7 +209,7 @@ final class PodcastLibraryPageModel: LibraryPage.Model {
         return
       }
 
-      // SIREN: a failed refresh keeps the list
+      // A failed refresh keeps the list
       AppLogger.viewModel.error("Failed to fetch podcasts: \(error)")
       pageLoadFailed = true
       if fetched.isEmpty { loadError = error.localizedDescription }

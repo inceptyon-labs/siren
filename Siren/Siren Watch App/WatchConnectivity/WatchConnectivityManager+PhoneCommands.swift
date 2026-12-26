@@ -45,7 +45,7 @@ extension WatchConnectivityManager {
     }
   }
 
-  func sendBookmark(bookID: String, title: String, time: Int, serverID: String?) {  // SIREN: serverID
+  func sendBookmark(bookID: String, title: String, time: Int, serverID: String?) {
     guard let session, session.activationState == .activated else {
       AppLogger.watchConnectivity.warning("Cannot send bookmark - session not activated")
       return
@@ -57,7 +57,7 @@ extension WatchConnectivityManager {
       "title": title,
       "time": time,
     ]
-    userInfo["serverID"] = serverID  // SIREN
+    userInfo["serverID"] = serverID
     session.transferUserInfo(userInfo)
   }
 
@@ -82,7 +82,7 @@ extension WatchConnectivityManager {
         "command": "fetchBookmarks",
         "bookID": bookID,
       ]
-      message["serverID"] = serverID  // SIREN
+      message["serverID"] = serverID
       session.sendMessage(
         message,
         replyHandler: { response in
@@ -109,7 +109,7 @@ extension WatchConnectivityManager {
       "currentTime": currentTime,
     ]
     message["podcastID"] = book.podcastID
-    message["serverID"] = serverID  // SIREN
+    message["serverID"] = serverID
     session.sendMessage(message, replyHandler: nil) { error in
       AppLogger.watchConnectivity.error("Failed to send play command to iOS: \(error)")
     }

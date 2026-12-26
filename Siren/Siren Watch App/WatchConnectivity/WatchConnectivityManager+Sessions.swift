@@ -4,7 +4,7 @@ import WatchConnectivity
 
 /// Starts sessions through the iPhone, or with the server when the iPhone can't be reached.
 extension WatchConnectivityManager {
-  // SIREN: with `serverID`, only a session of that sign-in is started
+  // With `serverID`, only a session of that sign-in is started
   func startSession(for book: WatchBook, forDownload: Bool = false, serverID: String? = nil) async -> WatchBook? {
     guard isReachable else {
       return await WatchDirectSession.start(for: book, forDownload: forDownload, serverID: serverID)
@@ -51,7 +51,7 @@ extension WatchConnectivityManager {
       "forDownload": forDownload,
     ]
     message["podcastID"] = book.podcastID
-    message["serverID"] = serverID  // SIREN
+    message["serverID"] = serverID
 
     session.sendMessage(
       message,
@@ -78,7 +78,7 @@ extension WatchConnectivityManager {
 
   func makeBook(from response: [String: Any]) -> WatchBook? {
     guard var book = WatchBook(session: response) else { return nil }
-    book.currentTime = positions.position(of: book.id, for: book.serverID) ?? book.currentTime  // SIREN
+    book.currentTime = positions.position(of: book.id, for: book.serverID) ?? book.currentTime
     return book
   }
 }

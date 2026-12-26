@@ -32,7 +32,7 @@ final class SeriesPageModel: SeriesPage.Model {
   private func onFilterSelected(_ filter: FilterPicker.Model.Filter?) {
     self.filter = filter
     Task {
-      await reload()  // SIREN
+      await reload()
     }
   }
 
@@ -48,7 +48,7 @@ final class SeriesPageModel: SeriesPage.Model {
       ascending = true
     }
     Task {
-      await reload()  // SIREN
+      await reload()
     }
   }
 
@@ -65,12 +65,12 @@ final class SeriesPageModel: SeriesPage.Model {
     isLoadingNextPage = false
     currentPage = 0
     self.hasMorePages = true
-    // SIREN: the list stays on screen until its first page is back
+    // The list stays on screen until its first page is back
     await filters?.refresh()
     await loadSeries()
   }
 
-  // SIREN: for another sort or filter, which the old list doesn't match
+  // For another sort or filter, which the old list doesn't match
   private func reload() async {
     isLoading = true
     fetchedSeries.removeAll()
@@ -113,7 +113,7 @@ final class SeriesPageModel: SeriesPage.Model {
 
       self.series = fetchedSeries
       currentPage += 1
-      loadError = nil  // SIREN
+      loadError = nil
 
       totalCount = response.total
       self.hasMorePages = (currentPage * itemsPerPage) < response.total
@@ -127,7 +127,7 @@ final class SeriesPageModel: SeriesPage.Model {
 
       AppLogger.viewModel.error("Failed to fetch series: \(error)")
       pageLoadFailed = true
-      if fetchedSeries.isEmpty { loadError = error.localizedDescription }  // SIREN: a failed refresh keeps the list
+      if fetchedSeries.isEmpty { loadError = error.localizedDescription }  // a failed refresh keeps the list
     }
 
     isLoadingNextPage = false

@@ -13,7 +13,7 @@ public final class SmartPlaylists {
 
   private static let key = "siren.smartPlaylists"
   /// Deleted playlist IDs and when, so a device that still has one doesn't bring it back.
-  private static let deletedKey = "siren.smartPlaylists.deleted"  // SIREN
+  private static let deletedKey = "siren.smartPlaylists.deleted"
   private static let deletedKeepFor: TimeInterval = 90 * 24 * 3600
   @ObservationIgnored private let store = NSUbiquitousKeyValueStore.default
   @ObservationIgnored private var lastSync: (library: String, at: Date)?
@@ -29,7 +29,7 @@ public final class SmartPlaylists {
       object: store,
       queue: .main
     ) { notification in
-      // SIREN: another device's list merges with this one's; a different iCloud account replaces it
+      // Another device's list merges with this one's; a different iCloud account replaces it
       let reason = notification.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
       let isAccountChange = reason == NSUbiquitousKeyValueStoreAccountChange
       MainActor.assumeIsolated { SmartPlaylists.shared.load(merging: !isAccountChange) }
@@ -44,7 +44,7 @@ public final class SmartPlaylists {
   /// Adds it, or replaces the one with its ID, and writes to iCloud. A server copy changes at the next sync.
   public func save(_ playlist: SmartPlaylist) {
     var playlist = playlist
-    playlist.updatedAt = .now  // SIREN: for merging with other devices
+    playlist.updatedAt = .now  // for merging with other devices
     if let index = all.firstIndex(where: { $0.id == playlist.id }) {
       all[index] = playlist
     } else {

@@ -160,7 +160,7 @@ nonisolated struct BookShareItem: Transferable, Identifiable {
       .components(separatedBy: CharacterSet(charactersIn: "/\\:*?\"<>|"))
       .joined(separator: "-")
       .trimmingCharacters(in: .whitespacesAndNewlines)
-    return name == "." || name == ".." ? "-" : name  // SIREN: `..` would name the folder above
+    return name == "." || name == ".." ? "-" : name  // `..` would name the folder above
   }
 
   private static func prepared(linkingTo source: URL, named name: String) -> URL {

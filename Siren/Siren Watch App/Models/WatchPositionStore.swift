@@ -8,7 +8,7 @@ final class WatchPositionStore: ObservableObject {
 
   @Published private(set) var progress: [String: Double] = [:]
   private var progressUpdatedAt: [String: Double] = [:]
-  // SIREN: `progress` belongs to this sign-in, the last one the iPhone made active. The others'
+  // `progress` belongs to this sign-in, the last one the iPhone made active. The others'
   // positions wait in `otherPositions` until theirs is active again.
   @Published private(set) var signInID: String?
   private var otherPositions: [String: WatchPositions] = [:]
@@ -17,9 +17,9 @@ final class WatchPositionStore: ObservableObject {
   private enum Keys {
     static let progress = "progress"
     static let progressUpdatedAt = "progress_updated_at"
-    static let signInID = "sign_in_id"  // SIREN
-    static let otherPositions = "other_positions"  // SIREN
-    static let signInAddresses = "sign_in_addresses"  // SIREN
+    static let signInID = "sign_in_id"
+    static let otherPositions = "other_positions"
+    static let signInAddresses = "sign_in_addresses"
   }
 
   private init() {
@@ -35,7 +35,6 @@ final class WatchPositionStore: ObservableObject {
       progressUpdatedAt = updatedAtData
     }
 
-    // SIREN
     signInID =
       UserDefaults.standard.string(forKey: Keys.signInID) ?? Audiobookshelf.shared.authentication.server?.id
     signInAddresses =
@@ -58,7 +57,7 @@ final class WatchPositionStore: ObservableObject {
     return otherPositions[serverID]?.times[bookID]
   }
 
-  // SIREN: a book that was playing when the profile changed goes on for the profile it started with
+  // A book that was playing when the profile changed goes on for the profile it started with
   func recordLocalProgress(bookID: String, currentTime: Double, serverID: String?) {
     let serverID = serverID ?? signInID
     let updatedAt = Date().timeIntervalSince1970

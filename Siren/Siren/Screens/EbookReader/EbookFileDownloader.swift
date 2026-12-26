@@ -50,7 +50,7 @@ final class EbookFileDownloader {
     }
 
     let tempDirectory = FileManager.default.temporaryDirectory
-    let fileName = url.lastPathComponent.safePathComponent  // SIREN: a server id, not a path
+    let fileName = url.lastPathComponent.safePathComponent  // a server id, not a path
     let destinationURL = tempDirectory.appendingPathComponent(fileName)
 
     if FileManager.default.fileExists(atPath: destinationURL.path) {

@@ -27,8 +27,8 @@ final class DownloadManager: NSObject, ObservableObject {
     }
   }
 
-  private static let sessionIdentifier = "com.inceptyon.siren.watch.downloads"  // SIREN: Siren identifiers
-  private static let legacySessionPrefix = "com.inceptyon.siren.watch.download."  // SIREN: Siren identifiers
+  private static let sessionIdentifier = "com.inceptyon.siren.watch.downloads"
+  private static let legacySessionPrefix = "com.inceptyon.siren.watch.download."
   private static let migrationKey = "downloads_migrated_to_shared_session"
   private static let autoResumeInterval: TimeInterval = 300
   private static let freshPayloadInterval: TimeInterval = 600
@@ -104,7 +104,7 @@ final class DownloadManager: NSObject, ObservableObject {
         WatchBook(
           id: book.id,
           podcastID: book.podcastID,
-          serverID: book.serverID,  // SIREN
+          serverID: book.serverID,
           title: book.title,
           authorName: book.authorName,
           coverURL: book.coverURL,
@@ -249,7 +249,7 @@ final class DownloadManager: NSObject, ObservableObject {
       stored = WatchBook(
         id: stored.id,
         podcastID: stored.podcastID,
-        serverID: stored.serverID ?? info.serverID,  // SIREN
+        serverID: stored.serverID ?? info.serverID,
         title: info.title,
         authorName: info.authorName,
         coverURL: info.coverURL ?? stored.coverURL,
@@ -387,7 +387,7 @@ final class DownloadManager: NSObject, ObservableObject {
     }
   }
 
-  // SIREN: the id and extension come from the server; each is kept to one safe name
+  // The id and extension come from the server; each is kept to one safe name
   private static func relativePath(bookID: String, index: Int, ext: String) -> String {
     "audiobooks/\(bookID.safePathComponent)/\(index)\(ext.safeFileExtension ?? ".mp3")"
   }
@@ -436,7 +436,7 @@ extension DownloadManager {
     updateActiveBookIDs()
 
     let bookDirectory = URL.documentsDirectory.appendingPathComponent("audiobooks")
-      .appendingPathComponent(bookID.safePathComponent)  // SIREN: server id
+      .appendingPathComponent(bookID.safePathComponent)
 
     do {
       if FileManager.default.fileExists(atPath: bookDirectory.path) {
@@ -459,7 +459,7 @@ extension DownloadManager {
   }
 
   func cleanupOrphanedDownloads() {
-    // SIREN: with an unreadable book list every folder would look orphaned
+    // With an unreadable book list every folder would look orphaned
     guard !localStorage.couldNotRead else {
       AppLogger.download.error("Book list couldn't be read; leaving downloads in place")
       return
@@ -478,7 +478,7 @@ extension DownloadManager {
         includingPropertiesForKeys: [.isDirectoryKey]
       )
 
-      let localBookIDs = Set(localStorage.books.map { $0.id.safePathComponent })  // SIREN: folder names
+      let localBookIDs = Set(localStorage.books.map { $0.id.safePathComponent })
 
       for directory in downloadDirectories {
         var isDirectory: ObjCBool = false
@@ -533,7 +533,7 @@ extension DownloadManager: URLSessionDownloadDelegate {
         at: destination.deletingLastPathComponent(),
         withIntermediateDirectories: true
       )
-      // SIREN: swap in one step, so a failed move leaves the old file
+      // Swap in one step, so a failed move leaves the old file
       if FileManager.default.fileExists(atPath: destination.path) {
         _ = try FileManager.default.replaceItemAt(destination, withItemAt: location)
       } else {

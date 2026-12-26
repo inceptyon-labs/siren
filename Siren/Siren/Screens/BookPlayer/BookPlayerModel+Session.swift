@@ -32,7 +32,7 @@ extension BookPlayerModel {
   }
 
   func closeSession() {
-    // SIREN: take the session now; callers clear the manager's session before this task runs
+    // Take the session now; callers clear the manager's session before this task runs
     let session = sessionManager.current
     Task {
       let isDownloaded = item?.isDownloaded ?? false

@@ -3,7 +3,6 @@ import Foundation
 import Logging
 
 nonisolated enum AudioSession {
-  // SIREN: Siren identifiers
   private static let queue = DispatchQueue(label: "com.inceptyon.siren.AudioSession", qos: .userInitiated)
 
   @MainActor

@@ -18,8 +18,6 @@ struct SettingsView: View {
       Form {
         preferencesSection
 
-        // SIREN: tip jar removed
-
         supportSection
         legalSection
         debug
@@ -41,7 +39,7 @@ struct SettingsView: View {
         }
       }
     }
-    .sirenGrownUpsOnly()  // SIREN: kids profile
+    .sirenGrownUpsOnly()
   }
 
   @ViewBuilder private var preferencesSection: some View {
@@ -103,14 +101,13 @@ struct SettingsView: View {
   @ViewBuilder private var supportSection: some View {
     Section {
       externalLink(
-        url: "https://inceptyon.io/siren/support",  // SIREN: Siren name
+        url: "https://inceptyon.io/siren/support",
         systemImage: "questionmark.bubble",
         tint: .blue,
         title: "Help & Feedback"
       )
-      // SIREN: upstream's Discord link removed
       externalLink(
-        url: "mailto:support@inceptyon.io",  // SIREN: Siren name
+        url: "mailto:support@inceptyon.io",
         systemImage: "envelope",
         tint: .orange,
         title: "Email Support"
@@ -129,12 +126,12 @@ struct SettingsView: View {
         title: "Terms of Use"
       )
       externalLink(
-        url: "https://inceptyon.io/siren/privacy",  // SIREN: Siren name
+        url: "https://inceptyon.io/siren/privacy",
         systemImage: "hand.raised",
         tint: .brown,
         title: "Privacy Policy"
       )
-      // SIREN: source link, for the MPL and AGPL
+      // Source link, for the MPL and AGPL
       externalLink(
         url: "https://github.com/inceptyon-labs/siren",
         systemImage: "chevron.left.forwardslash.chevron.right",
@@ -232,7 +229,7 @@ struct SettingsView: View {
 
 extension SettingsView {
   @Observable class Model: ObservableObject {
-    var navigationPath = NavigationPath()  // SIREN: tip jar model removed
+    var navigationPath = NavigationPath()
     var playbackSessionList: PlaybackSessionListView.Model?
     var storagePreferences: StoragePreferencesView.Model?
 

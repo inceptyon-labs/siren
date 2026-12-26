@@ -42,7 +42,7 @@ extension BookPlayerModel {
         Toast(error: "Failed to update playback progress").show()
       }
 
-      syncSessionProgress()  // SIREN: the server still gets it if the save fails
+      syncSessionProgress()  // the server still gets it if the save fails
 
       nowPlaying.update()
     }
@@ -94,7 +94,7 @@ extension BookPlayerModel {
       )
     }
 
-    logFailedSave(to: AppLogger.player) { try mediaProgress.save() }  // SIREN
+    logFailedSave(to: AppLogger.player) { try mediaProgress.save() }
 
     isPlaying = isNowPlaying
   }
@@ -119,7 +119,7 @@ extension BookPlayerModel {
       session.currentTime = mediaProgress.duration
       session.updatedAt = Date()
       session.pendingListeningTime = max(session.pendingListeningTime, 1)
-      logFailedSave(to: AppLogger.player) { try session.save() }  // SIREN
+      logFailedSave(to: AppLogger.player) { try session.save() }
     }
 
     markItemAsFinished()
@@ -141,7 +141,7 @@ extension BookPlayerModel {
     } else if let episodeID, let podcastID {
       Task {
         do {
-          logFailedSave(to: AppLogger.player) { try MediaProgress.markAsFinished(for: episodeID) }  // SIREN
+          logFailedSave(to: AppLogger.player) { try MediaProgress.markAsFinished(for: episodeID) }
           let episodeProgressID = "\(podcastID)/\(episodeID)"
           try await audiobookshelf.progress.markAsFinished(bookID: episodeProgressID)
         } catch {

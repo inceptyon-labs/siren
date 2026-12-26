@@ -35,9 +35,9 @@ extension WatchConnectivityManager {
       "currentTime": currentTime,
       "timeListened": timeListened,
       "duration": duration,
-      "updatedAt": Date().timeIntervalSince1970,  // SIREN: so the phone can tell which is newer
+      "updatedAt": Date().timeIntervalSince1970,  // so the phone can tell which is newer
     ]
-    message["serverID"] = serverID  // SIREN
+    message["serverID"] = serverID
 
     let keepOnWatch: () -> Void = {
       Task { @MainActor in
@@ -45,7 +45,7 @@ extension WatchConnectivityManager {
           bookID: bookID,
           podcastID: podcastID,
           serverID: serverID,
-          // SIREN: playback may have moved on while the iPhone was answering
+          // Playback may have moved on while the iPhone was answering
           currentTime: self.positions.position(of: bookID, for: serverID) ?? currentTime,
           timeListened: timeListened,
           duration: duration
@@ -53,7 +53,7 @@ extension WatchConnectivityManager {
       }
     }
 
-    // SIREN: an iPhone on another profile, or one that can't reach the server, answers with an error
+    // An iPhone on another profile, or one that can't reach the server, answers with an error
     session.sendMessage(
       message,
       replyHandler: { response in
@@ -140,7 +140,7 @@ extension WatchConnectivityManager {
       "updatedAt": localSession.updatedAt.timeIntervalSince1970,
     ]
     dict["podcastID"] = localSession.podcastID
-    dict["serverID"] = localSession.serverID  // SIREN
+    dict["serverID"] = localSession.serverID
     return dict
   }
 }

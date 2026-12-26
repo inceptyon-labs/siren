@@ -105,7 +105,7 @@ final class EbookReaderViewModel: EbookReaderView.Model {
       .sink { [weak self] _ in
         self?.catchUpCheck?.cancel()
         self?.suspendReadAlong()
-        self?.flushUnsyncedProgress()  // SIREN: the app may not come back to send it
+        self?.flushUnsyncedProgress()  // the app may not come back to send it
       }
       .store(in: &cancellables)
 

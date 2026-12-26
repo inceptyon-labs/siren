@@ -119,7 +119,7 @@ struct TimerPickerSheet: View {
             .hidden()
 
           Image(systemName: "minus")
-            .accessibilityLabel("Fewer chapters")  // SIREN
+            .accessibilityLabel("Fewer chapters")
             .frame(maxWidth: .infinity)
         }
       }
@@ -127,7 +127,7 @@ struct TimerPickerSheet: View {
 
       Button(action: { model.onRunningChaptersChanged(count + 1) }) {
         Image(systemName: "plus")
-          .accessibilityLabel("More chapters")  // SIREN
+          .accessibilityLabel("More chapters")
           .frame(maxWidth: .infinity)
       }
       .disabled(count >= model.maxRemainingChapters)
@@ -378,7 +378,7 @@ struct TimerPickerSheet: View {
             .frame(width: 32, height: 32)
             .overlay {
               Image(systemName: "minus")
-                .accessibilityLabel("Fewer chapters")  // SIREN
+                .accessibilityLabel("Fewer chapters")
                 .font(.caption)
                 .foregroundColor(.primary)
             }
@@ -392,7 +392,7 @@ struct TimerPickerSheet: View {
             .frame(width: 32, height: 32)
             .overlay {
               Image(systemName: "plus")
-                .accessibilityLabel("More chapters")  // SIREN
+                .accessibilityLabel("More chapters")
                 .font(.caption)
                 .foregroundColor(.primary)
             }

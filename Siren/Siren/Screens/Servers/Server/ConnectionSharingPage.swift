@@ -8,7 +8,6 @@ struct ConnectionSharingPage: View {
 
   var body: some View {
     VStack(spacing: 20) {
-      // SIREN: Siren name
       Text("Share this QR code or link with another Siren user to help them connect to your server")
         .font(.subheadline)
         .foregroundStyle(.secondary)
@@ -32,7 +31,7 @@ struct ConnectionSharingPage: View {
           .onChange(of: model.includeCredentials) { _, _ in
             model.onIncludeCredentialsChanged()
           }
-        // SIREN: say what travels with them
+        // Say what travels with them
         Text("Credentials are your sign-in and any custom headers.")
           .font(.footnote)
           .foregroundStyle(.secondary)
@@ -114,7 +113,7 @@ extension ConnectionSharingPage {
 #Preview {
   let context = CIContext()
   let filter = CIFilter.qrCodeGenerator()
-  filter.message = Data("siren://connection?data=test".utf8)  // SIREN: Siren identifiers
+  filter.message = Data("siren://connection?data=test".utf8)
   filter.correctionLevel = "L"
 
   let outputImage = filter.outputImage!
@@ -127,7 +126,7 @@ extension ConnectionSharingPage {
     ConnectionSharingPage(
       model: .init(
         qrCodeImage: qrCode,
-        connectionURL: URL(string: "siren://connection?data=test")  // SIREN: Siren identifiers
+        connectionURL: URL(string: "siren://connection?data=test")
       )
     )
   }

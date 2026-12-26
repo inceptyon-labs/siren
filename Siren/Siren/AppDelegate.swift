@@ -43,9 +43,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
       } catch {
         AppLogger.general.error("Failed to switch database: \(error.localizedDescription)")
       }
-      DownloadManager.shared.reloadStatesAfterSwitch()  // SIREN: this profile's downloads only
+      DownloadManager.shared.reloadStatesAfterSwitch()  // this profile's downloads only
       WatchConnectivityManager.shared.updateContext()
-      AudiobookIndexer.populate()  // SIREN: Spotlight and Siri show this profile's books only
+      AudiobookIndexer.populate()  // Spotlight and Siri show this profile's books only
     }
 
     Audiobookshelf.shared.authentication.onTokenUpdated = {
@@ -69,8 +69,6 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     _ = KeepOfflineManager.shared
 
     UNUserNotificationCenter.current().delegate = self
-
-    // SIREN: RevenueCat tip jar removed
 
     let player: PlayerManagerProtocol = PlayerManager.shared
     AppDependencyManager.shared.add(dependency: player)

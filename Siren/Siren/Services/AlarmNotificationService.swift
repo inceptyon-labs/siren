@@ -1,5 +1,5 @@
 import Foundation
-import Logging  // SIREN
+import Logging
 import UserNotifications
 
 final class AlarmNotificationService {
@@ -22,18 +22,18 @@ final class AlarmNotificationService {
     do {
       return try await center.requestAuthorization(options: [.alert, .sound, .badge])
     } catch {
-      AppLogger.player.error("Failed to ask for notification permission: \(error)")  // SIREN
+      AppLogger.player.error("Failed to ask for notification permission: \(error)")
       return false
     }
   }
 
-  func schedule(triggerDate: Date) async throws {  // SIREN: throws
+  func schedule(triggerDate: Date) async throws {
     cancel()
 
     let interval = max(1, triggerDate.timeIntervalSinceNow)
     let content = UNMutableNotificationContent()
     content.title = String(localized: "Alarm")
-    content.body = String(localized: "Siren alarm")  // SIREN: Siren name
+    content.body = String(localized: "Siren alarm")
     content.sound = UNNotificationSound(
       named: UNNotificationSoundName(rawValue: soundFileName)
     )
@@ -44,7 +44,7 @@ final class AlarmNotificationService {
       trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
     )
 
-    try await center.add(request)  // SIREN
+    try await center.add(request)
   }
 
   func cancel() {

@@ -19,7 +19,7 @@ struct SeriesPage: View {
           ProgressView("Loading series...")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if model.series.isEmpty, let error = model.loadError {
-          SirenLoadError(title: "Couldn't Load Series", message: error, onRetry: model.onAppear)  // SIREN
+          SirenLoadError(title: "Couldn't Load Series", message: error, onRetry: model.onAppear)
         } else if model.series.isEmpty && !model.isLoading {
           ContentUnavailableView(
             "No Series Found",
@@ -140,7 +140,7 @@ extension SeriesPage {
     var isLoading: Bool
     var hasMorePages: Bool
     var pageLoadFailed: Bool = false
-    var loadError: String?  // SIREN: why there is nothing to show
+    var loadError: String?  // why there is nothing to show
     var totalCount: Int?
 
     var series: [SeriesCard.Model]

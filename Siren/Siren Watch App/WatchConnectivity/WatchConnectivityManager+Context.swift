@@ -7,7 +7,7 @@ import WatchConnectivity
 extension WatchConnectivityManager {
   func handleContext(_ context: [String: Any]) {
     pruneSyncedLocalSessions(context)
-    handleConnection(context["connection"] as? Data)  // SIREN: first, so the positions below are its own
+    handleConnection(context["connection"] as? Data)  // first, so the positions below are its own
 
     hasCurrentBook = context["hasCurrentBook"] as? Bool ?? false
     playbackRate = context["playbackRate"] as? Float ?? 1.0
@@ -62,8 +62,8 @@ extension WatchConnectivityManager {
       customHeaders: connection.customHeaders,
       hosts: ServerScopedDataLoader.hosts(of: [connection.serverURL, connection.alternativeURL])
     )
-    positions.rememberAddresses()  // SIREN
-    switchSignIn(to: connection.id)  // SIREN
+    positions.rememberAddresses()
+    switchSignIn(to: connection.id)
   }
 
   private func handleContinueListening(_ data: [[String: Any]]) {
@@ -96,7 +96,7 @@ extension WatchConnectivityManager {
   }
 
   func handleComplicationUpdate(_ userInfo: [String: Any]) {
-    // SIREN: sent before a profile switch and delivered after it
+    // Sent before a profile switch and delivered after it
     guard WatchListening.belongs(userInfo["serverID"] as? String, to: positions.signInID) else { return }
 
     if let rate = userInfo["playbackRate"] as? Float {

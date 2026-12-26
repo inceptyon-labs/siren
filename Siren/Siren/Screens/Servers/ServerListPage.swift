@@ -31,7 +31,7 @@ struct ServerListPage: View {
           } else {
             ForEach(model.servers, id: \.id) { server in
               Button {
-                // SIREN: another profile's sign-in needs its Face ID when it asks for one
+                // Another profile's sign-in needs its Face ID when it asks for one
                 Task {
                   if await SirenProfiles.shared.mayOpen(server.profileID) { model.selected = server }
                 }
@@ -77,7 +77,7 @@ struct ServerListPage: View {
       }
       .scrollContentBackground(.hidden)
       .background(theme.colors.background.page.ignoresSafeArea())
-      .navigationTitle("Audiobookshelf")  // SIREN: says which servers
+      .navigationTitle("Audiobookshelf")  // says which servers
       .navigationDestination(item: $model.selected) { model in
         ServerView(model: model)
       }
@@ -91,7 +91,7 @@ struct ServerListPage: View {
       }
       .onAppear(perform: model.onAppear)
     }
-    .sirenGrownUpsOnly()  // SIREN: kids profile
+    .sirenGrownUpsOnly()
   }
 }
 

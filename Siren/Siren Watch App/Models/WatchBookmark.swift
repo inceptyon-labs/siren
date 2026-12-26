@@ -25,7 +25,7 @@ final class WatchBookmarkStore {
 
   private var bookmarksByBook: [String: [WatchBookmark]]
   /// When each bookmark was added here, so one the phone hasn't saved yet survives a merge.
-  private var addedAt: [String: Date] = [:]  // SIREN
+  private var addedAt: [String: Date] = [:]
 
   private init() {
     guard let data = UserDefaults.standard.data(forKey: bookmarksKey) else {
@@ -33,7 +33,7 @@ final class WatchBookmarkStore {
       return
     }
     guard let bookmarksByBook = try? JSONDecoder().decode([String: [WatchBookmark]].self, from: data) else {
-      // SIREN: keep bookmarks that couldn't be read instead of overwriting them
+      // Keep bookmarks that couldn't be read instead of overwriting them
       UserDefaults.standard.set(data, forKey: bookmarksKey + ".unreadable")
       self.bookmarksByBook = [:]
       return
@@ -52,7 +52,7 @@ final class WatchBookmarkStore {
 
   func merge(_ synced: [WatchBookmark], keeping inFlightTimes: Set<Int>, for bookID: String) {
     let syncedTimes = Set(synced.map(\.time))
-    // SIREN: a transfer can be delivered before the phone has saved the bookmark, so keep
+    // A transfer can be delivered before the phone has saved the bookmark, so keep
     // anything added in the last two minutes too
     let unconfirmed = bookmarks(for: bookID).filter { bookmark in
       guard !syncedTimes.contains(bookmark.time) else { return false }

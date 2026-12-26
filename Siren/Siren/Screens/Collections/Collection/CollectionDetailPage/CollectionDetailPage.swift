@@ -59,7 +59,6 @@ struct CollectionDetailPage: View {
       ProgressView("Loading...")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else if model.books.isEmpty, let error = model.loadError {
-      // SIREN
       SirenLoadError(
         title: model.mode == .playlists ? "Couldn't Load This Playlist" : "Couldn't Load This Collection",
         message: error,
@@ -114,7 +113,7 @@ struct CollectionDetailPage: View {
         .tint(.red)
       } label: {
         Image(systemName: "pin.fill")
-          .accessibilityLabel("Pin options")  // SIREN
+          .accessibilityLabel("Pin options")
       }
       .tint(.primary)
     } else {
@@ -122,7 +121,7 @@ struct CollectionDetailPage: View {
         model.onTogglePin()
       } label: {
         Image(systemName: "pin")
-          .accessibilityLabel("Pin")  // SIREN
+          .accessibilityLabel("Pin")
       }
       .tint(.primary)
     }
@@ -253,7 +252,7 @@ struct CollectionDetailPage: View {
                   } label: {
                     Image(systemName: "minus.circle.fill")
                       .resizable()
-                      .accessibilityLabel("Remove book")  // SIREN
+                      .accessibilityLabel("Remove book")
                       .frame(width: deleteButtonSize, height: deleteButtonSize)
                       .symbolRenderingMode(.palette)
                       .foregroundStyle(.white, .red)
@@ -346,7 +345,7 @@ struct CollectionDetailPage: View {
         model.onPlayItem(book)
       } label: {
         Image(systemName: "play.fill")
-          .accessibilityLabel("Play")  // SIREN
+          .accessibilityLabel("Play")
           .font(.title3)
           .foregroundStyle(Color.accentColor)
       }
@@ -409,7 +408,7 @@ extension CollectionDetailPage {
   @Observable
   class Model: ObservableObject {
     var isLoading: Bool
-    var loadError: String?  // SIREN: why there is nothing to show
+    var loadError: String?  // why there is nothing to show
     var collectionName: String
     var collectionDescription: String?
     var books: [BookCard.Model]

@@ -30,10 +30,9 @@ final class AudioPlayer {
   private let player = AVQueuePlayer()
   private let eqContext = EQContext()
   private var eqEnabled = false
-  // SIREN: voice boost runs on the equalizer's tap, with or without the equalizer
+  // Voice boost runs on the equalizer's tap, with or without the equalizer
   private var voiceBoost = false
   private var needsTap: Bool { eqEnabled || voiceBoost }
-  // SIREN: trim silence
   private lazy var trimmer = SirenTrimSilence(player: player)
   private let mediaProgress: MediaProgress
   private var session: PlaybackSession
@@ -102,9 +101,9 @@ final class AudioPlayer {
     player.allowsExternalPlayback = false
     player.automaticallyWaitsToMinimizeStalling = false
     setupObservers()
-    // SIREN: voice boost follows its setting
+    // Voice boost follows its setting
     SirenVoiceBoost.changes.sink { [weak self] in self?.setVoiceBoost($0) }.store(in: &cancellables)
-    // SIREN: trim silence follows its setting
+    // Trim silence follows its setting
     SirenTrimSilence.changes.sink { [weak self] in self?.trimmer.setEnabled($0) }.store(in: &cancellables)
   }
 
@@ -196,7 +195,7 @@ final class AudioPlayer {
   }
 
   func seek(to time: TimeInterval) {
-    // SIREN: trim silence doesn't jump over your seek
+    // Trim silence doesn't jump over your seek
     trimmer.hold()
     mediaProgress.currentTime = time
     pendingSeekTarget = time
@@ -299,7 +298,7 @@ private extension AudioPlayer {
   }
 
   func applyEQToUpcoming() {
-    // SIREN: voice boost needs the tap too
+    // Voice boost needs the tap too
     guard needsTap else { return }
     Task { [weak self] in await self?.attachEQ() }
   }
@@ -509,14 +508,13 @@ extension AudioPlayer {
 
   func setEQEnabled(_ enabled: Bool) {
     guard eqEnabled != enabled else { return }
-    // SIREN: the tap stays on while voice boost needs it
+    // The tap stays on while voice boost needs it
     let hadTap = needsTap
     eqEnabled = enabled
     eqContext.setEQEnabled(enabled)
     updateTap(hadTap: hadTap)
   }
 
-  // SIREN: voice boost
   func setVoiceBoost(_ on: Bool) {
     guard voiceBoost != on else { return }
     let hadTap = needsTap
@@ -525,7 +523,7 @@ extension AudioPlayer {
     updateTap(hadTap: hadTap)
   }
 
-  // SIREN: attaches or removes the tap when whether it's needed changes
+  // Attaches or removes the tap when whether it's needed changes
   private func updateTap(hadTap: Bool) {
     let enabled = needsTap
     guard enabled != hadTap, player.currentItem != nil else { return }
@@ -558,7 +556,7 @@ extension AudioPlayer {
     }
     var preamp: Float = 0
     var bandGains: [Float]
-    // SIREN: voice boost adds its own bands and leveling; the equalizer's apply only while it's on
+    // Voice boost adds its own bands and leveling; the equalizer's apply only while it's on
     private var eqEnabled = false
     private(set) var voiceBoost = false
 
@@ -572,7 +570,7 @@ extension AudioPlayer {
       unprepare()
 
       let newEngine = AVAudioEngine()
-      // SIREN: plus voice boost's bands
+      // Plus voice boost's bands
       let newEQ = AVAudioUnitEQ(numberOfBands: Self.bandFrequencies.count + SirenVoiceBoost.bandCount)
 
       for (i, freq) in Self.bandFrequencies.enumerated() {
@@ -582,7 +580,7 @@ extension AudioPlayer {
         band.bandwidth = 1.0
         band.bypass = false
       }
-      // SIREN: voice boost's bands
+      // Voice boost's bands
       SirenVoiceBoost.configure(Array(newEQ.bands[Self.bandFrequencies.count...]))
 
       let newCompressor = AVAudioUnitEffect(
@@ -623,7 +621,7 @@ extension AudioPlayer {
         self.eq = newEQ
         self.compressor = newCompressor
         self.sourceNode = srcNode
-        // SIREN: gains and bypass from the current settings
+        // Gains and bypass from the current settings
         applyBands()
         applyLevelingParameters()
       } catch {
@@ -665,32 +663,30 @@ extension AudioPlayer {
 
     func setPreamp(_ value: Float) {
       preamp = value
-      // SIREN: gains apply through applyBands
+      // Gains apply through applyBands
       applyBands()
     }
 
     func setBandGain(_ index: Int, gain: Float) {
       guard index < bandGains.count else { return }
       bandGains[index] = gain
-      // SIREN: gains apply through applyBands
+      // Gains apply through applyBands
       applyBands()
     }
 
-    // SIREN: voice boost
     func setEQEnabled(_ enabled: Bool) {
       eqEnabled = enabled
       applyBands()
       applyLevelingParameters()
     }
 
-    // SIREN: voice boost
     func setVoiceBoost(_ on: Bool) {
       voiceBoost = on
       applyBands()
       applyLevelingParameters()
     }
 
-    // SIREN: the equalizer's gains while it's on (flat otherwise), and voice boost's bands while
+    // The equalizer's gains while it's on (flat otherwise), and voice boost's bands while
     // that's on
     private func applyBands() {
       guard let eq else { return }
@@ -704,7 +700,7 @@ extension AudioPlayer {
       eq.bypass = !eqHasEffect && !voiceBoost
     }
 
-    // SIREN: the equalizer's leveling while it's on, at least medium with voice boost
+    // The equalizer's leveling while it's on, at least medium with voice boost
     private var effectiveLeveling: LevelingStrength {
       let chosen = eqEnabled ? levelingStrength : .off
       guard voiceBoost, chosen.rawValue < SirenVoiceBoost.leveling.rawValue else { return chosen }
@@ -717,7 +713,7 @@ extension AudioPlayer {
     }
 
     private func applyLevelingParameters() {
-      // SIREN: effective leveling (voice boost)
+      // Effective leveling (voice boost)
       compressor?.bypass = effectiveLeveling == .off
       guard let unit = compressor?.audioUnit, let params = effectiveLeveling.parameters else { return }
       AudioUnitSetParameter(unit, kDynamicsProcessorParam_Threshold, kAudioUnitScope_Global, 0, params.threshold, 0)

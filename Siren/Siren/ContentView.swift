@@ -50,7 +50,7 @@ struct ContentView: View {
       .observesHinge()
       .fullScreenCover(isPresented: $playerManager.isShowingFullPlayer) {
         if let currentPlayer = playerManager.current {
-          if preferences.assistedPlayer || SirenProfiles.shared.isKidsActive {  // SIREN: kids profile
+          if preferences.assistedPlayer || SirenProfiles.shared.isKidsActive {
             AssistedPlayer(model: currentPlayer)
               .displayScaled()
               .interactiveDismissDisabled()

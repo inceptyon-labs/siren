@@ -23,7 +23,7 @@ struct ContentView: View {
           }
         }
         #if DEBUG
-      // SIREN: -SirenScreenshotPlayer YES opens the first book's player for App Store screenshots
+      // -SirenScreenshotPlayer YES opens the first book's player for App Store screenshots
       .onChange(of: connectivityManager.continueListeningBooks.first?.id, initial: true) { _, id in
         if id != nil, UserDefaults.standard.bool(forKey: "SirenScreenshotPlayer"),
           let book = connectivityManager.continueListeningBooks.first
@@ -39,7 +39,7 @@ struct ContentView: View {
             self.player = nil
           }
         }
-        // SIREN: a paused player closes when the profile changes
+        // A paused player closes when the profile changes
         .onChange(of: positions.signInID) {
           if !playerManager.isPlayingOnWatch { player = nil }
         }
@@ -81,7 +81,7 @@ struct ContentView: View {
         } label: {
           Image(systemName: "applewatch")
         }
-        .accessibilityLabel("Show Watch player")  // SIREN
+        .accessibilityLabel("Show Watch player")
       }
     case .iphone:
       ToolbarItem(placement: .topBarTrailing) {
@@ -91,7 +91,7 @@ struct ContentView: View {
         } label: {
           Image(systemName: "iphone")
         }
-        .accessibilityLabel("Show iPhone player")  // SIREN
+        .accessibilityLabel("Show iPhone player")
       }
     case .none:
       ToolbarItem(placement: .topBarTrailing) {

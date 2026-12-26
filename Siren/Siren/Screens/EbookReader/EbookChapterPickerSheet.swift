@@ -66,7 +66,7 @@ struct EbookChapterPickerSheet: View {
               model.showSubchapters.toggle()
             } label: {
               Image(systemName: model.showSubchapters ? "list.bullet.indent" : "list.bullet")
-                .accessibilityLabel(model.showSubchapters ? "Hide subchapters" : "Show subchapters")  // SIREN
+                .accessibilityLabel(model.showSubchapters ? "Hide subchapters" : "Show subchapters")
             }
             .tint(.primary)
           }

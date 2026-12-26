@@ -29,7 +29,7 @@ final class CarPlayTabBar: NSObject {
   }
 
   private static var emptyTemplate: CPListTemplate {
-    let emptyTemplate = CPListTemplate(title: "Siren", sections: [])  // SIREN: Siren name
+    let emptyTemplate = CPListTemplate(title: "Siren", sections: [])
     emptyTemplate.emptyViewTitleVariants = ["Not Connected"]
     emptyTemplate.emptyViewSubtitleVariants = ["Connect to a server in the app"]
     return emptyTemplate
@@ -44,7 +44,7 @@ final class CarPlayTabBar: NSObject {
       libraries.current?.id,
       libraries.current?.mediaType.rawValue,
       libraries.libraries.map(\.id).joined(separator: ","),
-      SirenProfiles.shared.isKidsActive ? "kids" : nil,  // SIREN
+      SirenProfiles.shared.isKidsActive ? "kids" : nil,
     ]
     .map { $0 ?? "" }
     .joined(separator: "|")
@@ -72,7 +72,7 @@ final class CarPlayTabBar: NSObject {
 
       templates.append(offline.template)
 
-      // SIREN: a kids profile stays in its library
+      // A kids profile stays in its library
       if Audiobookshelf.shared.libraries.libraries.count > 1, !SirenProfiles.shared.isKidsActive {
         let librarySelector = CarPlayLibrarySelector()
         tabs[librarySelector.template] = librarySelector

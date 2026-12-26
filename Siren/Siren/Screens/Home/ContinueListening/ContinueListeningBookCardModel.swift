@@ -76,7 +76,7 @@ final class ContinueListeningBookCardModel: BookCard.Model {
 
     let bookID = id
     progressObservation = Task { [weak self] in
-      for await mediaProgress in MediaProgress.observe(bookID: bookID) {  // SIREN
+      for await mediaProgress in MediaProgress.observe(bookID: bookID) {
         self?.mediaProgress = mediaProgress
       }
     }

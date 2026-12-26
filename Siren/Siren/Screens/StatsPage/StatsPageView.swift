@@ -24,7 +24,7 @@ struct StatsPageView: View {
           ProgressView()
             .frame(maxWidth: .infinity, maxHeight: 200, alignment: .center)
         } else if let error = model.loadError {
-          SirenLoadError(title: "Couldn't Load Your Stats", message: error, onRetry: model.onAppear)  // SIREN
+          SirenLoadError(title: "Couldn't Load Your Stats", message: error, onRetry: model.onAppear)
         } else {
           dailyGoalSection
           heroSection
@@ -71,7 +71,7 @@ extension StatsPageView {
           showGoalPicker = false
         } label: {
           Image(systemName: "xmark")
-            .accessibilityLabel("Close")  // SIREN
+            .accessibilityLabel("Close")
             .tint(.primary)
             .font(.title2)
         }
@@ -508,7 +508,7 @@ extension StatsPageView {
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
         } else if model.recentSessions.isEmpty, let error = model.sessionsLoadError {
-          SirenLoadError(title: "Couldn't Load Recent Sessions", message: error, onRetry: model.onAppear)  // SIREN
+          SirenLoadError(title: "Couldn't Load Recent Sessions", message: error, onRetry: model.onAppear)
         }
       }
       .background(theme.colors.background.card)
@@ -605,7 +605,7 @@ extension StatsPageView {
   @Observable
   class Model: ObservableObject {
     var isLoading: Bool
-    // SIREN: why there is nothing to show
+    // Why there is nothing to show
     var loadError: String?
     var sessionsLoadError: String?
     var totalTime: Double

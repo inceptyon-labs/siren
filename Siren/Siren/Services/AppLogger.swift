@@ -37,10 +37,10 @@ nonisolated enum AppLogger {
   private static func configureNetworkLogger() {
     NetworkLogger.shared = NetworkLogger { config in
       config.sensitiveHeaders = ["*"]
-      config.sensitiveQueryItems = ["token", "code", "code_verifier", "state"]  // SIREN: state
+      config.sensitiveQueryItems = ["token", "code", "code_verifier", "state"]
       config.sensitiveDataFields = [
         "accessToken",
-        "apiKey",  // SIREN: POST /api/api-keys returns the new key here
+        "apiKey",  // POST /api/api-keys returns the new key here
         "key",
         "authOpenIDAuthorizationURL",
         "authOpenIDIssuerURL",
@@ -48,7 +48,7 @@ nonisolated enum AppLogger {
         "authOpenIDLogoutURL",
         "authOpenIDTokenURL",
         "authOpenIDUserInfoURL",
-        "bookmarks",  // SIREN: a bookmark's title is the person's own note
+        "bookmarks",  // a bookmark's title is the person's own note
         "email",
         "password",
         "refreshToken",
@@ -74,7 +74,7 @@ extension LoggerStore.Event {
       var event = event
       event.originalRequest = event.originalRequest.redacted
       event.currentRequest = event.currentRequest?.redacted
-      // SIREN: these bodies are one bookmark, whose note is in "title", as a book's name is elsewhere
+      // These bodies are one bookmark, whose note is in "title", as a book's name is elsewhere
       if event.originalRequest.url?.path.contains("/bookmark") == true {
         event.requestBody = nil
         event.responseBody = nil

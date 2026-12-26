@@ -4,7 +4,7 @@ import Models
 
 /// Where downloads are kept in the app group container, and the room they take.
 enum DownloadStorage {
-  nonisolated static let appGroupIdentifier = "group.com.inceptyon.siren"  // SIREN: Siren identifiers
+  nonisolated static let appGroupIdentifier = "group.com.inceptyon.siren"
 
   nonisolated static let appGroupContainer: URL = {
     guard let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
@@ -13,7 +13,7 @@ enum DownloadStorage {
     return url
   }()
 
-  // SIREN: ids come from the server, so each is reduced to one safe folder name (UUIDs pass unchanged)
+  // Ids come from the server, so each is reduced to one safe folder name (UUIDs pass unchanged)
   nonisolated static func audiobookPath(serverID: String, bookID: String) -> String {
     "\(serverID)/audiobooks/\(bookID.safePathComponent)"
   }

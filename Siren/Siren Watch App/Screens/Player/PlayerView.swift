@@ -112,7 +112,7 @@ struct PlayerView: View {
             Image(systemName: "ellipsis")
           }
         )
-        .accessibilityLabel("Options")  // SIREN
+        .accessibilityLabel("Options")
       }
     }
 
@@ -123,8 +123,8 @@ struct PlayerView: View {
           Image(systemName: "gobackward.\(Int(model.skipBackwardInterval))")
         }
       )
-      .accessibilityLabel("Skip backward")  // SIREN
-      .accessibilityValue(spokenSeconds(model.skipBackwardInterval))  // SIREN
+      .accessibilityLabel("Skip backward")
+      .accessibilityValue(spokenSeconds(model.skipBackwardInterval))
       .disabled(model.playbackState != .ready)
 
       playButton
@@ -138,8 +138,8 @@ struct PlayerView: View {
           Image(systemName: "goforward.\(Int(model.skipForwardInterval))")
         }
       )
-      .accessibilityLabel("Skip forward")  // SIREN
-      .accessibilityValue(spokenSeconds(model.skipForwardInterval))  // SIREN
+      .accessibilityLabel("Skip forward")
+      .accessibilityValue(spokenSeconds(model.skipForwardInterval))
       .disabled(model.playbackState != .ready)
     }
   }
@@ -158,7 +158,7 @@ struct PlayerView: View {
             Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
           }
         )
-        .accessibilityLabel(model.isPlaying ? "Pause" : "Play")  // SIREN
+        .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
         .handGestureShortcut(.primaryAction)
       } else {
         Button(
@@ -167,7 +167,7 @@ struct PlayerView: View {
             Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
           }
         )
-        .accessibilityLabel(model.isPlaying ? "Pause" : "Play")  // SIREN
+        .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
       }
     case .error(let retryable):
       if retryable {
@@ -177,7 +177,7 @@ struct PlayerView: View {
             Image(systemName: "arrow.clockwise")
           }
         )
-        .accessibilityLabel("Retry")  // SIREN
+        .accessibilityLabel("Retry")
       } else {
         Button(
           action: {},
@@ -185,13 +185,12 @@ struct PlayerView: View {
             Image(systemName: "exclamationmark.triangle.fill")
           }
         )
-        .accessibilityLabel("Playback failed.")  // SIREN
+        .accessibilityLabel("Playback failed.")
         .disabled(true)
       }
     }
   }
 
-  // SIREN
   private func spokenSeconds(_ seconds: Double) -> String {
     Duration.seconds(seconds).formatted(.units(allowed: [.seconds], width: .wide))
   }

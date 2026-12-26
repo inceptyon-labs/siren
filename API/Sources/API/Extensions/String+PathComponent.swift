@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-// SIREN: server ids and extensions go into file paths; keep them from reaching outside their folder
+// Server ids and extensions go into file paths; keep them from reaching outside their folder
 extension String {
   /// Whether this works as one file or folder name as it is: letters, digits, `-`, `_` and `.`,
   /// not starting with a dot. Audiobookshelf ids are UUIDs, which always qualify.

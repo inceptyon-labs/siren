@@ -8,7 +8,7 @@ public struct Connection: Codable, Sendable {
   public let alias: String?
   public let alternativeURL: URL?
   public let isUsingAlternativeURL: Bool
-  public let allowsHTTPFallback: Bool  // SIREN: see Server.allowsHTTPFallback
+  public let allowsHTTPFallback: Bool  // see Server.allowsHTTPFallback
 
   public init(
     id: String? = nil,
@@ -18,7 +18,7 @@ public struct Connection: Codable, Sendable {
     alias: String? = nil,
     alternativeURL: URL? = nil,
     isUsingAlternativeURL: Bool = false,
-    allowsHTTPFallback: Bool = false  // SIREN
+    allowsHTTPFallback: Bool = false
   ) {
     self.id = id ?? UUID().uuidString
     self.serverURL = serverURL
@@ -27,7 +27,7 @@ public struct Connection: Codable, Sendable {
     self.alias = alias
     self.alternativeURL = alternativeURL
     self.isUsingAlternativeURL = isUsingAlternativeURL
-    self.allowsHTTPFallback = allowsHTTPFallback  // SIREN
+    self.allowsHTTPFallback = allowsHTTPFallback
   }
 
   @MainActor
@@ -40,7 +40,7 @@ public struct Connection: Codable, Sendable {
       alias: server.alias,
       alternativeURL: server.alternativeURL,
       isUsingAlternativeURL: server.urlMode == .alternative,
-      allowsHTTPFallback: server.allowsHTTPFallback  // SIREN
+      allowsHTTPFallback: server.allowsHTTPFallback
     )
   }
 
@@ -57,7 +57,7 @@ public struct Connection: Codable, Sendable {
     alias = try container.decodeIfPresent(String.self, forKey: .alias)
     alternativeURL = try container.decodeIfPresent(URL.self, forKey: .alternativeURL)
     isUsingAlternativeURL = try container.decodeIfPresent(Bool.self, forKey: .isUsingAlternativeURL) ?? false
-    allowsHTTPFallback = try container.decodeIfPresent(Bool.self, forKey: .allowsHTTPFallback) ?? false  // SIREN
+    allowsHTTPFallback = try container.decodeIfPresent(Bool.self, forKey: .allowsHTTPFallback) ?? false
   }
 }
 

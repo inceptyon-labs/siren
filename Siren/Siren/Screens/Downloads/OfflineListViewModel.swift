@@ -461,10 +461,10 @@ extension OfflineListViewModel {
   private func markSelectedAsFinished() async {
     isPerformingBatchAction = true
     let ids = Array(selectedIDs)
-    let serverID = audiobookshelf.authentication.server?.id  // SIREN
+    let serverID = audiobookshelf.authentication.server?.id
 
     for id in ids {
-      guard audiobookshelf.authentication.server?.id == serverID else { break }  // SIREN: not in another account
+      guard audiobookshelf.authentication.server?.id == serverID else { break }  // not in another account
       if let book = allBooks.first(where: { $0.bookID == id }) {
         do {
           try await book.markAsFinished()
@@ -475,7 +475,7 @@ extension OfflineListViewModel {
         do {
           let podcastID = episode.podcast?.podcastID ?? ""
           let episodeProgressID = "\(podcastID)/\(episode.episodeID)"
-          logFailedSave(to: AppLogger.viewModel) { try MediaProgress.markAsFinished(for: episode.episodeID) }  // SIREN
+          logFailedSave(to: AppLogger.viewModel) { try MediaProgress.markAsFinished(for: episode.episodeID) }
           try await audiobookshelf.progress.markAsFinished(bookID: episodeProgressID)
         } catch {
           AppLogger.viewModel.error("Failed to mark episode \(id) as finished: \(error)")
@@ -491,10 +491,10 @@ extension OfflineListViewModel {
   private func resetSelectedProgress() async {
     isPerformingBatchAction = true
     let ids = Array(selectedIDs)
-    let serverID = audiobookshelf.authentication.server?.id  // SIREN
+    let serverID = audiobookshelf.authentication.server?.id
 
     for id in ids {
-      guard audiobookshelf.authentication.server?.id == serverID else { break }  // SIREN: not in another account
+      guard audiobookshelf.authentication.server?.id == serverID else { break }  // not in another account
       if let book = allBooks.first(where: { $0.bookID == id }) {
         do {
           try await book.resetProgress()

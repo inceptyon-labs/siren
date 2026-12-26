@@ -2,7 +2,7 @@ import CoreData
 import Logging
 import SwiftData
 
-// SIREN: each model spells out its own predicate, because one built from a generic key path can't be
+// Each model spells out its own predicate, because one built from a generic key path can't be
 // turned into a query
 extension MediaProgress {
   public static func observe(bookID: String) -> AsyncStream<MediaProgress?> {
@@ -23,18 +23,18 @@ extension LocalEpisode {
 }
 
 extension PersistentModel {
-  // SIREN: takes a predicate, so the first read loads one row instead of the whole table
+  // Takes a predicate, so the first read loads one row instead of the whole table
   fileprivate static func observe(where predicate: Predicate<Self>) -> AsyncStream<Self?> {
     let entityName = String(describing: Self.self)
     return AsyncStream { continuation in
       let task = Task { @MainActor in
         let ctx = ModelContextProvider.shared.context
-        var descriptor = FetchDescriptor<Self>(predicate: predicate)  // SIREN
-        descriptor.fetchLimit = 1  // SIREN
+        var descriptor = FetchDescriptor<Self>(predicate: predicate)
+        descriptor.fetchLimit = 1
         var targetID: PersistentIdentifier?
 
         do {
-          if let model = try ctx.fetch(descriptor).first {  // SIREN
+          if let model = try ctx.fetch(descriptor).first {
             targetID = model.persistentModelID
             nonisolated(unsafe) let model: Self? = model
             continuation.yield(model)
@@ -74,7 +74,7 @@ extension PersistentModel {
               guard
                 let matched = modelContext.model(for: identifier) as? Self,
                 !matched.isDeleted,
-                (try? predicate.evaluate(matched)) == true  // SIREN
+                (try? predicate.evaluate(matched)) == true
               else { continue }
 
               targetID = identifier

@@ -34,7 +34,7 @@ public final class LocalEpisode {
 
     guard
       let appGroupURL = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"  // SIREN: Siren identifiers
+        forSecurityApplicationGroupIdentifier: "group.com.inceptyon.siren"
       )
     else {
       return nil
@@ -149,12 +149,12 @@ extension LocalEpisode {
       context.insert(self)
     }
 
-    try context.save()  // SIREN
+    try context.save()
   }
 
   public func delete() throws {
     let context = ModelContextProvider.shared.context
     context.delete(self)
-    try context.save()  // SIREN
+    try context.save()
   }
 }

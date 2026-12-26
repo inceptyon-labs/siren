@@ -33,7 +33,7 @@ enum DownloadRecords {
         track.relativePath == nil
       else { return }
       track.relativePath = URL(string: relativePath)
-      logFailedSave(to: AppLogger.download) { try book.save() }  // SIREN
+      logFailedSave(to: AppLogger.download) { try book.save() }
 
     case "ebooks":
       guard
@@ -41,7 +41,7 @@ enum DownloadRecords {
         book.ebookFile == nil
       else { return }
       book.ebookFile = URL(string: relativePath)
-      logFailedSave(to: AppLogger.download) { try book.save() }  // SIREN
+      logFailedSave(to: AppLogger.download) { try book.save() }
 
     case "episodes" where components.count == 5:
       guard
@@ -50,7 +50,7 @@ enum DownloadRecords {
         track.relativePath == nil
       else { return }
       track.relativePath = URL(string: relativePath)
-      logFailedSave(to: AppLogger.download) { try episode.save() }  // SIREN
+      logFailedSave(to: AppLogger.download) { try episode.save() }
 
     default:
       break
@@ -79,7 +79,7 @@ enum DownloadRecords {
 
   static func deleteRequest(for itemID: String) {
     guard let request = try? DownloadRequest.fetch(itemID: itemID) else { return }
-    logFailedSave(to: AppLogger.download) { try request.delete() }  // SIREN
+    logFailedSave(to: AppLogger.download) { try request.delete() }
   }
 
   static func stampDownloadDate(for itemID: String) {

@@ -24,7 +24,7 @@ struct RemotePlayerView: View {
               Image(systemName: "ellipsis")
             }
           )
-          .accessibilityLabel("Options")  // SIREN
+          .accessibilityLabel("Options")
         }
       }
       .sheet(isPresented: $showOptions) {

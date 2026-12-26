@@ -127,7 +127,7 @@ final class BookPlayerModel: BookPlayer.Model {
     do {
       self.mediaProgress = try MediaProgress.getOrCreate(for: id, duration: duration)
     } catch {
-      // SIREN: a full disk shouldn't crash the player
+      // A full disk shouldn't crash the player
       AppLogger.player.error("Failed to create MediaProgress for \(id): \(error)")
       self.mediaProgress = MediaProgress(bookID: id, id: nil, duration: duration)
     }

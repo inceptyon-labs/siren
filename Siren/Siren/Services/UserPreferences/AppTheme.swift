@@ -2,14 +2,14 @@ import SwiftUI
 import UIKit
 
 enum AppTheme: String, CaseIterable {
-  case siren  // SIREN: Siren's ground and row colors
+  case siren  // Siren's ground and row colors
   case sepia
   case system
   case pure
 
   var displayText: LocalizedStringResource {
     switch self {
-    case .siren: "Siren"  // SIREN: Siren theme
+    case .siren: "Siren"
     case .sepia: "Sepia"
     case .system: "System"
     case .pure: "Pure"
@@ -18,7 +18,7 @@ enum AppTheme: String, CaseIterable {
 
   var colors: Colors {
     switch self {
-    case .siren:  // SIREN: Siren theme
+    case .siren:
       Colors(background: Colors.Background(page: SirenTheme.ground, card: SirenTheme.raised))
     case .sepia:
       Colors(

@@ -1,6 +1,6 @@
 import API
 import Foundation
-import Logging  // SIREN
+import Logging
 import Models
 import WidgetKit
 
@@ -9,7 +9,7 @@ final class StatsPageViewModel: StatsPageView.Model {
   private let sessionsPageSize = 20
   private var nextSessionsPage = 0
   private var totalSessionsPages = 0
-  private var hasLoadedStats = false  // SIREN
+  private var hasLoadedStats = false
 
   init() {
     super.init(isLoading: true, dailyGoalMinutes: UserPreferences.shared.dailyGoalMinutes)
@@ -24,15 +24,14 @@ final class StatsPageViewModel: StatsPageView.Model {
   }
 
   private func fetchStats() async {
-    if !hasLoadedStats { isLoading = true }  // SIREN: for Try Again
+    if !hasLoadedStats { isLoading = true }  // for Try Again
     do {
       let stats = try await Audiobookshelf.shared.authentication.fetchListeningStats()
-      // SIREN
       hasLoadedStats = true
       loadError = nil
       await processStats(stats)
     } catch {
-      // SIREN: statistics already on screen stay
+      // Statistics already on screen stay
       AppLogger.viewModel.error("Failed to fetch listening stats: \(error)")
       if !hasLoadedStats { loadError = error.localizedDescription }
       isLoading = false
@@ -40,15 +39,15 @@ final class StatsPageViewModel: StatsPageView.Model {
   }
 
   private func fetchInitialSessions() async {
-    await fetchSessions(page: 0)  // SIREN
+    await fetchSessions(page: 0)
   }
 
   override func onLoadMoreSessions() {
     guard !isLoadingMoreSessions, hasMoreSessions else { return }
-    Task { await fetchSessions(page: nextSessionsPage) }  // SIREN
+    Task { await fetchSessions(page: nextSessionsPage) }
   }
 
-  // SIREN: takes the page, so the first one replaces the list only once it's here
+  // Takes the page, so the first one replaces the list only once it's here
   private func fetchSessions(page: Int) async {
     guard !isLoadingMoreSessions else { return }
     isLoadingMoreSessions = true
@@ -56,7 +55,7 @@ final class StatsPageViewModel: StatsPageView.Model {
 
     do {
       let response = try await Audiobookshelf.shared.authentication.fetchListeningHistory(
-        page: page,  // SIREN
+        page: page,
         itemsPerPage: sessionsPageSize
       )
 
@@ -69,7 +68,6 @@ final class StatsPageViewModel: StatsPageView.Model {
         )
       }
 
-      // SIREN
       if page == 0 { recentSessions = [] }
       sessionsLoadError = nil
       recentSessions.append(contentsOf: new)
@@ -77,7 +75,6 @@ final class StatsPageViewModel: StatsPageView.Model {
       nextSessionsPage = response.page + 1
       hasMoreSessions = nextSessionsPage < totalSessionsPages
     } catch {
-      // SIREN
       AppLogger.viewModel.error("Failed to fetch listening sessions: \(error)")
       if page > 0 {
         hasMoreSessions = false
@@ -91,7 +88,7 @@ final class StatsPageViewModel: StatsPageView.Model {
     dailyGoalMinutes = minutes
     preferences.dailyGoalMinutes = minutes
 
-    if let sharedDefaults = UserDefaults(suiteName: "group.com.inceptyon.siren"),  // SIREN: Siren identifiers
+    if let sharedDefaults = UserDefaults(suiteName: "group.com.inceptyon.siren"),
       let data = sharedDefaults.data(forKey: "listeningStats"),
       var stats = try? JSONDecoder().decode(WidgetStatsData.self, from: data)
     {

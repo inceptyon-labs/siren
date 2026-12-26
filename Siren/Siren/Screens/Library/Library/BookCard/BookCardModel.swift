@@ -115,7 +115,7 @@ final class BookCardModel: BookCard.Model {
     )
 
     setupDownloadProgressObserver(showsIndicator: true)
-    asin = item.media.metadata.asin  // SIREN: Audible ratings
+    asin = item.media.metadata.asin
 
     contextMenu = BookCardContextMenuModel(
       item,
@@ -128,7 +128,7 @@ final class BookCardModel: BookCard.Model {
   private func setupDownloadProgressObserver(showsIndicator: Bool) {
     let id = self.id
     downloadStateCancellable = DownloadManager.shared.$downloadStates
-      .map { $0[id] }  // SIREN: only this card's state, and only when it changes
+      .map { $0[id] }  // only this card's state, and only when it changes
       .removeDuplicates()
       .sink { [weak self] state in
         guard let self else { return }
@@ -137,7 +137,7 @@ final class BookCardModel: BookCard.Model {
         } else {
           self.cover.downloadProgress = nil
           if showsIndicator {
-            self.isDownloaded = state == .downloaded  // SIREN
+            self.isDownloaded = state == .downloaded
           }
         }
       }

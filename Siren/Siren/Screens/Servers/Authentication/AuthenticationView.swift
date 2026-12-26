@@ -151,7 +151,7 @@ struct AuthenticationView: View {
       }
       .disabled(model.isLoading)
     } footer: {
-      Text("Add **siren://oauth** to audiobookshelf server redirect URIs")  // SIREN: Siren identifiers
+      Text("Add **siren://oauth** to audiobookshelf server redirect URIs")
         .textSelection(.enabled)
         .font(.footnote)
     }

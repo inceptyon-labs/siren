@@ -1,4 +1,4 @@
-import API  // SIREN: WatchLocalSession is there, with the rules for keeping and joining sessions
+import API  // WatchLocalSession is there, with the rules for keeping and joining sessions
 import Foundation
 
 final class WatchLocalSessionStore {
@@ -14,7 +14,7 @@ final class WatchLocalSessionStore {
       return
     }
     guard let sessions = try? JSONDecoder().decode([WatchLocalSession].self, from: data) else {
-      // SIREN: keep unsent listening that couldn't be read instead of overwriting it
+      // Keep unsent listening that couldn't be read instead of overwriting it
       UserDefaults.standard.set(data, forKey: sessionsKey + ".unreadable")
       self.sessions = []
       return
@@ -22,7 +22,7 @@ final class WatchLocalSessionStore {
     self.sessions = sessions
   }
 
-  // SIREN: each session belongs to one sign-in
+  // Each session belongs to one sign-in
   func record(
     bookID: String,
     podcastID: String?,
@@ -44,7 +44,7 @@ final class WatchLocalSessionStore {
   }
 
   func remove(synced: [String: Double], idleFor interval: TimeInterval) {
-    let remaining = sessions.remaining(synced: synced, idleFor: interval)  // SIREN
+    let remaining = sessions.remaining(synced: synced, idleFor: interval)
     guard remaining.count != sessions.count else { return }
     save(remaining)
   }

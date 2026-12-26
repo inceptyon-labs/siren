@@ -101,7 +101,7 @@ final class DownloadSessionDelegate: NSObject, URLSessionDownloadDelegate, @unch
       at: destination.deletingLastPathComponent(),
       withIntermediateDirectories: true
     )
-    // SIREN: swap in one step, so a failed move leaves the old file
+    // Swap in one step, so a failed move leaves the old file
     if FileManager.default.fileExists(atPath: destination.path) {
       _ = try FileManager.default.replaceItemAt(destination, withItemAt: location)
     } else {

@@ -16,7 +16,7 @@ final class LocalBookStorage: ObservableObject {
       return
     }
     guard let books = try? JSONDecoder().decode([WatchBook].self, from: data) else {
-      // SIREN: keep what couldn't be read instead of overwriting it with an empty list
+      // Keep what couldn't be read instead of overwriting it with an empty list
       UserDefaults.standard.set(data, forKey: booksKey + ".unreadable")
       self.books = []
       couldNotRead = true
@@ -26,7 +26,7 @@ final class LocalBookStorage: ObservableObject {
   }
 
   func saveBooks(_ books: [WatchBook]) {
-    // SIREN: the saved copy leaves out sign-in tokens; a download that then gets a 401 fetches
+    // The saved copy leaves out sign-in tokens; a download that then gets a 401 fetches
     // fresh track URLs from the phone
     let data = try? JSONEncoder().encode(books.map(\.withoutURLTokens))
     UserDefaults.standard.set(data, forKey: booksKey)

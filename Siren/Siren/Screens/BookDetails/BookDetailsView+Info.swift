@@ -157,9 +157,9 @@ extension BookDetailsView {
     VStack(alignment: .leading, spacing: 12) {
       Text("Description")
         .font(.headline)
-        .accessibilityAddTraits(.isButton)  // SIREN
-        .accessibilityHint(isDescriptionExpanded ? "Shows less" : "Shows all of it")  // SIREN
-        .accessibilityAction { isDescriptionExpanded.toggle() }  // SIREN
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(isDescriptionExpanded ? "Shows less" : "Shows all of it")
+        .accessibilityAction { isDescriptionExpanded.toggle() }
 
       ZStack(alignment: .bottom) {
         RichText(

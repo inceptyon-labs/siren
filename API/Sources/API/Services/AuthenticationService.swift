@@ -6,7 +6,7 @@ import SimpleKeychain
 @MainActor
 public final class AuthenticationService: ObservableObject {
   private let audiobookshelf: Audiobookshelf
-  private let keychain = SimpleKeychain(service: "com.inceptyon.siren")  // SIREN: Siren identifiers
+  private let keychain = SimpleKeychain(service: "com.inceptyon.siren")
 
   enum Keys {
     static let connections = "audiobookshelf_server_connections"
@@ -15,7 +15,7 @@ public final class AuthenticationService: ObservableObject {
 
   /// False when the stored sign-ins exist but couldn't be read this launch (a locked Keychain):
   /// saving then would replace them with only what's in memory.
-  private var canSaveConnections = true  // SIREN
+  private var canSaveConnections = true
 
   private var connections: [String: Connection] = [:] {
     didSet {
@@ -23,7 +23,7 @@ public final class AuthenticationService: ObservableObject {
         AppLogger.authentication.error("Stored sign-ins couldn't be read this launch; not overwriting them")
         return
       }
-      // SIREN: a failed write is logged; it means signing in again after the next launch
+      // A failed write is logged; it means signing in again after the next launch
       do {
         if !connections.isEmpty {
           try keychain.set(JSONEncoder().encode(connections), forKey: Keys.connections)
@@ -60,9 +60,9 @@ public final class AuthenticationService: ObservableObject {
   init(audiobookshelf: Audiobookshelf) {
     self.audiobookshelf = audiobookshelf
 
-    LeftoverSignIns.removeOnFreshInstall()  // SIREN: before they're read
+    LeftoverSignIns.removeOnFreshInstall()  // before they're read
 
-    // SIREN: "none stored" is the only read failure that means empty
+    // "none stored" is the only read failure that means empty
     do {
       let data = try keychain.data(forKey: Keys.connections)
       if let decoded = try? JSONDecoder().decode([String: Connection].self, from: data) {
@@ -218,7 +218,7 @@ public final class AuthenticationService: ObservableObject {
       throw Audiobookshelf.AudiobookshelfError.networkError("Server not found")
     }
     server = newServer
-    ImagePipeline.shared = .siren(for: newServer)  // SIREN: headers to the server's hosts only
+    ImagePipeline.shared = .siren(for: newServer)  // headers to the server's hosts only
   }
 
   public func restoreConnection(_ connection: Connection) {
@@ -250,11 +250,11 @@ public final class AuthenticationService: ObservableObject {
   public func updateAlternativeURL(_ serverID: String, url: URL?) {
     guard let server = servers[serverID] else { return }
     server.alternativeURL = url
-    if url == nil { server.allowsHTTPFallback = false }  // SIREN
+    if url == nil { server.allowsHTTPFallback = false }
     connections[serverID] = Connection(server)
     refreshRedactedHosts()
     if self.server?.id == serverID {
-      ImagePipeline.shared = .siren(for: server)  // SIREN: the image headers follow the hosts
+      ImagePipeline.shared = .siren(for: server)  // the image headers follow the hosts
     }
   }
 
@@ -264,7 +264,7 @@ public final class AuthenticationService: ObservableObject {
     connections[serverID] = Connection(server)
   }
 
-  public func setAllowsHTTPFallback(_ serverID: String, allows: Bool) {  // SIREN
+  public func setAllowsHTTPFallback(_ serverID: String, allows: Bool) {
     guard let server = servers[serverID] else { return }
     server.allowsHTTPFallback = allows
     if !allows, server.urlMode == .fallback, server.isAlternativeLessSecure { server.urlMode = .primary }
@@ -292,7 +292,7 @@ public final class AuthenticationService: ObservableObject {
     server.customHeaders = customHeaders
 
     if self.server?.id == serverID {
-      ImagePipeline.shared = .siren(for: server)  // SIREN: headers to the server's hosts only
+      ImagePipeline.shared = .siren(for: server)  // headers to the server's hosts only
     }
 
     var allConnections = connections
@@ -344,7 +344,7 @@ public final class AuthenticationService: ObservableObject {
         alias: existingServer.alias,
         alternativeURL: existingServer.alternativeURL,
         isUsingAlternativeURL: existingServer.urlMode == .alternative,
-        allowsHTTPFallback: existingServer.allowsHTTPFallback  // SIREN
+        allowsHTTPFallback: existingServer.allowsHTTPFallback
       )
 
       var allConnections = connections
@@ -372,7 +372,7 @@ public final class AuthenticationService: ObservableObject {
 
   /// Asks the server to end this sign-in (`POST /logout`), so its refresh token stops working.
   /// Best effort: an API key, or a server that can't be reached, stays signed in on the server.
-  public func revokeSignIn(_ serverID: String) async {  // SIREN
+  public func revokeSignIn(_ serverID: String) async {
     guard let server = servers[serverID],
       case .bearer(_, let refreshToken, _, _) = server.token, !refreshToken.isEmpty
     else { return }
@@ -398,7 +398,7 @@ public final class AuthenticationService: ObservableObject {
       )
     }
 
-    let serverID = server?.id  // SIREN: the account this request is for; another may be active when it answers
+    let serverID = server?.id  // the account this request is for; another may be active when it answers
 
     let request = NetworkRequest<Authorize>(
       path: "/api/authorize",
@@ -409,7 +409,7 @@ public final class AuthenticationService: ObservableObject {
     do {
       let response = try await networkService.send(request)
       let authorize = response.value
-      let server = serverID.flatMap { servers[$0] }  // SIREN
+      let server = serverID.flatMap { servers[$0] }
       server?.update(with: authorize)
       if let server, let legacyToken = authorize.user.token, !legacyToken.isEmpty,
         case .bearer(let accessToken, let refreshToken, let expiresAt, let currentLegacyToken) = server.token,
@@ -550,7 +550,7 @@ public final class AuthenticationService: ObservableObject {
         customHeaders: customHeaders
       )
       updateAlias(connectionID, alias: alias)
-      await audiobookshelf.willSwitch(to: connectionID)  // SIREN
+      await audiobookshelf.willSwitch(to: connectionID)
       try switchToServer(connectionID)
       return connectionID
 
@@ -565,7 +565,7 @@ public final class AuthenticationService: ObservableObject {
 
       _ = try await refreshToken(for: server)
 
-      await audiobookshelf.willSwitch(to: connection.id)  // SIREN
+      await audiobookshelf.willSwitch(to: connection.id)
       restoreConnection(Connection(server))
       return connection.id
 

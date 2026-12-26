@@ -13,7 +13,6 @@ struct RectangularBookWidgetView: View {
   }
   let action: Action
 
-  // SIREN: Siren identifiers
   @AppStorage("timeRemainingAdjustsWithSpeed", store: UserDefaults(suiteName: "group.com.inceptyon.siren"))
   var timeRemainingAdjustsWithSpeed: Bool = true
 

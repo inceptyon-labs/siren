@@ -30,7 +30,7 @@ public final class Audiobookshelf {
   private init() {
     setupNetworkService()
 
-    ImagePipeline.shared = .siren(for: authentication.server)  // SIREN: headers to the server's hosts only
+    ImagePipeline.shared = .siren(for: authentication.server)  // headers to the server's hosts only
   }
 
   public func logout(serverID: String) {
@@ -60,7 +60,7 @@ public final class Audiobookshelf {
   }
 
   public func switchToServer(_ serverID: String) async throws {
-    if authentication.servers[serverID] != nil { await willSwitch(to: serverID) }  // SIREN
+    if authentication.servers[serverID] != nil { await willSwitch(to: serverID) }
     try authentication.switchToServer(serverID)
 
     guard let server = authentication.server else {
@@ -74,9 +74,9 @@ public final class Audiobookshelf {
 
   /// Runs before another sign-in becomes the active one, so what's playing is saved and closed
   /// under the sign-in it belongs to.
-  public var onServerWillSwitch: (() async -> Void)?  // SIREN
+  public var onServerWillSwitch: (() async -> Void)?
 
-  func willSwitch(to serverID: String) async {  // SIREN
+  func willSwitch(to serverID: String) async {
     guard authentication.server?.id != serverID else { return }
     await onServerWillSwitch?()
   }

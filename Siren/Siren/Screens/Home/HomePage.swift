@@ -163,7 +163,6 @@ struct HomePage: View {
           .foregroundColor(.primary)
 
         Text(
-          // SIREN: Siren name
           "Siren plays the audiobooks and podcasts on your Audiobookshelf server. Connect one to start listening."
         )
         .font(.body)
@@ -254,7 +253,7 @@ extension HomePage {
         showingSettings = true
       } label: {
         Image(systemName: "gear")
-          .accessibilityLabel("Settings")  // SIREN
+          .accessibilityLabel("Settings")
       }
       .tint(.primary)
     }

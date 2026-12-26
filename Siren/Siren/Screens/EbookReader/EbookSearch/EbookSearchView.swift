@@ -140,7 +140,7 @@ private struct SearchField: View {
           text = ""
         } label: {
           Image(systemName: "xmark.circle.fill")
-            .accessibilityLabel("Clear search")  // SIREN
+            .accessibilityLabel("Clear search")
             .foregroundStyle(.secondary)
         }
       }

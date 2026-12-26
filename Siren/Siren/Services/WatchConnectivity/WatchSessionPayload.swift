@@ -25,11 +25,11 @@ enum WatchSessionPayload {
       )
     }
 
-    let serverID = WatchSignIn.activeServerID  // SIREN
+    let serverID = WatchSignIn.activeServerID
     let source = try await fetchSource(bookID: bookID, podcastID: podcastID, forDownload: forDownload)
     var (payload, itemTracks) = try describe(source.libraryItem, bookID: bookID)
 
-    // SIREN: the requests above were made with the sign-in that was active then
+    // The requests above were made with the sign-in that was active then
     guard let token = Audiobookshelf.shared.authentication.server?.token, WatchSignIn.activeServerID == serverID else {
       throw NSError(
         domain: "WatchConnectivity",
@@ -69,7 +69,7 @@ enum WatchSessionPayload {
 
     payload["id"] = bookID
     payload["sessionID"] = source.sessionID ?? ""
-    payload["serverID"] = serverID  // SIREN
+    payload["serverID"] = serverID
     payload["currentTime"] = source.currentTime
     payload["tracks"] = tracks
     return payload

@@ -75,7 +75,7 @@ struct SirenLiveSendSheet: View {
       }
       recipients = rows
       #if DEBUG
-      // SIREN: -SirenScreenshotSendTo preselects recipients
+      // -SirenScreenshotSendTo preselects recipients
       if SirenScreenshotMode.isActive { selection = SirenScreenshotMode.sendSelection(members) }
       #endif
     } catch {

@@ -137,11 +137,11 @@ final class BookDetailsViewModel: BookDetailsView.Model {
   }
 
   private func loadBookFromAPI() async {
-    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
+    let serverID = Audiobookshelf.shared.authentication.server?.id
     do {
       let book = try await booksService.fetch(id: bookID)
       self.book = book
-      asin = book.media.metadata.asin  // SIREN: Audible ratings
+      asin = book.media.metadata.asin
 
       let authors =
         book.media.metadata.authors?.map { apiAuthor in
@@ -217,7 +217,7 @@ final class BookDetailsViewModel: BookDetailsView.Model {
       Task { await loadNarration(for: book) }
 
       if localBook?.isDeleted == false,
-        Audiobookshelf.shared.authentication.server?.id == serverID  // SIREN: not in another account's database
+        Audiobookshelf.shared.authentication.server?.id == serverID  // not in another account's database
       {
         try? LocalBook(from: book).save()
         DownloadCovers.backfillMissingCovers()
@@ -432,7 +432,7 @@ final class BookDetailsViewModel: BookDetailsView.Model {
   private func setupItemObservation() {
     let bookID = bookID
     itemObservation = Task { [weak self] in
-      for await updatedItem in LocalBook.observe(bookID: bookID) {  // SIREN
+      for await updatedItem in LocalBook.observe(bookID: bookID) {
         self?.localBook = updatedItem
         self?.updateActions()
       }
@@ -442,7 +442,7 @@ final class BookDetailsViewModel: BookDetailsView.Model {
   private func setupProgressObservation() {
     let bookID = bookID
     progressObservation = Task { [weak self] in
-      for await mediaProgress in MediaProgress.observe(bookID: bookID) {  // SIREN
+      for await mediaProgress in MediaProgress.observe(bookID: bookID) {
         self?.mediaProgress = mediaProgress
       }
     }

@@ -144,7 +144,7 @@ final class NetworkService: @unchecked Sendable {
 
     let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
 
-    return "Siren/\(appVersion) (\(platform))"  // SIREN: Siren name
+    return "Siren/\(appVersion) (\(platform))"
   }()
 
   private let decoder: JSONDecoder = {
@@ -198,7 +198,7 @@ final class NetworkService: @unchecked Sendable {
       }
 
       let nextMode: Server.URLMode = previousMode == .primary ? .fallback : .primary
-      // SIREN: the sign-in goes from HTTPS to HTTP only if the person allowed it
+      // The sign-in goes from HTTPS to HTTP only if the person allowed it
       if nextMode == .fallback, await server.isAlternativeLessSecure, await !server.allowsHTTPFallback { throw error }
       await MainActor.run { server.urlMode = nextMode }
 
@@ -264,7 +264,7 @@ final class NetworkService: @unchecked Sendable {
   }
 
   private func updateStatus(afterHTTPError statusCode: Int) async {
-    // SIREN: once a refresh has been refused, stay signed out rather than flipping back to a
+    // Once a refresh has been refused, stay signed out rather than flipping back to a
     // connection error on every request until the next refresh try
     if statusCode == 401, let server, await server.canAttemptRefresh,
       await server.status != .authenticationError
@@ -339,7 +339,7 @@ final class NetworkService: @unchecked Sendable {
       throw NetworkError.invalidResponse
     }
 
-    // SIREN: ids go into paths as one segment each; `.` or `..` would aim the request elsewhere
+    // Ids go into paths as one segment each; `.` or `..` would aim the request elsewhere
     if request.path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." }) {
       throw URLError(.badURL)
     }
@@ -450,7 +450,7 @@ extension String {
     return result.redactingCredentialQueryItems
   }
 
-  // SIREN: tokens also travel as query items (`?token=`), and an error's text carries its URL
+  // Tokens also travel as query items (`?token=`), and an error's text carries its URL
   private static let credentialQueryItem = try? NSRegularExpression(
     pattern: #"([?&](?:token|code|code_verifier|state)=)[^&\s"'<>,;)}\]]+"#,
     options: [.caseInsensitive]

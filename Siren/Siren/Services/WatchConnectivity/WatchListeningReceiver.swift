@@ -31,7 +31,7 @@ final class WatchListeningReceiver {
         let duration = dict["duration"] as? Double,
         let currentTime = dict["currentTime"] as? Double,
         let updatedAt = dict["updatedAt"] as? Double,
-        WatchSignIn.belongsToActive(dict),  // SIREN
+        WatchSignIn.belongsToActive(dict),
         updatedAt > syncedLocalSessions[id, default: 0],
         updatedAt > (pendingLocalSessions[id]?["updatedAt"] as? Double ?? 0)
       else { continue }
@@ -43,7 +43,7 @@ final class WatchListeningReceiver {
         listenedAt: Date(timeIntervalSince1970: updatedAt)
       )
 
-      // SIREN: one sent without a sign-in is posted only for the one it was just saved to
+      // One sent without a sign-in is posted only for the one it was just saved to
       var dict = dict
       dict["serverID"] = WatchSignIn.activeServerID
       pendingLocalSessions[id] = dict
@@ -67,7 +67,7 @@ final class WatchListeningReceiver {
     while !pendingLocalSessions.isEmpty {
       let sessionsData = pendingLocalSessions.values.filter { dict in
         guard let id = dict["id"] as? String, let updatedAt = dict["updatedAt"] as? Double else { return false }
-        return updatedAt > syncedLocalSessions[id, default: 0] && WatchSignIn.belongsToActive(dict)  // SIREN
+        return updatedAt > syncedLocalSessions[id, default: 0] && WatchSignIn.belongsToActive(dict)
       }
       pendingLocalSessions.removeAll()
 
@@ -131,13 +131,13 @@ final class WatchListeningReceiver {
       updatedAt: Int(updatedAt * 1000),
       deviceInfo: SessionSync.DeviceInfo(
         deviceID: Self.watchDeviceID,
-        clientName: "Siren Watch",  // SIREN: Siren name
+        clientName: "Siren Watch",
         model: nil
       )
     )
   }
 
-  // SIREN: whether the listening was saved for the sign-in it belongs to and reached the server
+  // Whether the listening was saved for the sign-in it belongs to and reached the server
   func handleProgressReport(_ message: [String: Any]) async -> Bool {
     guard WatchSignIn.belongsToActive(message),
       let bookID = message["bookID"] as? String,
@@ -165,13 +165,13 @@ final class WatchListeningReceiver {
     }
   }
 
-  // SIREN: a report that arrives after newer listening on the phone doesn't move it back
+  // A report that arrives after newer listening on the phone doesn't move it back
   private func savePosition(bookID: String, currentTime: Double, duration: Double, listenedAt: Date) {
     let local = try? MediaProgress.fetch(bookID: bookID)
     guard local.map({ listenedAt > $0.lastUpdate }) ?? true else { return }
 
     let safeDuration = max(duration, 1)
-    logFailedSave(to: AppLogger.watchConnectivity) {  // SIREN
+    logFailedSave(to: AppLogger.watchConnectivity) {
       try MediaProgress.updateProgress(
         for: bookID,
         currentTime: currentTime,

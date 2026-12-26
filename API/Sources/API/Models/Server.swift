@@ -11,7 +11,7 @@ public final class Server {
   public internal(set) var alias: String?
   public internal(set) var alternativeURL: URL?
   public var urlMode: URLMode
-  /// SIREN: whether a request that fails on an HTTPS main address may be sent again to an HTTP
+  /// Whether a request that fails on an HTTPS main address may be sent again to an HTTP
   /// alternative. Off unless the person turns it on: on another network, that address can be
   /// someone else's device, and the request carries the sign-in and the custom headers.
   public internal(set) var allowsHTTPFallback: Bool
@@ -26,7 +26,7 @@ public final class Server {
     urlMode == .alternative || urlMode == .fallback
   }
 
-  /// SIREN: the main address is encrypted and the alternative isn't.
+  /// The main address is encrypted and the alternative isn't.
   public var isAlternativeLessSecure: Bool {
     guard let alternativeURL else { return false }
     return baseURL.scheme?.lowercased() == "https" && alternativeURL.scheme?.lowercased() != "https"
@@ -98,7 +98,7 @@ public final class Server {
     self.alias = connection.alias
     self.alternativeURL = connection.alternativeURL
     self.urlMode = connection.isUsingAlternativeURL ? .alternative : .primary
-    self.allowsHTTPFallback = connection.allowsHTTPFallback  // SIREN
+    self.allowsHTTPFallback = connection.allowsHTTPFallback
     self.storage = UserDefaults(suiteName: "connection.\(connection.id)") ?? .standard
   }
 }

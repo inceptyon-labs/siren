@@ -9,7 +9,7 @@ public struct RequestsAccount: Sendable, Equatable {
   public let token: String
   /// Sent with every request, for a proxy in front of ReadMeABook (a Cloudflare Access service
   /// token, say). Kept in the Keychain beside the token.
-  public let headers: [String: String]  // SIREN
+  public let headers: [String: String]
 
   public init(url: URL, token: String, headers: [String: String] = [:]) {
     self.url = url

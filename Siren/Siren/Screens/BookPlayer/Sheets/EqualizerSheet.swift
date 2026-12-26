@@ -151,10 +151,10 @@ struct EqualizerSheet: View {
             range: -12...12
           )
           .frame(height: 160)
-          .accessibilityElement()  // SIREN
-          .accessibilityLabel(spokenFrequency(model.bandLabels[index]))  // SIREN
-          .accessibilityValue("\(formattedGain(model.bandGains[index])) decibels")  // SIREN
-          .accessibilityAdjustableAction { direction in  // SIREN
+          .accessibilityElement()
+          .accessibilityLabel(spokenFrequency(model.bandLabels[index]))
+          .accessibilityValue("\(formattedGain(model.bandGains[index])) decibels")
+          .accessibilityAdjustableAction { direction in
             let step: Float
             switch direction {
             case .increment: step = 1
@@ -230,7 +230,6 @@ struct EqualizerSheet: View {
     }
   }
 
-  // SIREN
   private func spokenFrequency(_ label: String) -> String {
     label.hasSuffix("K") ? "\(label.dropLast()) kilohertz" : "\(label) hertz"
   }

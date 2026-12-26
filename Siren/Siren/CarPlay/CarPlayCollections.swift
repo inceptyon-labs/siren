@@ -1,7 +1,7 @@
 import API
 @preconcurrency import CarPlay
 import Foundation
-import Logging  // SIREN
+import Logging
 
 final class CarPlayCollections {
   private let interfaceController: CPInterfaceController
@@ -31,7 +31,7 @@ final class CarPlayCollections {
   private func load() async {
     let items: [CPListItem]
 
-    // SIREN: a failed request isn't an empty list
+    // A failed request isn't an empty list
     do {
       switch mode {
       case .collections:

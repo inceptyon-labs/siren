@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
   name: "API",
-  platforms: [.iOS(.v17), .watchOS(.v10), .tvOS(.v17)],  // SIREN: tvOS for the Apple TV app
+  platforms: [.iOS(.v17), .watchOS(.v10), .tvOS(.v17)],
   products: [
     .library(
       name: "API",
@@ -27,7 +27,7 @@ let package = Package(
         .product(name: "Pulse", package: "Pulse"),
       ],
     ),
-    // SIREN: the services aren't Sendable, and the app that calls them builds in Swift 5 mode too
+    // The services aren't Sendable, and the app that calls them builds in Swift 5 mode too
     .testTarget(
       name: "APITests",
       dependencies: ["API", .product(name: "Logging", package: "swift-log")],

@@ -53,7 +53,7 @@ struct SirenRootSwitch: View {
     if let screen = SirenDemoScreen.requested {
       SirenDemoScreenView(screen: screen)
     } else {
-      // SIREN: -SirenScreenshotServer signs in before the app's startup checks
+      // -SirenScreenshotServer signs in before the app's startup checks
       app(content.modifier(SirenScreenshotGate()))
     }
     #else

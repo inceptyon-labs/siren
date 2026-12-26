@@ -22,10 +22,9 @@ struct SirenWatch: App {
 }
 
 extension ImagePipeline {
-  // SIREN: Siren identifiers
   nonisolated private static let dataCache = try? DataCache(name: "com.inceptyon.siren.watch.images")
 
-  // SIREN: custom headers go only to the server's own hosts
+  // Custom headers go only to the server's own hosts
   nonisolated static func watch(customHeaders: [String: String]?, hosts: Set<String> = []) -> ImagePipeline {
     ImagePipeline {
       let config = URLSessionConfiguration.default
