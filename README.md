@@ -29,7 +29,7 @@ Signing in with OpenID Connect needs `siren://oauth` in the server's **Allowed M
 - `Siren/`: the Xcode project, with the app, Watch app, widget and Apple TV targets.
 - `Siren/Siren/SirenUI/`: Siren's new screens.
 - `SirenKit/`: Siren's own logic (ReadMeABook, Audible catalog, server admin, household, recommendations).
-- `API/`, `Models/`, `PlayerIntents/`: packages inherited from upstream.
+- `API/`, `Models/`, `PlayerIntents/`: packages Siren inherited from the client it was forked from.
 - `design/`: logo sources and the progress-art prototypes.
 
 ## Contributing
@@ -44,7 +44,5 @@ Siren started as a fork of an open-source Audiobookshelf client, and uses two li
 - **AGPL-3.0** ([LICENSE-AGPL](LICENSE-AGPL)), copyright Inceptyon Labs LLC: Siren's own code in `Siren/Siren/SirenUI/`, `SirenKit/`, `scripts/` and `design/prototypes/`.
 
 The Siren name, icon and logo are not covered by either license: see [TRADEMARKS.md](TRADEMARKS.md).
-
-Fixes from upstream come in by cherry-pick: see [`docs/upstream-sync.md`](docs/upstream-sync.md).
 
 Siren is not affiliated with the Audiobookshelf project.

@@ -31,7 +31,7 @@ scripts/test.sh
 
 ## How the code is written
 
-- Two licenses, by folder (see [README.md](README.md#license)). New features go in new files under `Siren/Siren/SirenUI/` or `SirenKit/`. Keep changes to the MPL files small and mark them with `// SIREN:`, so fixes from upstream still apply.
+- Two licenses, by folder (see [README.md](README.md#license)). New features go in new files under `Siren/Siren/SirenUI/` or `SirenKit/`. Code split out of an MPL file stays under the MPL, beside the file it came from.
 - New SwiftUI views bind to the existing view models (`*Model.swift`) instead of copying their logic.
 - New third-party code must be compatible with the AGPL, the MPL and App Store distribution.
 - Keep a pull request to one change.
