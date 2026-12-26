@@ -1,5 +1,6 @@
 import API
 import Foundation
+import Logging  // SIREN
 import Models
 
 final class LibraryPageModel: LibraryPage.Model {
@@ -90,7 +91,7 @@ final class LibraryPageModel: LibraryPage.Model {
 
     self.search = SearchViewModel()
 
-    self.actions = Self.collectionActions.union(.playAll)
+    self.actions = Self.collectionActions.union([.playAll, .downloadAll])  // SIREN
   }
 
   private static var collectionActions: LibraryPage.Model.Actions {
@@ -119,14 +120,20 @@ final class LibraryPageModel: LibraryPage.Model {
     isLoadingNextPage = false
     currentPage = 0
     hasMorePages = true
-    fetched.removeAll()
-    items.removeAll()
+    // SIREN: the list stays on screen until its first page is back
 
     if isRoot {
       await filters?.refresh()
     }
 
     await loadBooks()
+  }
+
+  // SIREN: for another sort or filter, which the old list doesn't match
+  private func reload() async {
+    fetched.removeAll()
+    items.removeAll()
+    await refresh()
   }
 
   override func onSortOptionTapped(_ sortBy: SortBy) {
@@ -145,7 +152,7 @@ final class LibraryPageModel: LibraryPage.Model {
     }
 
     Task {
-      await refresh()
+      await reload()  // SIREN
     }
   }
 
@@ -182,7 +189,7 @@ final class LibraryPageModel: LibraryPage.Model {
   override func onCollapseSeriesToggled() {
     exitSelection()
     Task {
-      await refresh()
+      await reload()  // SIREN
     }
   }
 
@@ -257,32 +264,28 @@ final class LibraryPageModel: LibraryPage.Model {
   override func onResetAllProgressTapped() {
     if isSelecting {
       guard !selectedIDs.isEmpty else { return }
-      for book in selectedBooks {
-        book.contextMenu?.onResetProgressTapped()
-      }
+      apply(.reset, to: selectedBooks)  // SIREN
       exitSelection()
     } else {
-      for book in allBooks {
-        book.contextMenu?.onResetProgressTapped()
-      }
-      actions.remove(.resetProgress)
-      actions.insert(.markAsFinished)
+      apply(.reset, to: allBooks)  // SIREN
     }
   }
 
   override func onMarkAllFinishedTapped() {
     if isSelecting {
       guard !selectedIDs.isEmpty else { return }
-      for book in selectedBooks {
-        book.contextMenu?.onMarkAsFinishedTapped()
-      }
+      apply(.finish, to: selectedBooks)  // SIREN
       exitSelection()
     } else {
-      for book in allBooks {
-        book.contextMenu?.onMarkAsFinishedTapped()
-      }
-      actions.remove(.markAsFinished)
-      actions.insert(.resetProgress)
+      apply(.finish, to: allBooks)  // SIREN
+    }
+  }
+
+  // SIREN: one message for the whole list, and the menu then follows the progress the books really have
+  private func apply(_ change: SirenProgressChange, to books: [BookCard.Model]) {
+    Task {
+      await change.apply(to: books.compactMap(\.contextMenu))
+      updateActions()
     }
   }
 
@@ -329,7 +332,7 @@ final class LibraryPageModel: LibraryPage.Model {
 
   private func updateActions() {
     guard case .series = filter else { return }
-    var updatedActions = actions.intersection([.addToPlaylist, .addToCollection, .playAll])
+    var updatedActions = actions.intersection([.addToPlaylist, .addToCollection, .playAll, .downloadAll])  // SIREN
     for case let .book(model) in items {
       let progress = MediaProgress.progress(for: model.id)
       if progress > 0 {
@@ -353,7 +356,7 @@ final class LibraryPageModel: LibraryPage.Model {
     filter = resolved
 
     Task {
-      await refresh()
+      await reload()  // SIREN
     }
   }
 
@@ -414,16 +417,18 @@ final class LibraryPageModel: LibraryPage.Model {
       }
 
       currentPage += 1
+      loadError = nil  // SIREN
 
       totalCount = response.total
       hasMorePages = (currentPage * itemsPerPage) < response.total
     } catch {
       guard generation == loadGeneration else { return }
 
-      pageLoadFailed = true
-      if currentPage == 0 {
-        fetched = []
-        items = []
+      // SIREN: a failed refresh keeps the list, and a canceled one isn't a failure
+      if !Task.isCancelled {
+        AppLogger.viewModel.error("Failed to fetch books: \(error)")
+        pageLoadFailed = true
+        if fetched.isEmpty { loadError = error.localizedDescription }
       }
     }
 

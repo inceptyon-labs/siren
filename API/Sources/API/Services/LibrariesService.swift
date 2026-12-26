@@ -118,6 +118,9 @@ public final class LibrariesService: ObservableObject {
       networkService = service
     }
 
+    // SIREN: the account this request is for; another may be active when it answers
+    let targetServerID = serverID ?? audiobookshelf.authentication.server?.id ?? ""
+
     struct Response: Codable {
       let libraries: [Library]
     }
@@ -129,14 +132,12 @@ public final class LibrariesService: ObservableObject {
 
     do {
       let response = try await networkService.send(request)
-      let activeServerID = audiobookshelf.authentication.server?.id
-      let targetServerID = serverID ?? activeServerID ?? ""
       let fetched = response.value.libraries.map { library in
         var stamped = library
         stamped.serverID = targetServerID
         return stamped
       }
-      if serverID == nil || serverID == activeServerID {
+      if targetServerID == audiobookshelf.authentication.server?.id {  // SIREN
         libraries = fetched
       }
       return fetched
@@ -167,6 +168,8 @@ public final class LibrariesService: ObservableObject {
       )
     }
 
+    let serverID = audiobookshelf.authentication.server?.id  // SIREN: another may be active when it answers
+
     let request = NetworkRequest<[Personalized.Section]>(
       path: "/api/libraries/\(library.id)/personalized",
       method: .get
@@ -180,7 +183,7 @@ public final class LibrariesService: ObservableObject {
       let encoder = JSONEncoder()
       if let data = try? encoder.encode(personalized) {
         let key = Keys.personalized(libraryID: personalized.libraryID)
-        audiobookshelf.authentication.server?.storage.set(data, forKey: key)
+        serverID.flatMap { audiobookshelf.authentication.servers[$0] }?.storage.set(data, forKey: key)  // SIREN
       }
 
       return personalized

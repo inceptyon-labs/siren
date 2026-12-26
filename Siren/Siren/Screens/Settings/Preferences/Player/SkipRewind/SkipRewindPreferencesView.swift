@@ -91,6 +91,7 @@ struct SkipRewindPreferencesView: View {
                 .foregroundStyle(Color.accentColor)
             }
             TickSlider(value: $pauseThreshold, ticks: pauseTicks)
+              .accessibilityLabel("Only rewind after a pause of")  // SIREN
               .accessibilityValue(thresholdLabel(pauseThreshold))
             Text("Only rewinds if paused for \(thresholdLabel(pauseThreshold))+")
               .font(.caption)

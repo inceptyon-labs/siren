@@ -1,6 +1,6 @@
 # Siren Privacy Policy
 
-**Last updated: December 24, 2026**
+**Last updated: December 25, 2026**
 
 Siren is an app for listening to audiobooks from your own Audiobookshelf server. It is made by Inceptyon Labs LLC. Siren sends nothing to Inceptyon Labs: no analytics, no ads, no tracking, and no account with us.
 
@@ -29,7 +29,7 @@ Siren is an app for listening to audiobooks from your own Audiobookshelf server.
 
 ## Your choices
 
-You can delete downloads and stored data in Settings, sign out of a server, or delete the app to remove everything it stored on your device.
+You can delete downloads and stored data in Settings, sign out of a server, or delete the app to remove its downloads, progress, bookmarks and settings from your device. iOS keeps sign-ins in the Keychain after an app is deleted, so sign out of each server first to remove those too. If you install Siren again, it deletes any that were left.
 
 ## Children
 

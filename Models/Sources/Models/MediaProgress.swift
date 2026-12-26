@@ -183,6 +183,9 @@ extension MediaProgress {
   public func save() throws {
     let context = ModelContextProvider.shared.context
 
+    // SIREN: a row of the account that was active before a switch stays with that account
+    if let modelContext, modelContext !== context { return try modelContext.save() }
+
     if let existingProgress = try MediaProgress.fetch(bookID: bookID) {
       existingProgress.id = id
       existingProgress.lastPlayedAt = lastPlayedAt
@@ -210,9 +213,11 @@ extension MediaProgress {
   }
 
   public func delete() throws {
-    let context = ModelContextProvider.shared.context
+    let context = modelContext ?? ModelContextProvider.shared.context  // SIREN: see save()
     context.delete(self)
-    MediaProgress.cache.removeValue(forKey: self.bookID)
+    if context === ModelContextProvider.shared.context {  // SIREN
+      MediaProgress.cache.removeValue(forKey: self.bookID)
+    }
     try context.save()  // SIREN: after the cache, which changes even if this fails
   }
 
@@ -317,6 +322,16 @@ extension MediaProgress {
     cache[bookID] = 1.0
   }
 
+  // SIREN: true for a finished mark or reading progress saved here while the server couldn't be reached.
+  // The listening position doesn't count, because playback sessions send it.
+  private func isAhead(of apiProgress: User.MediaProgress) -> Bool {
+    guard Int(lastUpdate.timeIntervalSince1970) > apiProgress.lastUpdate / 1000 else { return false }
+    if isFinished, !apiProgress.isFinished { return true }
+    guard let ebookProgress, ebookProgress > 0 else { return false }
+    if let ebookLocation, ebookLocation != apiProgress.ebookLocation { return true }
+    return ebookProgress != apiProgress.ebookProgress
+  }
+
   /// Returns the rows holding progress that never reached the server, for the caller to send.
   @MainActor
   @discardableResult  // SIREN
@@ -333,11 +348,16 @@ extension MediaProgress {
       uniquingKeysWith: { first, _ in first }
     )
 
+    var unsent: [MediaProgress] = []  // SIREN
     for apiProgress in userData.mediaProgress {
       let bookID = apiProgress.episodeId ?? apiProgress.libraryItemId
 
       let item: MediaProgress
       if let existing = progressMap[bookID] {
+        // SIREN
+        if bookID != currentPlayingBookID, !pendingSessionBookIDs.contains(bookID), existing.isAhead(of: apiProgress) {
+          unsent.append(existing)
+        }
         existing.update(from: apiProgress)
         item = existing
       } else {
@@ -354,7 +374,6 @@ extension MediaProgress {
       }
     }
 
-    var unsent: [MediaProgress] = []  // SIREN
     for localProgress in allLocalProgress {
       if !remoteBookIDs.contains(localProgress.bookID) {
         if let currentPlayingBookID, localProgress.bookID == currentPlayingBookID {

@@ -87,6 +87,9 @@ struct MiniBookPlayer: View, Equatable {
         .fontWeight(.medium)
         .accessibilityLabel(player.playbackProgress.totalTimeRemaining.accessibilityTimeRemaining)
     }
+    .accessibilityElement(children: .combine)  // SIREN
+    .accessibilityAddTraits(.isButton)  // SIREN
+    .accessibilityAction { onTap() }  // SIREN
   }
 
   private var cover: some View {
@@ -238,6 +241,9 @@ struct LegacyMiniBookPlayer: View {
           .fontWeight(.medium)
           .accessibilityLabel(player.playbackProgress.totalTimeRemaining.accessibilityTimeRemaining)
       }
+      .accessibilityElement(children: .combine)  // SIREN
+      .accessibilityAddTraits(.isButton)  // SIREN
+      .accessibilityAction { playerManager.showFullPlayer() }  // SIREN
 
       Spacer()
 
@@ -264,11 +270,13 @@ struct LegacyMiniBookPlayer: View {
         }
         .disabled(player.isLoading)
         .buttonStyle(.borderless)
+        .accessibilityLabel(player.isPlaying ? "Pause" : "Play")  // SIREN
 
         Button {
           player.isQueuePresented = true
         } label: {
           Image(systemName: "list.bullet")
+            .accessibilityLabel("Queue")  // SIREN
             .font(.system(size: 16))
             .foregroundColor(.secondary)
         }

@@ -23,11 +23,17 @@ public final class AuthenticationService: ObservableObject {
         AppLogger.authentication.error("Stored sign-ins couldn't be read this launch; not overwriting them")
         return
       }
-      if !connections.isEmpty {
-        guard let data = try? JSONEncoder().encode(connections) else { return }
-        try? keychain.set(data, forKey: Keys.connections)
-      } else {
-        try? keychain.deleteItem(forKey: Keys.connections)
+      // SIREN: a failed write is logged; it means signing in again after the next launch
+      do {
+        if !connections.isEmpty {
+          try keychain.set(JSONEncoder().encode(connections), forKey: Keys.connections)
+        } else {
+          try keychain.deleteItem(forKey: Keys.connections)
+        }
+      } catch let error as SimpleKeychainError where error == .itemNotFound {
+        // Nothing was stored.
+      } catch {
+        AppLogger.authentication.error("Couldn't save the sign-ins: \(error.localizedDescription)")
       }
     }
   }
@@ -54,6 +60,8 @@ public final class AuthenticationService: ObservableObject {
   init(audiobookshelf: Audiobookshelf) {
     self.audiobookshelf = audiobookshelf
 
+    LeftoverSignIns.removeOnFreshInstall()  // SIREN: before they're read
+
     // SIREN: "none stored" is the only read failure that means empty
     do {
       let data = try keychain.data(forKey: Keys.connections)
@@ -66,8 +74,14 @@ public final class AuthenticationService: ObservableObject {
         }
       } else {
         // A list this version can't decode: keep a copy before any new sign-in replaces it.
-        try? keychain.set(data, forKey: Keys.connections + ".unreadable")
-        AppLogger.authentication.error("Stored sign-ins couldn't be decoded; kept a copy")
+        do {
+          try keychain.set(data, forKey: Keys.connections + ".unreadable")
+          AppLogger.authentication.error("Stored sign-ins couldn't be decoded; kept a copy")
+        } catch {
+          AppLogger.authentication.error(
+            "Stored sign-ins couldn't be decoded, or copied: \(error.localizedDescription)"
+          )
+        }
       }
     } catch let error as SimpleKeychainError where error == .itemNotFound {
       // No sign-ins yet.
@@ -384,6 +398,8 @@ public final class AuthenticationService: ObservableObject {
       )
     }
 
+    let serverID = server?.id  // SIREN: the account this request is for; another may be active when it answers
+
     let request = NetworkRequest<Authorize>(
       path: "/api/authorize",
       method: .post,
@@ -393,6 +409,7 @@ public final class AuthenticationService: ObservableObject {
     do {
       let response = try await networkService.send(request)
       let authorize = response.value
+      let server = serverID.flatMap { servers[$0] }  // SIREN
       server?.update(with: authorize)
       if let server, let legacyToken = authorize.user.token, !legacyToken.isEmpty,
         case .bearer(let accessToken, let refreshToken, let expiresAt, let currentLegacyToken) = server.token,

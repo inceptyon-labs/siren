@@ -1,6 +1,7 @@
 import API
 @preconcurrency import CarPlay
 import Foundation
+import Logging  // SIREN
 
 final class CarPlayLibrary {
   private let interfaceController: CPInterfaceController
@@ -45,6 +46,10 @@ final class CarPlayLibrary {
       }
       template.updateSections(makeSections(items: items, total: page.total))
     } catch {
+      // SIREN
+      AppLogger.player.error("CarPlay failed to load books: \(error)")
+      template.emptyViewTitleVariants = [String(localized: "Failed to Load")]
+      template.emptyViewSubtitleVariants = [String(localized: "Go back and open the list again.")]
       template.updateSections([])
     }
   }

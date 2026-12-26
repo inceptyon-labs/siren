@@ -35,6 +35,17 @@ final class OfflineProgressTests {
     #expect(sent.first?.duration == nil)
   }
 
+  /// Another device can have listened further than this one in the meantime.
+  @Test func leavesOutThePositionOfABookTheServerHas() async {
+    let row = MediaProgress(bookID: "book", id: "server-id", currentTime: 60, duration: 600, ebookProgress: 0.4)
+
+    let sent = await send([row])
+
+    #expect(sent.first?.ebookProgress == 0.4)
+    #expect(sent.first?.currentTime == nil)
+    #expect(sent.first?.duration == nil)
+  }
+
   @Test func goesOnAfterAFailureAndTriesThatBookAgainNextTime() async {
     let rows = ["first", "second"].map { MediaProgress(bookID: $0, ebookProgress: 0.5) }
     var tried: [String] = []

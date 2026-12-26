@@ -69,6 +69,11 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   @Published var continueListeningBooks: [WatchBook] = []
   @Published var progress: [String: Double] = [:]
   private(set) var progressUpdatedAt: [String: Double] = [:]
+  // SIREN: `progress` belongs to this sign-in, the last one the iPhone made active. The others'
+  // positions wait in `otherPositions` until theirs is active again.
+  @Published private(set) var signInID: String?
+  private var otherPositions: [String: WatchPositions] = [:]
+  private var signInAddresses: [String: [String]] = [:]
   @Published var hasCurrentBook: Bool = false
   @Published var playbackRate: Float = 1.0
   @Published var homeSections: [WatchHomeSection] = []
@@ -115,6 +120,9 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     static let continueListeningBooks = "continue_listening_books"
     static let progress = "progress"
     static let progressUpdatedAt = "progress_updated_at"
+    static let signInID = "sign_in_id"  // SIREN
+    static let otherPositions = "other_positions"  // SIREN
+    static let signInAddresses = "sign_in_addresses"  // SIREN
     static let skipForwardInterval = "skip_forward_interval"
     static let skipBackwardInterval = "skip_backward_interval"
   }
@@ -173,6 +181,18 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     {
       progressUpdatedAt = updatedAtData
     }
+
+    // SIREN
+    signInID =
+      UserDefaults.standard.string(forKey: Keys.signInID) ?? Audiobookshelf.shared.authentication.server?.id
+    signInAddresses =
+      UserDefaults.standard.dictionary(forKey: Keys.signInAddresses) as? [String: [String]] ?? [:]
+    if let data = UserDefaults.standard.data(forKey: Keys.otherPositions),
+      let positions = try? JSONDecoder().decode([String: WatchPositions].self, from: data)
+    {
+      otherPositions = positions
+    }
+    rememberAddresses()
   }
 
   private func persistBooks(_ books: [WatchBook]) {
@@ -186,11 +206,23 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     UserDefaults.standard.set(progressUpdatedAt, forKey: Keys.progressUpdatedAt)
   }
 
-  func recordLocalProgress(bookID: String, currentTime: Double) {
-    progress[bookID] = currentTime
-    progressUpdatedAt[bookID] = Date().timeIntervalSince1970
-    persistProgress()
-    LocalBookStorage.shared.updateProgress(for: bookID, currentTime: currentTime)
+  // SIREN: a book that was playing when the profile changed goes on for the profile it started with
+  func recordLocalProgress(bookID: String, currentTime: Double, serverID: String?) {
+    let serverID = serverID ?? signInID
+    let updatedAt = Date().timeIntervalSince1970
+    if let serverID, serverID != signInID {
+      otherPositions[serverID, default: WatchPositions()].times[bookID] = currentTime
+      otherPositions[serverID, default: WatchPositions()].updatedAt[bookID] = updatedAt
+      persistOtherPositions()
+    } else {
+      progress[bookID] = currentTime
+      progressUpdatedAt[bookID] = updatedAt
+      persistProgress()
+    }
+
+    if let book = LocalBookStorage.shared.books.first(where: { $0.id == bookID }), listener(of: book) == serverID {
+      LocalBookStorage.shared.updateProgress(for: bookID, currentTime: currentTime)
+    }
   }
 
   func changePlaybackRate(_ rate: Float) {
@@ -234,18 +266,20 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     }
   }
 
-  func sendBookmark(bookID: String, title: String, time: Int) {
+  func sendBookmark(bookID: String, title: String, time: Int, serverID: String?) {  // SIREN: serverID
     guard let session, session.activationState == .activated else {
       AppLogger.watchConnectivity.warning("Cannot send bookmark - session not activated")
       return
     }
 
-    session.transferUserInfo([
+    var userInfo: [String: Any] = [
       "command": "addBookmark",
       "bookID": bookID,
       "title": title,
       "time": time,
-    ])
+    ]
+    userInfo["serverID"] = serverID  // SIREN
+    session.transferUserInfo(userInfo)
   }
 
   func bookmarkTimesInFlight(bookID: String) -> Set<Int> {
@@ -258,17 +292,18 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     )
   }
 
-  func fetchBookmarks(bookID: String) async -> [WatchBookmark]? {
+  func fetchBookmarks(bookID: String, serverID: String?) async -> [WatchBookmark]? {
     guard let session, session.isReachable else {
       AppLogger.watchConnectivity.warning("Cannot fetch bookmarks - session not reachable")
       return nil
     }
 
     return await withCheckedContinuation { continuation in
-      let message: [String: Any] = [
+      var message: [String: Any] = [
         "command": "fetchBookmarks",
         "bookID": bookID,
       ]
+      message["serverID"] = serverID  // SIREN
       session.sendMessage(
         message,
         replyHandler: { response in
@@ -283,7 +318,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     }
   }
 
-  func playOnPhone(_ book: WatchBook, currentTime: Double) {
+  func playOnPhone(_ book: WatchBook, currentTime: Double, serverID: String?) {
     guard let session, session.isReachable else {
       AppLogger.watchConnectivity.warning("Cannot play on iPhone - session not reachable")
       return
@@ -295,6 +330,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       "currentTime": currentTime,
     ]
     message["podcastID"] = book.podcastID
+    message["serverID"] = serverID  // SIREN
     session.sendMessage(message, replyHandler: nil) { error in
       AppLogger.watchConnectivity.error("Failed to send play command to iOS: \(error)")
     }
@@ -421,16 +457,18 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     bookID: String,
     podcastID: String?,
     sessionID: String?,
+    serverID: String?,
     currentTime: Double,
     timeListened: Double,
     duration: Double
   ) {
-    recordLocalProgress(bookID: bookID, currentTime: currentTime)
+    recordLocalProgress(bookID: bookID, currentTime: currentTime, serverID: serverID)
 
-    guard let session, session.isReachable, let sessionID, !sessionID.isEmpty else {
+    guard let session, session.isReachable, let sessionID, !sessionID.isEmpty, serverID == signInID else {
       recordLocalSession(
         bookID: bookID,
         podcastID: podcastID,
+        serverID: serverID,
         currentTime: currentTime,
         timeListened: timeListened,
         duration: duration
@@ -438,7 +476,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       return
     }
 
-    let message: [String: Any] = [
+    var message: [String: Any] = [
       "command": "reportProgress",
       "bookID": bookID,
       "sessionID": sessionID,
@@ -447,23 +485,36 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       "duration": duration,
       "updatedAt": Date().timeIntervalSince1970,  // SIREN: so the phone can tell which is newer
     ]
+    message["serverID"] = serverID  // SIREN
 
-    session.sendMessage(message, replyHandler: nil) { _ in
+    let keepOnWatch: () -> Void = {
       Task { @MainActor in
         self.recordLocalSession(
           bookID: bookID,
           podcastID: podcastID,
-          currentTime: currentTime,
+          serverID: serverID,
+          // SIREN: playback may have moved on while the iPhone was answering
+          currentTime: self.position(of: bookID, for: serverID) ?? currentTime,
           timeListened: timeListened,
           duration: duration
         )
       }
     }
+
+    // SIREN: an iPhone on another profile, or one that can't reach the server, answers with an error
+    session.sendMessage(
+      message,
+      replyHandler: { response in
+        if response["error"] != nil { keepOnWatch() }
+      },
+      errorHandler: { _ in keepOnWatch() }
+    )
   }
 
   private func recordLocalSession(
     bookID: String,
     podcastID: String?,
+    serverID: String?,
     currentTime: Double,
     timeListened: Double,
     duration: Double
@@ -475,6 +526,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     WatchLocalSessionStore.shared.record(
       bookID: bookID,
       podcastID: podcastID,
+      serverID: serverID,
       currentTime: currentTime,
       timeListened: timeListened,
       duration: duration
@@ -501,6 +553,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
         "updatedAt": localSession.updatedAt.timeIntervalSince1970,
       ]
       dict["podcastID"] = localSession.podcastID
+      dict["serverID"] = localSession.serverID  // SIREN
       return dict
     }
 
@@ -537,21 +590,24 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     WatchLocalSessionStore.shared.remove(synced: synced, idleFor: 3600)
   }
 
-  func startSession(for book: WatchBook, forDownload: Bool = false) async -> WatchBook? {
+  // SIREN: with `serverID`, only a session of that sign-in is started
+  func startSession(for book: WatchBook, forDownload: Bool = false, serverID: String? = nil) async -> WatchBook? {
     guard isReachable else {
-      return await startDirectSession(for: book, forDownload: forDownload)
+      return await startDirectSession(for: book, forDownload: forDownload, serverID: serverID)
     }
 
     return await withCheckedContinuation { continuation in
-      startSessionWithCallback(for: book, forDownload: forDownload) { book in
+      startSessionWithCallback(for: book, forDownload: forDownload, serverID: serverID) { book in
         continuation.resume(returning: book)
       }
     }
   }
 
-  private func startDirectSession(for book: WatchBook, forDownload: Bool) async -> WatchBook? {
+  private func startDirectSession(for book: WatchBook, forDownload: Bool, serverID: String?) async -> WatchBook? {
     let audiobookshelf = Audiobookshelf.shared
-    guard let server = audiobookshelf.authentication.server else { return nil }
+    guard let server = audiobookshelf.authentication.server,
+      WatchListening.belongs(serverID, to: server.id)  // SIREN
+    else { return nil }
 
     AppLogger.watchConnectivity.info("Starting direct session for \(book.id), forDownload=\(forDownload)")
 
@@ -630,13 +686,14 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
         id: book.id,
         podcastID: book.podcastID,
         sessionID: sessionID,
+        serverID: server.id,  // SIREN
         title: title,
         authorName: authorName,
         coverURL: coverURL?.appending(queryItems: [URLQueryItem(name: "width", value: "200")]),
         duration: duration,
         chapters: chapters,
         tracks: tracks,
-        currentTime: progress[book.id] ?? sessionCurrentTime ?? 0
+        currentTime: position(of: book.id, for: server.id) ?? sessionCurrentTime ?? 0  // SIREN
       )
     } catch {
       AppLogger.watchConnectivity.error("Failed to start direct session: \(error)")
@@ -667,6 +724,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   private func startSessionWithCallback(
     for book: WatchBook,
     forDownload: Bool,
+    serverID: String?,
     completion: @escaping (WatchBook?) -> Void
   ) {
     AppLogger.watchConnectivity.info(
@@ -697,6 +755,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       "forDownload": forDownload,
     ]
     message["podcastID"] = book.podcastID
+    message["serverID"] = serverID  // SIREN
 
     session.sendMessage(
       message,
@@ -757,18 +816,20 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
 
     let coverURL = (response["coverURL"] as? String).flatMap { URL(string: $0) }
     let sessionID = response["sessionID"] as? String
+    let serverID = response["serverID"] as? String  // SIREN
 
     return WatchBook(
       id: id,
       podcastID: response["podcastID"] as? String,
       sessionID: sessionID,
+      serverID: serverID,  // SIREN
       title: title,
       authorName: response["authorName"] as? String,
       coverURL: coverURL,
       duration: duration,
       chapters: chapters,
       tracks: tracks,
-      currentTime: progress[id] ?? response["currentTime"] as? Double ?? 0
+      currentTime: position(of: id, for: serverID) ?? response["currentTime"] as? Double ?? 0  // SIREN
     )
   }
 
@@ -864,6 +925,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
 
   private func handleContext(_ context: [String: Any]) {
     pruneSyncedLocalSessions(context)
+    handleConnection(context["connection"] as? Data)  // SIREN: first, so the positions below are its own
 
     hasCurrentBook = context["hasCurrentBook"] as? Bool ?? false
     playbackRate = context["playbackRate"] as? Float ?? 1.0
@@ -886,8 +948,6 @@ extension WatchConnectivityManager: WCSessionDelegate {
       else { return nil }
       return WatchHomeSection(id: id, name: name, count: count)
     }
-
-    handleConnection(context["connection"] as? Data)
 
     if let forward = context["skipForwardInterval"] as? Double {
       skipForwardInterval = forward
@@ -920,6 +980,8 @@ extension WatchConnectivityManager: WCSessionDelegate {
       customHeaders: connection.customHeaders,
       hosts: ServerScopedDataLoader.hosts(of: [connection.serverURL, connection.alternativeURL])
     )
+    rememberAddresses()  // SIREN
+    switchSignIn(to: connection.id)  // SIREN
   }
 
   private func handleMessage(_ message: [String: Any]) {
@@ -963,6 +1025,9 @@ extension WatchConnectivityManager: WCSessionDelegate {
   }
 
   private func handleComplicationUpdate(_ userInfo: [String: Any]) {
+    // SIREN: sent before a profile switch and delivered after it
+    guard WatchListening.belongs(userInfo["serverID"] as? String, to: signInID) else { return }
+
     if let rate = userInfo["playbackRate"] as? Float {
       playbackRate = rate
     }
@@ -1049,4 +1114,65 @@ extension WatchConnectivityManager: WCSessionDelegate {
     }
   }
 
+}
+
+// SIREN: positions and listening belong to a sign-in
+extension WatchConnectivityManager {
+  /// The sign-in that playing this book on the Watch counts for.
+  func listener(of book: WatchBook) -> String? {
+    WatchListening.listener(active: signInID, downloadedBy: book.serverID, addresses: signInAddresses)
+  }
+
+  func position(of bookID: String, for serverID: String?) -> Double? {
+    guard let serverID, serverID != signInID else { return progress[bookID] }
+    return otherPositions[serverID]?.times[bookID]
+  }
+
+  private func switchSignIn(to serverID: String) {
+    let previous = signInID
+    signInID = serverID
+    UserDefaults.standard.set(serverID, forKey: Keys.signInID)
+    guard let previous, previous != serverID else { return }
+
+    let positions = otherPositions.exchange(
+      WatchPositions(times: progress, updatedAt: progressUpdatedAt),
+      of: previous,
+      for: serverID
+    )
+    progressUpdatedAt = positions.updatedAt
+    progress = positions.times
+    persistOtherPositions()
+    persistProgress()
+
+    let books = LocalBookStorage.shared.books.map { book in
+      var book = book
+      book.serverID = book.serverID ?? previous
+      book.currentTime = position(of: book.id, for: listener(of: book)) ?? 0
+      return book
+    }
+    if !books.isEmpty {
+      LocalBookStorage.shared.saveBooks(books)
+    }
+
+    // A paused player is at the previous profile's place. One that's playing goes on for that profile.
+    if !PlayerManager.shared.isPlayingOnWatch {
+      PlayerManager.shared.clearCurrent()
+    }
+
+    // The iPhone turned this profile's listening away while another was active.
+    flushLocalSessions()
+  }
+
+  private func rememberAddresses() {
+    guard let server = Audiobookshelf.shared.authentication.server else { return }
+    signInAddresses[server.id] = [server.baseURL, server.alternativeURL].compactMap { url in
+      url?.host().map { "\($0.lowercased()):\(url?.port ?? 0)" }
+    }
+    UserDefaults.standard.set(signInAddresses, forKey: Keys.signInAddresses)
+  }
+
+  private func persistOtherPositions() {
+    guard let data = try? JSONEncoder().encode(otherPositions) else { return }
+    UserDefaults.standard.set(data, forKey: Keys.otherPositions)
+  }
 }

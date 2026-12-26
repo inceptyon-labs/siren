@@ -104,6 +104,8 @@ public final class FilterDataService {
       )
     }
 
+    let serverID = audiobookshelf.authentication.server?.id  // SIREN: another may be active when it answers
+
     struct Response: Codable {
       let filterdata: FilterData
     }
@@ -124,7 +126,7 @@ public final class FilterDataService {
       let encoder = JSONEncoder()
       if let data = try? encoder.encode(response.value.filterdata) {
         let key = Self.storageKey(libraryID: library.id)
-        audiobookshelf.authentication.server?.storage.set(data, forKey: key)
+        serverID.flatMap { audiobookshelf.authentication.servers[$0] }?.storage.set(data, forKey: key)  // SIREN
       }
 
       return response.value.filterdata

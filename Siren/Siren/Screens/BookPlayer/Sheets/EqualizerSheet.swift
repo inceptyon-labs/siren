@@ -151,6 +151,18 @@ struct EqualizerSheet: View {
             range: -12...12
           )
           .frame(height: 160)
+          .accessibilityElement()  // SIREN
+          .accessibilityLabel(spokenFrequency(model.bandLabels[index]))  // SIREN
+          .accessibilityValue("\(formattedGain(model.bandGains[index])) decibels")  // SIREN
+          .accessibilityAdjustableAction { direction in  // SIREN
+            let step: Float
+            switch direction {
+            case .increment: step = 1
+            case .decrement: step = -1
+            @unknown default: return
+            }
+            model.onBandChanged(index, gain: min(max(model.bandGains[index] + step, -12), 12))
+          }
 
           Text(model.bandLabels[index])
             .font(.system(size: 9, weight: .medium))
@@ -216,6 +228,11 @@ struct EqualizerSheet: View {
         }
       }
     }
+  }
+
+  // SIREN
+  private func spokenFrequency(_ label: String) -> String {
+    label.hasSuffix("K") ? "\(label.dropLast()) kilohertz" : "\(label) hertz"
   }
 
   private func formattedGain(_ gain: Float) -> String {

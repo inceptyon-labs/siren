@@ -63,6 +63,7 @@ struct OfflineListView: View {
           }
         } label: {
           Image(systemName: "arrow.up.arrow.down.circle")
+            .accessibilityLabel("Sort")  // SIREN
         }
         .tint(.primary)
       }
@@ -115,6 +116,7 @@ struct OfflineListView: View {
             }
           } label: {
             Image(systemName: "ellipsis.circle")
+              .accessibilityLabel("More actions")  // SIREN
           }
           .disabled(model.selectableCount == 0)
           .tint(.primary)
@@ -222,10 +224,12 @@ struct OfflineListView: View {
           Image(
             systemName: model.selectedIDs.contains(episode.id) ? "checkmark.circle.fill" : "circle"
           )
+          .accessibilityLabel("Select \(episode.title)")  // SIREN
           .foregroundStyle(model.selectedIDs.contains(episode.id) ? Color.accentColor : .secondary)
           .imageScale(.large)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(model.selectedIDs.contains(episode.id) ? .isSelected : [])  // SIREN
       }
 
       HStack(spacing: 12) {
@@ -283,10 +287,12 @@ struct OfflineListView: View {
           Image(
             systemName: model.selectedIDs.contains(book.id) ? "checkmark.circle.fill" : "circle"
           )
+          .accessibilityLabel("Select \(book.title)")  // SIREN
           .foregroundStyle(model.selectedIDs.contains(book.id) ? Color.accentColor : .secondary)
           .imageScale(.large)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(model.selectedIDs.contains(book.id) ? .isSelected : [])  // SIREN
       }
 
       BookListCard(model: book)

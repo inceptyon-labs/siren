@@ -13,6 +13,13 @@ struct CollectionSelectorSheet: View {
       VStack(spacing: 0) {
         if model.isLoading && model.playlists.isEmpty {
           loadingView
+        } else if model.playlists.isEmpty, let error = model.loadError {
+          // SIREN
+          SirenLoadError(
+            title: model.mode == .playlists ? "Couldn't Load Playlists" : "Couldn't Load Collections",
+            message: error,
+            onRetry: model.onAppear
+          )
         } else if model.playlists.isEmpty && !model.isLoading {
           emptyStateView
         } else {
@@ -141,6 +148,7 @@ struct CollectionSelectorSheet: View {
                 model.onRemoveFromPlaylist(playlist)
               }) {
                 Image(systemName: "minus.circle.fill")
+                  .accessibilityLabel("Remove book")  // SIREN
                   .foregroundStyle(.red)
                   .font(.title2)
               }
@@ -150,6 +158,7 @@ struct CollectionSelectorSheet: View {
                 model.onAddToPlaylist(playlist)
               }) {
                 Image(systemName: "plus.circle")
+                  .accessibilityLabel("Add book")  // SIREN
                   .foregroundStyle(Color.accentColor)
                   .font(.title2)
               }
@@ -203,6 +212,7 @@ extension CollectionSelectorSheet {
     let id = UUID()
     var isPresented: Bool
     var isLoading: Bool
+    var loadError: String?  // SIREN: why there is nothing to show
     var playlists: [CollectionRow.Model]
     var playlistsContainingBook: Set<String>
     var newPlaylistName: String

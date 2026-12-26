@@ -469,12 +469,16 @@ extension HomePageModel {
   }
 
   private func fetchRemoteContent() async {
-    guard let libraryID = Audiobookshelf.shared.libraries.current?.id, fetchingLibraryID != libraryID else { return }
+    guard let libraryID = Audiobookshelf.shared.libraries.current?.id else { return }
+    // SIREN: two profiles on one server have the same library ids, so the account is part of the key
+    let serverID = Audiobookshelf.shared.authentication.server?.id
+    let fetchID = "\(serverID ?? "")/\(libraryID)"
+    guard fetchingLibraryID != fetchID else { return }
 
-    fetchingLibraryID = libraryID
+    fetchingLibraryID = fetchID
 
     defer {
-      if fetchingLibraryID == libraryID {
+      if fetchingLibraryID == fetchID {
         fetchingLibraryID = nil
         isLoading = false
       }
@@ -486,6 +490,8 @@ extension HomePageModel {
 
     do {
       let data = try await Audiobookshelf.shared.authentication.authorize()
+      // SIREN: after a switch to another account, its database must not get this one's progress and bookmarks
+      guard Audiobookshelf.shared.authentication.server?.id == serverID else { return }
       let unsent = logFailedSave(to: AppLogger.viewModel) {  // SIREN
         try MediaProgress.syncFromAPI(
           userData: data.user,
@@ -508,7 +514,9 @@ extension HomePageModel {
 
       async let pinnedPlaylistFetch: Void = fetchPinnedPlaylist()
       let personalized = try await Audiobookshelf.shared.libraries.fetchPersonalized()
-      guard personalized.libraryID == Audiobookshelf.shared.libraries.current?.id else { return }
+      guard personalized.libraryID == Audiobookshelf.shared.libraries.current?.id,
+        Audiobookshelf.shared.authentication.server?.id == serverID  // SIREN
+      else { return }
       await pinnedPlaylistFetch
 
       processSections(personalized.sections)
@@ -517,7 +525,9 @@ extension HomePageModel {
     }
 
     Task {
-      if let stats = try? await Audiobookshelf.shared.authentication.fetchListeningStats() {
+      if let stats = try? await Audiobookshelf.shared.authentication.fetchListeningStats(),
+        Audiobookshelf.shared.authentication.server?.id == serverID  // SIREN
+      {
         dailyGoal = (current: stats.today, goal: preferences.dailyGoalMinutes)
       }
     }
@@ -575,6 +585,7 @@ extension HomePageModel {
       sharedDefaults?.set(data, forKey: "recentBooks")
       WidgetCenter.shared.reloadAllTimelines()
     } catch {
+      AppLogger.viewModel.error("Failed to save recent books for the widget: \(error)")  // SIREN
     }
   }
 }

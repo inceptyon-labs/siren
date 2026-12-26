@@ -70,7 +70,11 @@ enum WatchComplicationStorage {
   }
 
   static func coverURL(for bookID: String) -> URL? {
-    FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: suiteName)?
+    // SIREN: the id comes from the server, so only a plain name is used; `../` would reach other folders
+    guard !bookID.hasPrefix("."),
+      bookID.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) })
+    else { return nil }
+    return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: suiteName)?
       .appending(path: "ComplicationCovers/\(bookID).jpg")
   }
 

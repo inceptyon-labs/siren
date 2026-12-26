@@ -1,6 +1,7 @@
 import API
 @preconcurrency import CarPlay
 import Foundation
+import Logging  // SIREN
 
 final class CarPlayCollections {
   private let interfaceController: CPInterfaceController
@@ -30,17 +31,25 @@ final class CarPlayCollections {
   private func load() async {
     let items: [CPListItem]
 
-    switch mode {
-    case .collections:
-      let page = try? await Audiobookshelf.shared.collections.fetch(limit: itemsPerPage, page: 0)
-      items = (page?.results ?? []).map {
-        createListItem(id: $0.id, name: $0.name, count: $0.itemCount, coverURL: $0.covers.first)
+    // SIREN: a failed request isn't an empty list
+    do {
+      switch mode {
+      case .collections:
+        let page = try await Audiobookshelf.shared.collections.fetch(limit: itemsPerPage, page: 0)
+        items = page.results.map {
+          createListItem(id: $0.id, name: $0.name, count: $0.itemCount, coverURL: $0.covers.first)
+        }
+      case .playlists:
+        let page = try await Audiobookshelf.shared.playlists.fetch(limit: itemsPerPage, page: 0)
+        items = page.results.map {
+          createListItem(id: $0.id, name: $0.name, count: $0.itemCount, coverURL: $0.covers.first)
+        }
       }
-    case .playlists:
-      let page = try? await Audiobookshelf.shared.playlists.fetch(limit: itemsPerPage, page: 0)
-      items = (page?.results ?? []).map {
-        createListItem(id: $0.id, name: $0.name, count: $0.itemCount, coverURL: $0.covers.first)
-      }
+    } catch {
+      AppLogger.player.error("CarPlay failed to load \(mode): \(error)")
+      template.emptyViewTitleVariants = [String(localized: "Failed to Load")]
+      template.emptyViewSubtitleVariants = [String(localized: "Go back and open the list again.")]
+      return
     }
 
     guard !items.isEmpty else {

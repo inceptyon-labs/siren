@@ -42,6 +42,7 @@ public enum ChapterNames {
   }
 
   /// Books in the library with only numbered chapters and an ASIN, each looked up on Audible.
+  /// One lookup that fails fails the whole scan.
   public static func scan(
     libraryID: String,
     onProgress: @escaping @MainActor (Progress) -> Void

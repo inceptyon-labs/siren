@@ -200,13 +200,19 @@ struct SirenSentShelf: View {
         }
       }
     }
-    .task(id: refreshID) { await model.refresh() }
-    // Finished books keep their tag, so read every page: unfinished ones may be on a later page.
-    .onChange(of: model.items.count) { _, _ in
-      // Not mid-refresh: a refresh loads the first page itself.
-      if !model.items.isEmpty, !model.isLoading, model.hasMorePages, !model.pageLoadFailed {
-        model.loadNextPageIfNeeded()
-      }
+    .task(id: refreshID) {
+      await model.refresh()
+      // The first page can be as long as the list it replaced, which the count below doesn't show.
+      if !Task.isCancelled { readNextPage() }
+    }
+    .onChange(of: model.items.count) { _, _ in readNextPage() }
+  }
+
+  /// Finished books keep their tag, so read every page: unfinished ones may be on a later page.
+  private func readNextPage() {
+    // Not mid-refresh: a refresh loads the first page itself.
+    if !model.items.isEmpty, !model.isLoading, model.hasMorePages, !model.pageLoadFailed {
+      model.loadNextPageIfNeeded()
     }
   }
 }

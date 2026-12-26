@@ -21,6 +21,7 @@ public struct RequestsAccount: Sendable, Equatable {
 
   private static func urlKey(_ profileID: String) -> String { "siren.requests.url.\(profileID)" }
 
+  /// Nil when the profile has no address or its token can't be read from the Keychain.
   public static func load(profileID: String) -> RequestsAccount? {
     guard let address = UserDefaults.standard.string(forKey: urlKey(profileID)),
       let url = URL(string: address),
@@ -31,6 +32,7 @@ public struct RequestsAccount: Sendable, Equatable {
     return RequestsAccount(url: url, token: token, headers: headers ?? [:])
   }
 
+  /// Throws when a Keychain write fails; the address has been saved by then.
   public func save(profileID: String) throws {
     UserDefaults.standard.set(url.absoluteString, forKey: Self.urlKey(profileID))
     try Self.writeToken(token, profileID: profileID)

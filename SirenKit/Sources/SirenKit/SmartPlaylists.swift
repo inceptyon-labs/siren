@@ -41,6 +41,7 @@ public final class SmartPlaylists {
     all.first { $0.id == id }
   }
 
+  /// Adds it, or replaces the one with its ID, and writes to iCloud. A server copy changes at the next sync.
   public func save(_ playlist: SmartPlaylist) {
     var playlist = playlist
     playlist.updatedAt = .now  // SIREN: for merging with other devices
@@ -52,6 +53,7 @@ public final class SmartPlaylists {
     write()
   }
 
+  /// Deletes it on every device. A copy saved to Audiobookshelf stays there.
   public func delete(_ id: UUID) {
     all.removeAll { $0.id == id }
     var deleted = storedDeletions()
@@ -120,6 +122,7 @@ public final class SmartPlaylists {
 
   /// The playlist's books in the current library. Audiobookshelf applies its most selective rule;
   /// the device checks them all.
+  /// Empty when no library is selected. A playlist that uses ratings sends the books' ASINs to Audible.
   public func books(for playlist: SmartPlaylist) async throws -> [Book] {
     let filterData: FilterData? =
       if let cached = Audiobookshelf.shared.filterData.cached() {
@@ -179,15 +182,18 @@ public final class SmartPlaylists {
 
   /// Saves the playlist's current books to Audiobookshelf, creating the playlist there or updating
   /// it. Returns its ID.
+  /// Throws `SaveError.empty` when no books match, and `CancellationError` if the profile or library
+  /// changes on the way.
   @discardableResult
   public func saveToServer(_ playlist: SmartPlaylist) async throws -> String {
+    let server = Audiobookshelf.shared.authentication.server?.id
     let existing = serverPlaylistID(for: playlist, in: try await Audiobookshelf.shared.playlists.fetch().results)
-    return try await write(playlist, to: existing)
+    return try await write(playlist, to: existing, on: server)
   }
 
-  /// Puts the playlist's books in `existing`, or in a new playlist when nil.
-  private func write(_ playlist: SmartPlaylist, to existing: String?) async throws -> String {
-    let server = Audiobookshelf.shared.authentication.server?.id
+  /// Puts the playlist's books in `existing`, or in a new playlist when nil. `server` is the sign-in
+  /// that `existing` was looked up with; nothing is written if another one is active.
+  private func write(_ playlist: SmartPlaylist, to existing: String?, on server: String?) async throws -> String {
     let library = Audiobookshelf.shared.libraries.current?.id
     func checkUnchanged() throws {
       guard Audiobookshelf.shared.authentication.server?.id == server,
@@ -201,6 +207,19 @@ public final class SmartPlaylists {
     try checkUnchanged()
     let saved: Playlist
     if let existing {
+      // Audiobookshelf's update only puts the books a playlist has in order, and refuses a list of another
+      // length. New books go in before old ones leave, because it deletes a playlist left empty.
+      let items = try await Audiobookshelf.shared.playlists.fetch(id: existing).items
+      let changes = Self.changes(from: items.map { ($0.libraryItemID, $0.episodeID) }, to: ids)
+      if !changes.added.isEmpty {
+        try checkUnchanged()
+        _ = try await Audiobookshelf.shared.playlists.addItems(playlistID: existing, items: changes.added)
+      }
+      if !changes.removed.isEmpty {
+        try checkUnchanged()
+        _ = try await Audiobookshelf.shared.playlists.removeItems(playlistID: existing, items: changes.removed)
+      }
+      try checkUnchanged()
       saved = try await Audiobookshelf.shared.playlists.update(
         playlistID: existing,
         name: playlist.name,
@@ -221,6 +240,18 @@ public final class SmartPlaylists {
     return saved.id
   }
 
+  typealias Item = (libraryItemID: String, episodeID: String?)
+
+  /// What to add to a server playlist and what to remove, so that it has exactly the books in `ids`.
+  static func changes(from items: [Item], to ids: [String]) -> (added: [String], removed: [Item]) {
+    let books = Set(items.filter { $0.episodeID == nil }.map(\.libraryItemID))
+    let wanted = Set(ids)
+    return (
+      added: ids.filter { !books.contains($0) },
+      removed: items.filter { $0.episodeID != nil || !wanted.contains($0.libraryItemID) }
+    )
+  }
+
   /// The server playlist kept for this one: the one saved here if it's still there, else the one
   /// marked with its ID (saved from another device). Nil when there's none.
   private func serverPlaylistID(for playlist: SmartPlaylist, in all: [Playlist]) -> String? {
@@ -229,6 +260,7 @@ public final class SmartPlaylists {
   }
 
   /// Stops keeping the Audiobookshelf copy up to date (the playlist itself stays on the server).
+  /// A copy marked with this ID is still found by `syncSaved`, so this lasts only along with `delete`.
   public func forgetServerCopy(_ id: UUID) {
     guard let key = savedKey(id) else { return }
     Audiobookshelf.shared.authentication.server?.storage.removeObject(forKey: key)
@@ -250,13 +282,16 @@ public final class SmartPlaylists {
     if !force, let lastSync, lastSync.library == library, Date().timeIntervalSince(lastSync.at) < 3600 { return }
     isSyncing = true
     defer { isSyncing = false }
+    let server = Audiobookshelf.shared.authentication.server?.id
     guard let onServer = try? await Audiobookshelf.shared.playlists.fetch().results else { return }
     var failed = false
     for playlist in all {
-      guard Audiobookshelf.shared.libraries.current?.id == library else { return }
+      guard Audiobookshelf.shared.authentication.server?.id == server,
+        Audiobookshelf.shared.libraries.current?.id == library
+      else { return }
       guard let existing = serverPlaylistID(for: playlist, in: onServer) else { continue }
       do {
-        try await write(playlist, to: existing)
+        try await write(playlist, to: existing, on: server)
       } catch SaveError.empty {
         // Nothing matches right now; the server copy keeps its last books.
       } catch {

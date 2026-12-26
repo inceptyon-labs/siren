@@ -93,11 +93,7 @@ struct PlaybackProgressView: View {
 
               lastDragLocationX = value.location.x
 
-              let clampedProgress = min(max(0, progress), 1)
-              let total = model.current + model.remaining
-              model.progress = clampedProgress
-              model.current = total * clampedProgress
-              model.remaining = total - model.current
+              setProgress(progress)  // SIREN
             }
             .onEnded { _ in
               model.onProgressChanged(model.progress)
@@ -108,6 +104,16 @@ struct PlaybackProgressView: View {
         )
       }
       .frame(height: 16)
+      .accessibilityElement(children: .ignore)  // SIREN
+      .accessibilityLabel("Playback position")  // SIREN
+      .accessibilityValue(spokenTime(model.current))  // SIREN
+      .accessibilityAdjustableAction { direction in  // SIREN
+        switch direction {
+        case .increment: skipScrubber(by: preferences.skipForwardInterval)
+        case .decrement: skipScrubber(by: -preferences.skipBackwardInterval)
+        @unknown default: break
+        }
+      }
 
       HStack {
         Text(formatCurrentTime(model.current))
@@ -140,6 +146,28 @@ struct PlaybackProgressView: View {
       }
       .monospacedDigit()
     }
+  }
+
+  // SIREN
+  private func setProgress(_ progress: Double) {
+    let clampedProgress = min(max(0, progress), 1)
+    let total = model.current + model.remaining
+    model.progress = clampedProgress
+    model.current = total * clampedProgress
+    model.remaining = total - model.current
+  }
+
+  // SIREN
+  private func skipScrubber(by seconds: TimeInterval) {
+    let total = model.current + model.remaining
+    guard total > 0 else { return }
+    setProgress(model.progress + seconds / total)
+    model.onProgressChanged(model.progress)
+  }
+
+  // SIREN
+  private func spokenTime(_ duration: TimeInterval) -> String {
+    Duration.seconds(duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
   }
 
   @ViewBuilder

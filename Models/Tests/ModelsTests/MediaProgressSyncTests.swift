@@ -22,6 +22,7 @@ final class MediaProgressSyncTests {
     ]
     for folder in folders.compactMap({ $0 }) {
       try? files.removeItem(at: folder.appending(path: serverID))
+      try? files.removeItem(at: folder.appending(path: "\(serverID)-other"))
     }
   }
 
@@ -42,6 +43,43 @@ final class MediaProgressSyncTests {
 
     #expect(unsent.map(\.bookID) == ["book"])
     #expect(try MediaProgress.fetch(bookID: "book")?.isFinished == true)
+  }
+
+  @Test func returnsAnOfflineFinishedMarkOfABookTheServerHas() throws {
+    let user = try user(progress: ["book": 300], lastUpdate: 2_000_000)
+    try MediaProgress.syncFromAPI(userData: user)
+    try MediaProgress.markAsFinished(for: "book")
+
+    let unsent = try MediaProgress.syncFromAPI(userData: user)
+
+    #expect(unsent.map(\.bookID) == ["book"])
+    #expect(try MediaProgress.fetch(bookID: "book")?.isFinished == true)
+  }
+
+  @Test func returnsOfflineReadingProgressOfABookTheServerHas() throws {
+    let user = try user(progress: ["book": 0], lastUpdate: 2_000_000)
+    try MediaProgress.syncFromAPI(userData: user)
+    try MediaProgress.updateEbookProgress(for: "book", ebookProgress: 0.4, ebookLocation: "page 40")
+
+    let unsent = try MediaProgress.syncFromAPI(userData: user)
+
+    #expect(unsent.map(\.bookID) == ["book"])
+    #expect(try MediaProgress.fetch(bookID: "book")?.ebookProgress == 0.4)
+  }
+
+  /// A request can answer after a switch to another profile, which has rows for the same books.
+  @Test func aRowSavedAfterASwitchStaysWithItsAccount() throws {
+    try MediaProgress.updateProgress(for: "book", currentTime: 60, duration: 600, progress: 0.1)
+    let row = try #require(try MediaProgress.fetch(bookID: "book"))
+    try ModelContextProvider.shared.switchToServer("\(serverID)-other")
+    try MediaProgress.updateProgress(for: "book", currentTime: 10, duration: 600, progress: 0.01)
+
+    row.currentTime = 300
+    try row.save()
+
+    #expect(try MediaProgress.fetch(bookID: "book")?.currentTime == 10)
+    try ModelContextProvider.shared.switchToServer(serverID)
+    #expect(try MediaProgress.fetch(bookID: "book")?.currentTime == 300)
   }
 
   @Test func deletesProgressResetOnAnotherDevice() throws {
@@ -100,8 +138,9 @@ final class MediaProgressSyncTests {
       lastUpdate: Date(timeIntervalSince1970: 3_000)
     )
 
-    try MediaProgress.syncFromAPI(userData: user(progress: ["book": 300], lastUpdate: 2_000_000))
+    let unsent = try MediaProgress.syncFromAPI(userData: user(progress: ["book": 300], lastUpdate: 2_000_000))
 
+    #expect(unsent.isEmpty)  // its playback session sends it
     #expect(try MediaProgress.fetch(bookID: "book")?.currentTime == 400)
   }
 

@@ -56,6 +56,8 @@ struct AuthorsPage: View {
     } else if model.isLoading && model.sections.isEmpty {
       ProgressView("Loading authors...")
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    } else if model.sections.isEmpty, let error = model.loadError {
+      SirenLoadError(title: "Couldn't Load Authors", message: error, onRetry: model.onAppear)  // SIREN
     } else if model.sections.isEmpty && !model.isLoading {
       ContentUnavailableView(
         "No Authors Found",
@@ -200,6 +202,7 @@ extension AuthorsPage {
     var isLoading: Bool
     var hasMorePages: Bool
     var pageLoadFailed: Bool = false
+    var loadError: String?  // SIREN: why there is nothing to show
     var totalCount: Int?
     var scrollTarget: ScrollTarget?
 

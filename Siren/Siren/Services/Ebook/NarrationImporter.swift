@@ -47,7 +47,9 @@ final class NarrationImporter {
       tasks[bookID] = nil
 
       guard !imported else { return }
-      failedBookIDs.insert(bookID)
+      if Audiobookshelf.shared.authentication.server?.id == serverID {  // SIREN: a switch isn't a failure
+        failedBookIDs.insert(bookID)
+      }
       try? FileManager.default.removeItem(at: DownloadManager.narrationDirectory(serverID: serverID, bookID: bookID))
 
       if let failure {
@@ -148,6 +150,9 @@ final class NarrationImporter {
     let chapters = await chapters(in: publication, timeline: timeline, duration: offset)
 
     try Task.checkCancellation()
+
+    // SIREN: after a switch, this would be another account's copy of the book
+    guard Audiobookshelf.shared.authentication.server?.id == serverID else { return false }
 
     guard let book = try? LocalBook.fetch(bookID: bookID), book.tracks.isEmpty, book.ebookFile != nil else {
       return false

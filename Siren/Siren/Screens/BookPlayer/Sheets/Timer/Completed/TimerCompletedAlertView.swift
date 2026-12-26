@@ -13,6 +13,7 @@ struct TimerCompletedAlertView: View {
           action: { dismiss() },
           label: {
             Image(systemName: "xmark")
+              .accessibilityLabel("Close")  // SIREN
               .font(.title2)
               .foregroundStyle(.secondary)
           }

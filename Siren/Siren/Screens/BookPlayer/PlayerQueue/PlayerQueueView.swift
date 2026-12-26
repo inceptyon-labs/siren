@@ -141,6 +141,7 @@ extension PlayerQueueView {
       if isEditing {
         Button(action: onClear) {
           Image(systemName: "xmark")
+            .accessibilityLabel("Remove from queue")  // SIREN
             .font(.caption)
             .fontWeight(.medium)
             .foregroundColor(.secondary)
@@ -210,6 +211,7 @@ extension PlayerQueueView {
     private var playButton: some View {
       Button(action: onPlay) {
         Image(systemName: "play.fill")
+          .accessibilityLabel("Play")  // SIREN
           .font(.system(size: 10))
           .aspectRatio(1, contentMode: .fit)
           .foregroundColor(.white)

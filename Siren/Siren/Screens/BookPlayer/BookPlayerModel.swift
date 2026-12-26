@@ -1143,11 +1143,11 @@ extension BookPlayerModel {
 
     itemObservation = Task { [weak self] in
       if isEpisode {
-        for await episode in LocalEpisode.observe(where: \.episodeID, equals: id) {
+        for await episode in LocalEpisode.observe(episodeID: id) {  // SIREN
           await self?.onItemUpdated(episode)
         }
       } else {
-        for await book in LocalBook.observe(where: \.bookID, equals: id) {
+        for await book in LocalBook.observe(bookID: id) {  // SIREN
           await self?.onItemUpdated(book)
         }
       }

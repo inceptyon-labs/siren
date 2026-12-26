@@ -42,6 +42,7 @@ public enum HouseholdAdmin {
   /// Where a member is with one book.
   public struct Progress: Decodable, Sendable {
     public let libraryItemId: String?
+    /// 0...1.
     public let progress: Double
     public let isFinished: Bool
   }

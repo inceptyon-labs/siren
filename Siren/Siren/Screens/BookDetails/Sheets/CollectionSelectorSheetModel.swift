@@ -174,9 +174,9 @@ final class CollectionSelectorSheetModel: CollectionSelectorSheet.Model {
             .map { $0.id }
         )
       }
+      loadError = nil  // SIREN
     } catch {
-      playlists = []
-      playlistsContainingBook = []
+      if playlists.isEmpty { loadError = error.localizedDescription }  // SIREN: a failed reload keeps the list
       AppLogger.viewModel.error("Failed to load collections: \(error)")
     }
 

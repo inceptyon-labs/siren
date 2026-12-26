@@ -28,6 +28,8 @@ struct ListeningStatsCard: View {
           if isShowingProgress {
             ProgressView()
               .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+          } else if model.weekData.isEmpty, let error = model.loadError {
+            SirenLoadError(title: "Couldn't Load Your Stats", message: error, onRetry: model.onAppear)  // SIREN
           } else if horizontalSizeClass == .regular {
             recentSection
               .padding(.horizontal, 16)
@@ -292,6 +294,7 @@ extension ListeningStatsCard {
   @Observable
   class Model: ObservableObject {
     var isLoading: Bool
+    var loadError: String?  // SIREN: why there is nothing to show
     var todayTime: Double
     var totalTime: Double
     var weekData: [DayData]

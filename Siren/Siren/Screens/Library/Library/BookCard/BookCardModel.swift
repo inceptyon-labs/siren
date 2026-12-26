@@ -128,14 +128,16 @@ final class BookCardModel: BookCard.Model {
   private func setupDownloadProgressObserver(showsIndicator: Bool) {
     let id = self.id
     downloadStateCancellable = DownloadManager.shared.$downloadStates
-      .sink { [weak self] states in
+      .map { $0[id] }  // SIREN: only this card's state, and only when it changes
+      .removeDuplicates()
+      .sink { [weak self] state in
         guard let self else { return }
-        if case .downloading(let progress) = states[id] {
+        if case .downloading(let progress) = state {
           self.cover.downloadProgress = progress
         } else {
           self.cover.downloadProgress = nil
           if showsIndicator {
-            self.isDownloaded = (try? LocalBook.fetch(bookID: id))?.isDownloaded ?? false
+            self.isDownloaded = state == .downloaded  // SIREN
           }
         }
       }

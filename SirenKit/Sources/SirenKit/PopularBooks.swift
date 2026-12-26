@@ -90,6 +90,7 @@ public final class PopularBooks {
 
   /// The device region's top 50 in a genre, or overall with nil. When Apple has no list there, the
   /// US one. A list over a day old is still returned when Apple can't be reached.
+  /// `force` asks Apple again even when the saved list is under a day old.
   public func chart(_ genre: Genre?, force: Bool = false) async throws -> Chart {
     let region = Locale.current.region?.identifier ?? "US"
     let key = "\(region)/\(genre?.rawValue ?? 0)"
@@ -134,7 +135,7 @@ public final class PopularBooks {
   }
 
   /// Apple's feed: the parts used here.
-  private struct Feed: Decodable {
+  struct Feed: Decodable {
     let feed: Body
 
     struct Body: Decodable {
@@ -185,6 +186,7 @@ public final class PopularBooks {
 
   /// Finds a book on Audible, into `products`. Call it as each row appears, so a list only asks
   /// about the books someone scrolls to. False when Audible couldn't be reached.
+  /// True also when Audible has no listing with that title; `products` then has none for it.
   public func match(_ entry: Entry) async -> Bool {
     if let match = saved.matches[entry.id], Date().timeIntervalSince(match.fetched) < Self.matchAge {
       return true
@@ -202,6 +204,7 @@ public final class PopularBooks {
   }
 
   /// Takes the Audible book someone picked for an entry that had no match.
+  /// Changes nothing when Audible can't be reached or doesn't know the ASIN.
   public func match(_ entry: Entry, asin: String) async {
     guard let product = await AudibleProducts.lookup([asin])?.first else { return }
     saved.matches[entry.id] = Match(product: product, fetched: Date())

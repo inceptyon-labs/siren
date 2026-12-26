@@ -1,5 +1,6 @@
 import API
 import Foundation
+import Logging  // SIREN
 import Models
 import WidgetKit
 
@@ -8,6 +9,7 @@ final class StatsPageViewModel: StatsPageView.Model {
   private let sessionsPageSize = 20
   private var nextSessionsPage = 0
   private var totalSessionsPages = 0
+  private var hasLoadedStats = false  // SIREN
 
   init() {
     super.init(isLoading: true, dailyGoalMinutes: UserPreferences.shared.dailyGoalMinutes)
@@ -22,33 +24,39 @@ final class StatsPageViewModel: StatsPageView.Model {
   }
 
   private func fetchStats() async {
+    if !hasLoadedStats { isLoading = true }  // SIREN: for Try Again
     do {
       let stats = try await Audiobookshelf.shared.authentication.fetchListeningStats()
+      // SIREN
+      hasLoadedStats = true
+      loadError = nil
       await processStats(stats)
     } catch {
+      // SIREN: statistics already on screen stay
+      AppLogger.viewModel.error("Failed to fetch listening stats: \(error)")
+      if !hasLoadedStats { loadError = error.localizedDescription }
       isLoading = false
     }
   }
 
   private func fetchInitialSessions() async {
-    nextSessionsPage = 0
-    recentSessions = []
-    await fetchNextSessionsPage()
+    await fetchSessions(page: 0)  // SIREN
   }
 
   override func onLoadMoreSessions() {
     guard !isLoadingMoreSessions, hasMoreSessions else { return }
-    Task { await fetchNextSessionsPage() }
+    Task { await fetchSessions(page: nextSessionsPage) }  // SIREN
   }
 
-  private func fetchNextSessionsPage() async {
+  // SIREN: takes the page, so the first one replaces the list only once it's here
+  private func fetchSessions(page: Int) async {
     guard !isLoadingMoreSessions else { return }
     isLoadingMoreSessions = true
     defer { isLoadingMoreSessions = false }
 
     do {
       let response = try await Audiobookshelf.shared.authentication.fetchListeningHistory(
-        page: nextSessionsPage,
+        page: page,  // SIREN
         itemsPerPage: sessionsPageSize
       )
 
@@ -61,12 +69,21 @@ final class StatsPageViewModel: StatsPageView.Model {
         )
       }
 
+      // SIREN
+      if page == 0 { recentSessions = [] }
+      sessionsLoadError = nil
       recentSessions.append(contentsOf: new)
       totalSessionsPages = response.numPages
       nextSessionsPage = response.page + 1
       hasMoreSessions = nextSessionsPage < totalSessionsPages
     } catch {
-      hasMoreSessions = false
+      // SIREN
+      AppLogger.viewModel.error("Failed to fetch listening sessions: \(error)")
+      if page > 0 {
+        hasMoreSessions = false
+      } else if recentSessions.isEmpty {
+        sessionsLoadError = error.localizedDescription
+      }
     }
   }
 

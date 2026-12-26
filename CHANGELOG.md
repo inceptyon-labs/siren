@@ -28,6 +28,19 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - Listening time no longer gets stuck on the device after you switch from one streamed book to another
 - When the device can't save, such as when its storage is full, Siren says your place wasn't saved on it and still sends it to the server. Opening a book then no longer crashes the app
 - Switching accounts under Connections, or opening an invite link, while a book is playing saves your place to your own account, not the one you switch to
+- Switching profiles while something is still loading, downloading or syncing no longer mixes one profile's progress, bookmarks or downloads into the other's
+- Books only another profile has downloaded no longer show as downloaded
+- Listening and bookmarks made on Apple Watch go to the profile that made them, and each profile keeps its own place there. Listening on the Watch is kept until the server has it
+- Finished marks and ebook progress made offline also reach the server for books you'd already started
+- A smart playlist saved to the server gains and loses books as its rules match, instead of failing to update
+- When a list, a stats screen, or CarPlay's library, collections or playlists can't load, Siren says so instead of showing it empty. On iPhone and iPad there's a Try Again button. A failed refresh keeps what was on screen
+- Siren tells you when marking a book finished, resetting its progress, setting an alarm, saving a backup schedule or adding Book Requests from an invite fails
+- Podcast pages no longer have a Download All button that did nothing
+- Installing Siren again after deleting it no longer signs you in to the old accounts
+- File names sent by a server can't make Siren write or delete files outside a book's own folder
+- Bookmark notes are left out of the debug log
+- VoiceOver names and works more of the player, equalizer, ebook reader, book pages and the Watch app, including sliders you can adjust
+- Home and Library stay smooth while books download and progress syncs
 
 ## [1.0.2] - 2026-12-19
 

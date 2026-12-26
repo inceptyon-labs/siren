@@ -1,5 +1,6 @@
 import API
 import Foundation
+import Logging  // SIREN
 
 final class PodcastLibraryPageModel: LibraryPage.Model {
   private let audiobookshelf = Audiobookshelf.shared
@@ -67,11 +68,17 @@ final class PodcastLibraryPageModel: LibraryPage.Model {
     isLoadingNextPage = false
     currentPage = 0
     hasMorePages = true
-    fetched.removeAll()
-    items.removeAll()
+    // SIREN: the list stays on screen until its first page is back
 
     await filters?.refresh()
     await loadPodcasts()
+  }
+
+  // SIREN: for another sort or filter, which the old list doesn't match
+  private func reload() async {
+    fetched.removeAll()
+    items.removeAll()
+    await refresh()
   }
 
   override func onSortOptionTapped(_ sortBy: SortBy) {
@@ -84,7 +91,7 @@ final class PodcastLibraryPageModel: LibraryPage.Model {
     }
 
     Task {
-      await refresh()
+      await reload()  // SIREN
     }
   }
 
@@ -129,7 +136,7 @@ final class PodcastLibraryPageModel: LibraryPage.Model {
     filter = resolved
 
     Task {
-      await refresh()
+      await reload()  // SIREN
     }
   }
 
@@ -138,6 +145,7 @@ final class PodcastLibraryPageModel: LibraryPage.Model {
 
     isLoadingNextPage = true
     isLoading = currentPage == 0
+    pageLoadFailed = false  // SIREN
 
     do {
       let filterString: String?
@@ -191,6 +199,7 @@ final class PodcastLibraryPageModel: LibraryPage.Model {
       items = fetched
 
       currentPage += 1
+      loadError = nil  // SIREN
       totalCount = response.total
       hasMorePages = (currentPage * itemsPerPage) < response.total
     } catch {
@@ -200,10 +209,10 @@ final class PodcastLibraryPageModel: LibraryPage.Model {
         return
       }
 
-      if currentPage == 0 {
-        fetched = []
-        items = []
-      }
+      // SIREN: a failed refresh keeps the list
+      AppLogger.viewModel.error("Failed to fetch podcasts: \(error)")
+      pageLoadFailed = true
+      if fetched.isEmpty { loadError = error.localizedDescription }
     }
 
     isLoadingNextPage = false

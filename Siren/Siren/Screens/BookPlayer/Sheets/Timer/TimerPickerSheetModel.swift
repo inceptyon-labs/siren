@@ -765,8 +765,21 @@ final class TimerPickerSheetViewModel: TimerPickerSheet.Model {
     Task { [weak self] in
       guard let self else { return }
       let hasPermission = await alarmNotificationService.requestAuthorizationIfNeeded()
-      guard hasPermission else { return }
-      await alarmNotificationService.schedule(triggerDate: triggerDate)
+      // SIREN: the alarm stays set, because the timer in the app can still sound it
+      guard hasPermission else {
+        Toast(
+          error: "Notifications are off for Siren, so the alarm only sounds while Siren is open or a book is playing."
+        ).show()
+        return
+      }
+      do {
+        try await alarmNotificationService.schedule(triggerDate: triggerDate)
+      } catch {
+        AppLogger.player.error("Failed to schedule the alarm notification: \(error)")
+        Toast(
+          error: "The alarm's notification couldn't be set, so it only sounds while Siren is open or a book is playing."
+        ).show()
+      }
     }
   }
 

@@ -43,6 +43,7 @@ struct FloatPickerSheet: View {
               .frame(width: 40, height: 40)
               .overlay {
                 Image(systemName: "minus")
+                  .accessibilityLabel("Decrease \(model.title.lowercased())")  // SIREN
                   .font(.title2)
                   .foregroundColor(.primary)
               }
@@ -78,6 +79,7 @@ struct FloatPickerSheet: View {
               .frame(width: 40, height: 40)
               .overlay {
                 Image(systemName: "plus")
+                  .accessibilityLabel("Increase \(model.title.lowercased())")  // SIREN
                   .font(.title2)
                   .foregroundColor(.primary)
               }

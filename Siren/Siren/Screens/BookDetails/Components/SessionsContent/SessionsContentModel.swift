@@ -35,6 +35,7 @@ final class SessionsContentModel: SessionsContent.Model {
     let duration = bookDuration > 0 ? bookDuration : sessionDuration
     let progress = duration > 0 ? min(1, session.currentTime / duration) : 0
 
+    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
     Task {
       do {
         try await Audiobookshelf.shared.progress.update(
@@ -42,6 +43,8 @@ final class SessionsContentModel: SessionsContent.Model {
           currentTime: session.currentTime,
           duration: duration
         )
+        // SIREN: after a switch to another account, this position isn't that one's
+        guard Audiobookshelf.shared.authentication.server?.id == serverID else { return }
 
         // SIREN: the player still moves there if the save fails
         logFailedSave(to: AppLogger.viewModel) {

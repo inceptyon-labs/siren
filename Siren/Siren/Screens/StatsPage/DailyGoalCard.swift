@@ -31,6 +31,7 @@ struct DailyGoalCard: View {
           if isSet {
             Button(action: onEdit) {
               Image(systemName: "pencil")
+                .accessibilityLabel("Edit daily goal")  // SIREN
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .frame(width: 28, height: 28)

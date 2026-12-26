@@ -1,6 +1,7 @@
 import API
 import Combine
 import Foundation
+import Logging  // SIREN
 import SirenKit
 import SwiftUI
 
@@ -138,16 +139,26 @@ class DeepLinkManager: ObservableObject {
       // SIREN: an invite brings the household's Athena along, unless this phone has one already
       if let athena = Self.newAthena(in: exportConnection) { Athena.save(athena) }
       // SIREN: and Book Requests, with the ReadMeABook account the admin made for them
+      var savedRequests = true
       if let requests = exportConnection.requests, requests.url.scheme == "https" || requests.url.scheme == "http" {
         let account = RequestsAccount(
           url: requests.url,
           token: requests.token,
           headers: requests.headers ?? exportConnection.headers
         )
-        try? account.save(profileID: connectionID)
+        do {
+          try account.save(profileID: connectionID)
+        } catch {
+          savedRequests = false
+          AppLogger.authentication.error("Couldn't save the Book Requests account: \(error.localizedDescription)")
+        }
       }
       try? await Audiobookshelf.shared.switchToServer(connectionID)
-      Toast(success: "Connection imported successfully").show()
+      if savedRequests {
+        Toast(success: "Connection imported successfully").show()
+      } else {
+        Toast(error: "Connection imported, but Book Requests couldn't be set up").show()  // SIREN
+      }
     } catch {
       Toast(error: "Server reachable, but Audiobookshelf credentials failed").show()
       pendingExportConnection = exportConnection

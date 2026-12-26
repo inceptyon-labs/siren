@@ -87,6 +87,7 @@ public enum ServerAdmin {
     public let itemTagsSelected: [String]
     let lastSeen: Double?
 
+    /// Nil when the server has no record of them connecting.
     public var lastSeenDate: Date? { lastSeen.map { Date(timeIntervalSince1970: $0 / 1000) } }
 
     enum CodingKeys: String, CodingKey {

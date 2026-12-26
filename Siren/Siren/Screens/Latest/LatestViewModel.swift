@@ -76,8 +76,10 @@ final class LatestViewModel: LatestView.Model {
       let recentEpisodes = try await libraries.fetchRecentEpisodes()
       episodes = recentEpisodes.map(makeEpisode(from:))
       hasFetched = true
+      loadError = nil  // SIREN
     } catch {
       AppLogger.viewModel.error("Failed to fetch recent episodes: \(error)")
+      if episodes.isEmpty, !Task.isCancelled { loadError = error.localizedDescription }  // SIREN
     }
   }
 

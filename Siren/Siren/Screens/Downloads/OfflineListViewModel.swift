@@ -461,8 +461,10 @@ extension OfflineListViewModel {
   private func markSelectedAsFinished() async {
     isPerformingBatchAction = true
     let ids = Array(selectedIDs)
+    let serverID = audiobookshelf.authentication.server?.id  // SIREN
 
     for id in ids {
+      guard audiobookshelf.authentication.server?.id == serverID else { break }  // SIREN: not in another account
       if let book = allBooks.first(where: { $0.bookID == id }) {
         do {
           try await book.markAsFinished()
@@ -489,8 +491,10 @@ extension OfflineListViewModel {
   private func resetSelectedProgress() async {
     isPerformingBatchAction = true
     let ids = Array(selectedIDs)
+    let serverID = audiobookshelf.authentication.server?.id  // SIREN
 
     for id in ids {
+      guard audiobookshelf.authentication.server?.id == serverID else { break }  // SIREN: not in another account
       if let book = allBooks.first(where: { $0.bookID == id }) {
         do {
           try await book.resetProgress()

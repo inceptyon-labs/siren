@@ -2,21 +2,39 @@ import CoreData
 import Logging
 import SwiftData
 
+// SIREN: each model spells out its own predicate, because one built from a generic key path can't be
+// turned into a query
+extension MediaProgress {
+  public static func observe(bookID: String) -> AsyncStream<MediaProgress?> {
+    observe(where: #Predicate<MediaProgress> { $0.bookID == bookID })
+  }
+}
+
+extension LocalBook {
+  public static func observe(bookID: String) -> AsyncStream<LocalBook?> {
+    observe(where: #Predicate<LocalBook> { $0.bookID == bookID })
+  }
+}
+
+extension LocalEpisode {
+  public static func observe(episodeID: String) -> AsyncStream<LocalEpisode?> {
+    observe(where: #Predicate<LocalEpisode> { $0.episodeID == episodeID })
+  }
+}
+
 extension PersistentModel {
-  public static func observe<Value: Equatable & Sendable>(
-    where keyPath: KeyPath<Self, Value> & Sendable,
-    equals value: Value
-  ) -> AsyncStream<Self?> {
+  // SIREN: takes a predicate, so the first read loads one row instead of the whole table
+  fileprivate static func observe(where predicate: Predicate<Self>) -> AsyncStream<Self?> {
     let entityName = String(describing: Self.self)
     return AsyncStream { continuation in
       let task = Task { @MainActor in
         let ctx = ModelContextProvider.shared.context
-        let descriptor = FetchDescriptor<Self>()
+        var descriptor = FetchDescriptor<Self>(predicate: predicate)  // SIREN
+        descriptor.fetchLimit = 1  // SIREN
         var targetID: PersistentIdentifier?
 
         do {
-          let items = try ctx.fetch(descriptor)
-          if let model = items.first(where: { $0[keyPath: keyPath] == value }) {
+          if let model = try ctx.fetch(descriptor).first {  // SIREN
             targetID = model.persistentModelID
             nonisolated(unsafe) let model: Self? = model
             continuation.yield(model)
@@ -56,7 +74,7 @@ extension PersistentModel {
               guard
                 let matched = modelContext.model(for: identifier) as? Self,
                 !matched.isDeleted,
-                matched[keyPath: keyPath] == value
+                (try? predicate.evaluate(matched)) == true  // SIREN
               else { continue }
 
               targetID = identifier

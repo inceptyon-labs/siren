@@ -86,6 +86,9 @@ extension Bookmark {
   public func save() throws {
     let context = ModelContextProvider.shared.context
 
+    // SIREN: a bookmark of the account that was active before a switch stays with that account
+    if let modelContext, modelContext !== context { return try modelContext.save() }
+
     if let existingBookmark = try Bookmark.fetch(bookID: self.bookID, time: self.time) {
       existingBookmark.title = self.title
       existingBookmark.createdAt = self.createdAt
@@ -97,7 +100,7 @@ extension Bookmark {
   }
 
   public func delete() throws {
-    let context = ModelContextProvider.shared.context
+    let context = modelContext ?? ModelContextProvider.shared.context  // SIREN: see save()
     context.delete(self)
     try context.save()  // SIREN
   }
@@ -107,16 +110,24 @@ extension Bookmark {
   public static func syncFromAPI(userData: User, deleted: Set<String> = []) throws {
     let context = ModelContextProvider.shared.context
 
+    // SIREN: read once; a fetch for each of the server's bookmarks blocks the main thread
+    var saved = Dictionary(
+      try Bookmark.fetchAll().map { (pendingKey(bookID: $0.bookID, time: $0.time), $0) },
+      uniquingKeysWith: { first, _ in first }
+    )
+
     for apiBookmark in userData.bookmarks {
       let remote = Bookmark(from: apiBookmark)
+      let key = pendingKey(bookID: remote.bookID, time: remote.time)  // SIREN
 
-      if let local = try Bookmark.fetch(bookID: apiBookmark.bookID, time: Int(apiBookmark.time)) {
+      if let local = saved[key] {  // SIREN
         // SIREN: a pending or failed edit is the newer copy
         guard local.status == .synced else { continue }
         local.title = remote.title
         local.createdAt = remote.createdAt
-      } else if !deleted.contains(pendingKey(bookID: remote.bookID, time: remote.time)) {
+      } else if !deleted.contains(key) {  // SIREN
         context.insert(remote)
+        saved[key] = remote  // SIREN
       }
     }
 

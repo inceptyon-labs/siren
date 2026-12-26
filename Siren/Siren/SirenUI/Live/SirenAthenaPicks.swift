@@ -62,6 +62,15 @@ final class SirenAthenaPicks {
   private static func cachePrefix(_ serverID: String) -> String { "siren.athena.picks.\(serverID)." }
   private static func cacheKey(_ key: Key) -> String { cachePrefix(key.serverID) + key.libraryID }
 
+  private static func saved(_ key: Key) -> Saved? {
+    UserDefaults.standard.data(forKey: cacheKey(key)).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
+  }
+
+  /// The day's saved answer, or nil once it's a day old.
+  private static func freshAnswer(_ key: Key) -> Athena.Answer? {
+    saved(key).flatMap { Date().timeIntervalSince($0.at) < keepFor ? $0.answer : nil }
+  }
+
   /// Saves this profile's answer right away. Yes then gets new picks; no stops any request on its
   /// way and deletes the saved picks.
   func share(_ isAllowed: Bool, with athena: Athena, provider: String?, profileID: String) {
@@ -109,18 +118,22 @@ final class SirenAthenaPicks {
   }
 
   private func load(_ key: Key, force: Bool) async {
+    // The day's picks are already on screen, so there's no need to download the library.
+    if !force, shownKey == key, Self.freshAnswer(key) != nil { return }
     guard let athena = Athena.saved,
       let library = try? await Audiobookshelf.shared.books.fetch(libraryID: key.libraryID).results,
       Self.currentKey == key
     else { return }
 
-    let cacheKey = Self.cacheKey(key)
-    let saved = UserDefaults.standard.data(forKey: cacheKey).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
-    if !force, let saved, Date().timeIntervalSince(saved.at) < Self.keepFor {
-      if shownKey != key { await show(saved.answer, library: library, key: key) }
-      return
+    if !force, let answer = Self.freshAnswer(key) {
+      if shownKey != key { await show(answer, library: library, key: key) }
+    } else {
+      await ask(athena, library: library, key: key)
     }
+  }
 
+  /// Asks Athena for new picks, keeps them for the day and shows them.
+  private func ask(_ athena: Athena, library: [Book], key: Key) async {
     isLoading = true
     defer { isLoading = false }
     do {
@@ -132,7 +145,7 @@ final class SirenAthenaPicks {
       // Dropped if they switched profile or said no while it was on its way.
       guard Self.currentKey == key, athena.sharing(for: key.serverID)?.isAllowed == true else { return }
       if let data = try? JSONEncoder().encode(Saved(at: Date(), answer: answer)) {
-        UserDefaults.standard.set(data, forKey: cacheKey)
+        UserDefaults.standard.set(data, forKey: Self.cacheKey(key))
       }
       await show(answer, library: library, key: key)
     } catch is Athena.PermissionNeeded {
@@ -141,11 +154,16 @@ final class SirenAthenaPicks {
       needsPermission = athena.sharing(for: key.serverID) == nil
     } catch {
       AppLogger.general.error("Athena picks failed: \(error.localizedDescription)")
-      // Yesterday's picks beat none, for a profile that still shares.
-      if Self.currentKey == key, athena.sharing(for: key.serverID)?.isAllowed == true, shownKey != key, let saved {
-        await show(saved.answer, library: library, key: key)
-      }
+      await showOldPicks(athena, library: library, key: key)
     }
+  }
+
+  /// Yesterday's picks beat none, for a profile that still shares.
+  private func showOldPicks(_ athena: Athena, library: [Book], key: Key) async {
+    guard Self.currentKey == key, athena.sharing(for: key.serverID)?.isAllowed == true, shownKey != key,
+      let saved = Self.saved(key)
+    else { return }
+    await show(saved.answer, library: library, key: key)
   }
 
   /// The library and this listener's history, as Athena takes them.

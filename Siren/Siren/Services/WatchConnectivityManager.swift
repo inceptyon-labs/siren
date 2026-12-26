@@ -15,6 +15,19 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   private var lastQueuedDownloadsRefresh: Date?
   private var lastComplicationTransfer: (savedAt: Date, currentTime: Double, rate: Float)?
   private var rateTransferTask: Task<Void, Never>?
+  private var contextServerID: String?  // SIREN: whose positions `context` has
+
+  // SIREN: nil while the database isn't this sign-in's, as in the middle of a switch
+  private var activeServerID: String? {
+    let serverID = Audiobookshelf.shared.authentication.server?.id
+    return serverID == ModelContextProvider.shared.activeServerID ? serverID : nil
+  }
+
+  // SIREN: Watch listening is saved only for the sign-in it belongs to. What isn't saved stays
+  // unconfirmed, so the Watch keeps it and sends it again.
+  private func belongsToActiveSignIn(_ message: [String: Any]) -> Bool {
+    WatchListening.belongs(message["serverID"] as? String, to: activeServerID)
+  }
 
   private var syncedLocalSessions: [String: Double] {
     didSet { UserDefaults.standard.set(syncedLocalSessions, forKey: Keys.syncedLocalSessions) }
@@ -186,6 +199,18 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   }
 
   func updateContext() {
+    // SIREN: the Watch takes the positions as the connection's, so both have to be one sign-in's
+    if Audiobookshelf.shared.authentication.server != nil {
+      guard let serverID = activeServerID else { return }
+      let switched = contextServerID != nil && contextServerID != serverID
+      if contextServerID != serverID { SirenWatchBookmarks.saveWaiting(for: serverID) }
+      contextServerID = serverID
+      if switched {
+        refreshProgress()
+        return
+      }
+    }
+
     guard let session, session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else {
       return
     }
@@ -233,6 +258,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     userInfo["playbackRate"] = context["playbackRate"]
     userInfo["progress"] = context["progress"]
     userInfo["progressUpdatedAt"] = context["progressUpdatedAt"]
+    userInfo["serverID"] = contextServerID  // SIREN
     session.transferCurrentComplicationUserInfo(userInfo)
 
     if let nowPlaying = context["nowPlaying"] as? [String: Any],
@@ -553,29 +579,16 @@ extension WatchConnectivityManager: WCSessionDelegate {
           handlePlayCommand(
             bookID: bookID,
             podcastID: message["podcastID"] as? String,
-            currentTime: message["currentTime"] as? Double
+            currentTime: message["currentTime"] as? Double,
+            serverID: message["serverID"] as? String  // SIREN
           )
         }
       case "changePlaybackRate":
         if let rate = message["rate"] as? Float {
           PlayerManager.shared.current?.speed.onValueChanged(Double(rate))
         }
-      case "reportProgress":
-        if let bookID = message["bookID"] as? String,
-          let sessionID = message["sessionID"] as? String,
-          let currentTime = message["currentTime"] as? Double,
-          let timeListened = message["timeListened"] as? Double,
-          let duration = message["duration"] as? Double
-        {
-          handleProgressReport(
-            bookID: bookID,
-            sessionID: sessionID,
-            currentTime: currentTime,
-            timeListened: timeListened,
-            duration: duration,
-            updatedAt: (message["updatedAt"] as? Double).map(Date.init(timeIntervalSince1970:))
-          )
-        }
+      case "reportProgress":  // SIREN: from a Watch app that doesn't wait for an answer
+        _ = await handleProgressReport(message)
       default:
         AppLogger.watchConnectivity.warning(
           "Unknown command from watch: \(command)"
@@ -609,19 +622,8 @@ extension WatchConnectivityManager: WCSessionDelegate {
       }
 
     case "addBookmark":
-      guard let bookID = userInfo["bookID"] as? String,
-        let title = userInfo["title"] as? String,
-        let time = userInfo["time"] as? Int
-      else { return }
-
-      Task {
-        guard (try? Bookmark.fetch(bookID: bookID, time: time)) == nil else { return }
-
-        do {
-          _ = try await BookmarkSyncQueue.shared.create(bookID: bookID, title: title, time: time)
-        } catch {
-          AppLogger.watchConnectivity.error("Failed to save watch bookmark: \(error)")
-        }
+      Task { @MainActor in
+        SirenWatchBookmarks.receive(userInfo, activeServerID: activeServerID)  // SIREN
       }
 
     default:
@@ -649,6 +651,12 @@ extension WatchConnectivityManager: WCSessionDelegate {
           return
         }
 
+        // SIREN
+        guard belongsToActiveSignIn(message) else {
+          replyHandler(["error": "Another profile is active"])
+          return
+        }
+
         let forDownload = message["forDownload"] as? Bool ?? false
         await handleStartSession(
           bookID: bookID,
@@ -656,6 +664,9 @@ extension WatchConnectivityManager: WCSessionDelegate {
           forDownload: forDownload,
           replyHandler: replyHandler
         )
+
+      case "reportProgress":  // SIREN: after an error, the Watch keeps the listening
+        replyHandler(await handleProgressReport(message) ? [:] : ["error": "Progress not saved"])
 
       case "fetchSectionBooks":
         guard let sectionID = message["sectionID"] as? String else {
@@ -681,6 +692,11 @@ extension WatchConnectivityManager: WCSessionDelegate {
       case "fetchBookmarks":
         guard let bookID = message["bookID"] as? String else {
           replyHandler(["error": "Missing bookID"])
+          return
+        }
+        // SIREN
+        guard belongsToActiveSignIn(message) else {
+          replyHandler(["error": "Another profile is active"])
           return
         }
         handleFetchBookmarks(bookID: bookID, replyHandler: replyHandler)
@@ -782,6 +798,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
       )
     }
 
+    let serverID = activeServerID  // SIREN
     let itemID = podcastID ?? bookID
     let libraryItem: PlaySession.LibraryItem
     let sessionID: String?
@@ -843,7 +860,8 @@ extension WatchConnectivityManager: WCSessionDelegate {
       ]
     }
 
-    guard let token = Audiobookshelf.shared.authentication.server?.token else {
+    // SIREN: the requests above were made with the sign-in that was active then
+    guard let token = Audiobookshelf.shared.authentication.server?.token, activeServerID == serverID else {
       throw NSError(
         domain: "WatchConnectivity",
         code: -1,
@@ -895,6 +913,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
 
     payload["id"] = bookID
     payload["sessionID"] = sessionID ?? ""
+    payload["serverID"] = serverID  // SIREN
     payload["currentTime"] = sessionCurrentTime
     payload["tracks"] = tracks
     return payload
@@ -949,6 +968,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
         let duration = dict["duration"] as? Double,
         let currentTime = dict["currentTime"] as? Double,
         let updatedAt = dict["updatedAt"] as? Double,
+        belongsToActiveSignIn(dict),  // SIREN
         updatedAt > syncedLocalSessions[id, default: 0],
         updatedAt > (pendingLocalSessions[id]?["updatedAt"] as? Double ?? 0)
       else { continue }
@@ -968,6 +988,9 @@ extension WatchConnectivityManager: WCSessionDelegate {
         }
       }
 
+      // SIREN: one sent without a sign-in is posted only for the one it was just saved to
+      var dict = dict
+      dict["serverID"] = activeServerID
       pendingLocalSessions[id] = dict
     }
 
@@ -989,7 +1012,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
     while !pendingLocalSessions.isEmpty {
       let sessionsData = pendingLocalSessions.values.filter { dict in
         guard let id = dict["id"] as? String, let updatedAt = dict["updatedAt"] as? Double else { return false }
-        return updatedAt > syncedLocalSessions[id, default: 0]
+        return updatedAt > syncedLocalSessions[id, default: 0] && belongsToActiveSignIn(dict)  // SIREN
       }
       pendingLocalSessions.removeAll()
 
@@ -1057,46 +1080,48 @@ extension WatchConnectivityManager: WCSessionDelegate {
     }
   }
 
-  private func handleProgressReport(
-    bookID: String,
-    sessionID: String,
-    currentTime: Double,
-    timeListened: Double,
-    duration: Double,
-    updatedAt: Date?
-  ) {
-    Task {
-      do {
-        let safeDuration = max(duration, 1)
-        // SIREN: a report that arrives after newer listening on the phone doesn't move it back
-        let reportedAt = updatedAt ?? Date()
-        let local = try? MediaProgress.fetch(bookID: bookID)
-        if local.map({ reportedAt > $0.lastUpdate }) ?? true {
-          logFailedSave(to: AppLogger.watchConnectivity) {  // SIREN
-            try MediaProgress.updateProgress(
-              for: bookID,
-              currentTime: currentTime,
-              duration: safeDuration,
-              progress: min(1, max(0, currentTime / safeDuration)),
-              lastUpdate: reportedAt
-            )
-          }
+  // SIREN: whether the listening was saved for the sign-in it belongs to and reached the server
+  private func handleProgressReport(_ message: [String: Any]) async -> Bool {
+    guard belongsToActiveSignIn(message),
+      let bookID = message["bookID"] as? String,
+      let sessionID = message["sessionID"] as? String,
+      let currentTime = message["currentTime"] as? Double,
+      let timeListened = message["timeListened"] as? Double,
+      let duration = message["duration"] as? Double
+    else { return false }
+
+    do {
+      let safeDuration = max(duration, 1)
+      // SIREN: a report that arrives after newer listening on the phone doesn't move it back
+      let reportedAt = (message["updatedAt"] as? Double).map(Date.init(timeIntervalSince1970:)) ?? Date()
+      let local = try? MediaProgress.fetch(bookID: bookID)
+      if local.map({ reportedAt > $0.lastUpdate }) ?? true {
+        logFailedSave(to: AppLogger.watchConnectivity) {  // SIREN
+          try MediaProgress.updateProgress(
+            for: bookID,
+            currentTime: currentTime,
+            duration: safeDuration,
+            progress: min(1, max(0, currentTime / safeDuration)),
+            lastUpdate: reportedAt
+          )
         }
-
-        try await Audiobookshelf.shared.sessions.sync(
-          sessionID,
-          timeListened: timeListened,
-          currentTime: currentTime
-        )
-
-        AppLogger.watchConnectivity.debug("Synced watch progress: \(currentTime)s")
-      } catch {
-        AppLogger.watchConnectivity.error("Failed to sync watch progress: \(error)")
       }
+
+      try await Audiobookshelf.shared.sessions.sync(
+        sessionID,
+        timeListened: timeListened,
+        currentTime: currentTime
+      )
+
+      AppLogger.watchConnectivity.debug("Synced watch progress: \(currentTime)s")
+      return true
+    } catch {
+      AppLogger.watchConnectivity.error("Failed to sync watch progress: \(error)")
+      return false
     }
   }
 
-  private func handlePlayCommand(bookID: String, podcastID: String?, currentTime: Double? = nil) {
+  private func handlePlayCommand(bookID: String, podcastID: String?, currentTime: Double? = nil, serverID: String?) {
     Task { @MainActor in
       do {
         if let podcastID {
@@ -1118,7 +1143,10 @@ extension WatchConnectivityManager: WCSessionDelegate {
 
         guard let current = PlayerManager.shared.current, current.id == bookID else { return }
 
-        if let currentTime, let player = current as? BookPlayerModel {
+        // SIREN: another profile's place isn't this one's
+        if let currentTime, WatchListening.belongs(serverID, to: activeServerID),
+          let player = current as? BookPlayerModel
+        {
           player.seekToTime(currentTime)
         }
         current.onPlayTapped()

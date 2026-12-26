@@ -186,6 +186,7 @@ struct ToastView: View {
 
       Button(action: onDismiss) {
         Image(systemName: "xmark")
+          .accessibilityLabel("Dismiss")  // SIREN
           .foregroundColor(.secondary)
           .font(.caption)
           .contentShape(.rect)
@@ -218,6 +219,7 @@ struct ToastView: View {
 
       Button(action: onDismiss) {
         Image(systemName: "xmark")
+          .accessibilityLabel("Dismiss")  // SIREN
           .foregroundColor(.white)
           .font(.caption)
       }

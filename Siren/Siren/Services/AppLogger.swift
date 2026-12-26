@@ -48,6 +48,7 @@ nonisolated enum AppLogger {
         "authOpenIDLogoutURL",
         "authOpenIDTokenURL",
         "authOpenIDUserInfoURL",
+        "bookmarks",  // SIREN: a bookmark's title is the person's own note
         "email",
         "password",
         "refreshToken",
@@ -73,6 +74,11 @@ extension LoggerStore.Event {
       var event = event
       event.originalRequest = event.originalRequest.redacted
       event.currentRequest = event.currentRequest?.redacted
+      // SIREN: these bodies are one bookmark, whose note is in "title", as a book's name is elsewhere
+      if event.originalRequest.url?.path.contains("/bookmark") == true {
+        event.requestBody = nil
+        event.responseBody = nil
+      }
       return .networkTaskCompleted(event)
     }
   }

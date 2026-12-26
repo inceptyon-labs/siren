@@ -4,9 +4,11 @@ import Foundation
 public struct AudibleProduct: Codable, Sendable, Hashable, Identifiable {
   public let asin: String
   public let title: String
+  /// Without translators.
   public let authors: [String]
   public let narrators: [String]
   public let coverURL: URL?
+  /// Nil when nobody has rated it.
   public let rating: AudibleRatings.Rating?
   /// `yyyy-MM-dd`.
   public let releaseDate: String?
@@ -114,7 +116,7 @@ public enum AudibleProducts {
   }
 
   /// A dramatization, or one part of a split book, only matches the same.
-  private static func exactMatch(title: String, in listings: [AudibleProduct]) -> AudibleProduct? {
+  static func exactMatch(title: String, in listings: [AudibleProduct]) -> AudibleProduct? {
     let edition = Edition(title)
     let listings = listings.filter { Edition($0.title) == edition }
     func mostRated(_ isMatch: (AudibleProduct) -> Bool) -> AudibleProduct? {

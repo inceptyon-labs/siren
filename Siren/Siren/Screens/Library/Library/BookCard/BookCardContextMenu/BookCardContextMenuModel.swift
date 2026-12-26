@@ -1,5 +1,6 @@
 import API
 import Foundation
+import Logging  // SIREN
 import Models
 
 final class BookCardContextMenuModel: BookCardContextMenu.Model {
@@ -250,26 +251,32 @@ final class BookCardContextMenuModel: BookCardContextMenu.Model {
   }
 
   override func onMarkAsFinishedTapped() {
-    Task {
-      switch item {
-      case .local(let localBook):
-        try? await localBook.markAsFinished()
-      case .remote(let book):
-        try? await book.markAsFinished()
-      }
-      onProgressChanged?(1)
-    }
+    Task { await SirenProgressChange.finish.apply(to: [self]) }  // SIREN
   }
 
   override func onResetProgressTapped() {
-    Task {
+    Task { await SirenProgressChange.reset.apply(to: [self]) }  // SIREN
+  }
+
+  // SIREN: returns false if the request failed
+  override func apply(_ change: SirenProgressChange) async -> Bool {
+    let book: any BookActionable =
       switch item {
-      case .local(let localBook):
-        try? await localBook.resetProgress()
-      case .remote(let book):
-        try? await book.resetProgress()
+      case .local(let localBook): localBook
+      case .remote(let remoteBook): remoteBook
       }
-      onProgressChanged?(0)
+    // What the device holds: a failed finished mark is kept, and so is progress that wasn't reset.
+    defer { onProgressChanged?(MediaProgress.progress(for: item.bookID)) }
+
+    do {
+      switch change {
+      case .finish: try await book.markAsFinished()
+      case .reset: try await book.resetProgress()
+      }
+      return true
+    } catch {
+      AppLogger.viewModel.error("Failed to \(change) \(item.bookID): \(error)")
+      return false
     }
   }
 
@@ -303,8 +310,14 @@ final class BookCardContextMenuModel: BookCardContextMenu.Model {
     else { return }
 
     Task {
-      try? await Audiobookshelf.shared.progress.removeFromContinueListening(id)
-      onRemoveFromContinueListening()
+      // SIREN
+      do {
+        try await Audiobookshelf.shared.progress.removeFromContinueListening(id)
+        onRemoveFromContinueListening()
+      } catch {
+        AppLogger.viewModel.error("Failed to remove \(item.bookID) from Continue Listening: \(error)")
+        Toast(error: "Couldn't remove the book from Continue Listening.").show()
+      }
     }
   }
 }

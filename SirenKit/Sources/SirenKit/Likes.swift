@@ -25,6 +25,7 @@ public enum Likes {
   }
 
   /// Likes or unlikes a book, creating the playlist on the first like.
+  /// Throws `CancellationError` when the profile or library changes before the save gets to run.
   public static func set(_ isLiked: Bool, itemID: String) async throws {
     let context = Context()
     let previous = lastSave

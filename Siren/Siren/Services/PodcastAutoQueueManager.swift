@@ -35,6 +35,7 @@ final class PodcastAutoQueueManager {
 
     isRefreshing = true
 
+    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN: don't queue in another account
     Task {
       defer { isRefreshing = false }
 
@@ -42,6 +43,7 @@ final class PodcastAutoQueueManager {
       for library in podcastLibraries {
         do {
           let recentEpisodes = try await libraries.fetchRecentEpisodes(libraryID: library.id)
+          guard Audiobookshelf.shared.authentication.server?.id == serverID else { return }  // SIREN
           process(recentEpisodes: recentEpisodes)
           didSucceed = true
         } catch {

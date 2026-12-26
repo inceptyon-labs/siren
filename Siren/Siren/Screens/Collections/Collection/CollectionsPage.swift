@@ -11,6 +11,13 @@ struct CollectionsPage: View {
       if model.isLoading && model.collections.isEmpty {
         ProgressView("Loading...")
           .frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else if model.collections.isEmpty, let error = model.loadError {
+        // SIREN
+        SirenLoadError(
+          title: model.mode == .playlists ? "Couldn't Load Playlists" : "Couldn't Load Collections",
+          message: error,
+          onRetry: model.onAppear
+        )
       } else if model.collections.isEmpty && !model.isLoading {
         emptyStateView
       } else {
@@ -100,6 +107,7 @@ extension CollectionsPage {
     var collections: [CollectionRow.Model]
     var hasMorePages: Bool
     var pageLoadFailed: Bool = false
+    var loadError: String?  // SIREN: why there is nothing to show
     var totalCount: Int?
     var mode: CollectionMode
     var canDelete: Bool

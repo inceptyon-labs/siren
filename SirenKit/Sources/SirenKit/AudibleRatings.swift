@@ -11,8 +11,10 @@ import Observation
 public final class AudibleRatings {
   public static let shared = AudibleRatings()
 
+  /// Averages are out of 5.
   public struct Rating: Codable, Sendable, Hashable {
     public let average: Double
+    /// How many overall ratings there are.
     public let count: Int
     public let story: Double?
     public let performance: Double?
@@ -41,6 +43,7 @@ public final class AudibleRatings {
     loadCache()
   }
 
+  /// Only what's already in `ratings`: nil until `load` has run, and when Audible has no rating.
   public func rating(for asin: String?) -> Rating? {
     asin.flatMap { ratings[$0] }
   }

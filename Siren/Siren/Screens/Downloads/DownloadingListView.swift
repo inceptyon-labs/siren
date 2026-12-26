@@ -77,6 +77,7 @@ extension DownloadingListView {
         case .downloading:
           Button(action: onCancel) {
             Image(systemName: "stop.circle")
+              .accessibilityLabel("Stop download")  // SIREN
               .font(.title2)
           }
           .buttonStyle(.plain)
@@ -84,6 +85,7 @@ extension DownloadingListView {
         case .queued:
           Button(action: onCancel) {
             Image(systemName: "xmark.circle")
+              .accessibilityLabel("Cancel download")  // SIREN
               .font(.title2)
           }
           .buttonStyle(.plain)
@@ -91,12 +93,14 @@ extension DownloadingListView {
         case .failed:
           Button(action: onResume) {
             Image(systemName: "arrow.down.circle")
+              .accessibilityLabel("Resume download")  // SIREN
               .font(.title2)
           }
           .buttonStyle(.plain)
 
           Button(action: onRemove) {
             Image(systemName: "trash")
+              .accessibilityLabel("Remove download")  // SIREN
               .font(.title2)
           }
           .buttonStyle(.plain)

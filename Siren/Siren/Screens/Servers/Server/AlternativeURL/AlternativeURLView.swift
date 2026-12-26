@@ -19,6 +19,7 @@ struct AlternativeURLView: View {
           if !model.url.isEmpty {
             Button(action: model.onClearURL) {
               Image(systemName: "xmark.circle.fill")
+                .accessibilityLabel("Clear URL")  // SIREN
                 .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)

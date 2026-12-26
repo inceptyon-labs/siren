@@ -75,7 +75,10 @@ enum TVLibraryChoice {
   static func ensure() async {
     let libraries = Audiobookshelf.shared.libraries
     if let current = libraries.current, current.mediaType == .book { return }
+    let server = Audiobookshelf.shared.authentication.server?.id
     guard let all = try? await libraries.fetch() else { return }
+    // After a switch to another account while waiting, these aren't its libraries.
+    guard Audiobookshelf.shared.authentication.server?.id == server else { return }
     if let book = all.first(where: { $0.mediaType == .book }) { libraries.current = book }
   }
 }

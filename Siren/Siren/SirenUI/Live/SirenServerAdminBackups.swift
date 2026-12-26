@@ -93,7 +93,13 @@ struct SirenServerAdminBackups: View {
       guard let draft, draft != schedule, Audiobookshelf.shared.authentication.server?.id == serverID else {
         return
       }
-      Task { _ = try? await ServerAdmin.setBackupSchedule(draft) }
+      Task {
+        do {
+          _ = try await ServerAdmin.setBackupSchedule(draft)
+        } catch {
+          Toast(error: "Couldn't save the backup schedule. \(error.localizedDescription)").show()
+        }
+      }
     }
   }
 

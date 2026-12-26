@@ -110,6 +110,7 @@ final class CollectionDetailPageModel: CollectionDetailPage.Model {
   }
 
   override func onMove(from source: IndexSet, to destination: Int) {
+    let previous = books  // SIREN
     books.move(fromOffsets: source, toOffset: destination)
 
     Task {
@@ -134,6 +135,7 @@ final class CollectionDetailPageModel: CollectionDetailPage.Model {
         }
       } catch {
         AppLogger.viewModel.error("Failed to reorder items: \(error)")
+        books = previous  // SIREN: the reload below may fail too, and keeps what's on screen
         await loadCollection()
       }
     }
@@ -317,13 +319,14 @@ final class CollectionDetailPageModel: CollectionDetailPage.Model {
           BookCardModel(book, sortBy: nil)
         }
       }
+      loadError = nil  // SIREN
     } catch {
       guard !Task.isCancelled else {
         isLoading = false
         return
       }
 
-      books = []
+      if books.isEmpty { loadError = error.localizedDescription }  // SIREN: a failed refresh keeps the books
       AppLogger.viewModel.error("Failed to load collection: \(error)")
     }
 

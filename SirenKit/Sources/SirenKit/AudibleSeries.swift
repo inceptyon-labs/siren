@@ -78,6 +78,8 @@ public final class AudibleSeries {
 
   /// The series this book is in on Audible. When it's in several (a saga inside a universe),
   /// the one whose name matches `name` (Audiobookshelf's), else the first that numbers it.
+  /// Nil when it's in no series, in several and none is named like `name`, or Audible couldn't be reached.
+  /// `books` has only the numbered entries, so it can be empty.
   public func series(ofBook asin: String, named name: String?) async -> AudibleSeriesList? {
     let seriesASIN: String
     // A book in several series maps to a different one depending on the name asked for.

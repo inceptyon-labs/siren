@@ -48,6 +48,7 @@ struct TVHome: View {
     #endif
     isLoading = true
     defer { isLoading = false }
+    let server = Audiobookshelf.shared.authentication.server?.id
     await TVLibraryChoice.ensure()
     do {
       let personalized = try await Audiobookshelf.shared.libraries.fetchPersonalized()
@@ -62,6 +63,8 @@ struct TVHome: View {
     if let mine = try? await MyProgress.books() {
       progress = Dictionary(mine.map { ($0.libraryItemId, $0.isFinished ? 1 : $0.progress) }, uniquingKeysWith: max)
     }
+    // The Top Shelf is the active account's, which may not be this one any more.
+    guard Audiobookshelf.shared.authentication.server?.id == server else { return }
     TVTopShelf.publish(shelves.first { $0.id == "continue-listening" }?.books ?? [], progress: progress)
   }
 }

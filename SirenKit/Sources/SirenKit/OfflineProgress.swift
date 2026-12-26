@@ -25,8 +25,9 @@ public enum OfflineProgress {
       } else {
         path = row.bookID
       }
-      // A book only read, never played, has an infinite duration.
-      if row.currentTime > 0, row.duration > 0, row.duration.isFinite {
+      // A book only read, never played, has an infinite duration. A row the server already has (it gave
+      // the row its id) leaves the position out, because the server's can be newer.
+      if row.id == nil, row.currentTime > 0, row.duration > 0, row.duration.isFinite {
         currentTime = row.currentTime
         duration = row.duration
       }
@@ -44,6 +45,7 @@ public enum OfflineProgress {
 
   /// Sends the rows `MediaProgress.syncFromAPI` returned. One that fails stays on the device and is
   /// returned again by the next sync.
+  /// Stops if the active profile changes. An item the server answers 404 for is skipped until the next launch.
   @discardableResult
   public static func send(_ rows: [MediaProgress]) -> Task<Void, Never> {
     send(rows) {

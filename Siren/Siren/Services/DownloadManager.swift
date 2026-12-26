@@ -92,6 +92,7 @@ final class DownloadManager: NSObject, ObservableObject {
     let podcastID: String?
     let priority: Float
     let totalBytes: Int64
+    let serverID: String?  // SIREN: the profile it's for, which may no longer be the active one
     var files: [String: DownloadFile]
     var bytesWritten: [String: Int64] = [:]
     var bytesCompleted: Int64
@@ -112,7 +113,11 @@ final class DownloadManager: NSObject, ObservableObject {
       self.files = files
       self.bytesCompleted = bytesCompleted
       self.totalBytes = totalBytes
+      self.serverID = files.keys.first?.split(separator: "/").first.map(String.init)  // SIREN
     }
+
+    // SIREN
+    var isForActiveProfile: Bool { serverID == Audiobookshelf.shared.authentication.server?.id }
 
     var progress: Double {
       guard totalBytes > 0 else { return 0 }
@@ -295,19 +300,29 @@ final class DownloadManager: NSObject, ObservableObject {
   func updateDownloadStates() {
     guard Audiobookshelf.shared.libraries.current != nil else { return }
 
-    if let books = try? LocalBook.fetchAll() {
-      for book in books {
-        if case .downloading = downloadStates[book.bookID] { continue }
-        downloadStates[book.bookID] = persistedState(for: book.bookID)
-      }
+    // SIREN: reads each table once and publishes once, only when something changed
+    let queued = Set(((try? DownloadRequest.fetchAll()) ?? []).filter { !$0.hasFailed }.map(\.itemID))
+    let books = ((try? LocalBook.fetchAll()) ?? []).map { ($0.bookID, $0.isDownloaded) }
+    let episodes = ((try? LocalEpisode.fetchAll()) ?? []).map { ($0.episodeID, $0.isDownloaded) }
+
+    var states = downloadStates
+    for (id, isDownloaded) in books + episodes {
+      if case .downloading = states[id] { continue }
+      states[id] = isDownloaded ? .downloaded : queued.contains(id) ? .downloading(progress: 0) : .notDownloaded
+    }
+    // A queued item has no book or episode row until its turn comes.
+    for id in queued where states[id] == nil {
+      states[id] = .downloading(progress: 0)
     }
 
-    if let episodes = try? LocalEpisode.fetchAll() {
-      for episode in episodes {
-        if case .downloading = downloadStates[episode.episodeID] { continue }
-        downloadStates[episode.episodeID] = persistedState(for: episode.episodeID)
-      }
-    }
+    if states != downloadStates { downloadStates = states }
+  }
+
+  // SIREN: downloads belong to one profile, but item ids are the same for every profile on a server
+  func reloadStatesAfterSwitch() {
+    downloadStates = [:]
+    updateDownloadStates()
+    resumeOutstandingRequests()
   }
 
   private func persistedState(for id: String) -> DownloadState {
@@ -377,7 +392,7 @@ final class DownloadManager: NSObject, ObservableObject {
   }
 
   func isDownloading(for bookID: String) -> Bool {
-    active?.itemID == bookID
+    active?.itemID == bookID && active?.isForActiveProfile == true  // SIREN
   }
 
   func startDownload(_ book: Book, kind: DownloadRequest.Kind = .book) {
@@ -465,7 +480,7 @@ final class DownloadManager: NSObject, ObservableObject {
       logFailedSave(to: AppLogger.download) { try existing.save() }  // SIREN
     }
 
-    guard active?.itemID != itemID else { return }
+    guard !isDownloading(for: itemID) else { return }  // SIREN: another profile's download doesn't count
 
     if kind != .ebook, downloadStates[itemID] == .downloaded {
       reapRequestIfSatisfied(for: itemID)
@@ -519,6 +534,7 @@ final class DownloadManager: NSObject, ObservableObject {
     isPreparing = true
     downloadStates[itemID] = .downloading(progress: 0)
 
+    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
     Task {
       do {
         let started = try await prepare(itemID: itemID, kind: kind, podcastID: podcastID)
@@ -527,10 +543,17 @@ final class DownloadManager: NSObject, ObservableObject {
         }
       } catch {
         isPreparing = false
+        // SIREN: the profile changed meanwhile, so its request waits until it's back
+        guard Audiobookshelf.shared.authentication.server?.id == serverID else { return startNextIfIdle() }
         AppLogger.download.error("Download failed for \(itemID): \(error.localizedDescription)")
         fail(itemID: itemID, error: error)
       }
     }
+  }
+
+  // SIREN: another profile can become active while a request is waiting
+  private func checkActiveProfile(is serverID: String?) throws {
+    guard Audiobookshelf.shared.authentication.server?.id == serverID else { throw CancellationError() }
   }
 
   private func prepare(
@@ -538,6 +561,7 @@ final class DownloadManager: NSObject, ObservableObject {
     kind: DownloadRequest.Kind,
     podcastID: String?
   ) async throws -> Bool {
+    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
     let plan: (files: [DownloadFile], totalBytes: Int64)
     switch kind {
     case .book, .ebook:
@@ -552,6 +576,7 @@ final class DownloadManager: NSObject, ObservableObject {
       Toast(error: "Storage limit reached").show()
       throw CancellationError()
     }
+    try checkActiveProfile(is: serverID)  // SIREN
 
     let request = try? DownloadRequest.fetch(itemID: itemID)
 
@@ -633,6 +658,7 @@ final class DownloadManager: NSObject, ObservableObject {
     guard let download = active, download.files[relativePath] != nil else { return }
     download.bytesWritten[relativePath] = bytesWritten
 
+    guard download.isForActiveProfile else { return }  // SIREN
     guard Date().timeIntervalSince(lastProgressPublish) >= 0.1 else { return }
     lastProgressPublish = Date()
     downloadStates[download.itemID] = .downloading(progress: download.progress)
@@ -653,6 +679,7 @@ final class DownloadManager: NSObject, ObservableObject {
     download.bytesCompleted += diskSize(of: file.destination)
 
     guard download.files.isEmpty else {
+      guard download.isForActiveProfile else { return }  // SIREN
       downloadStates[download.itemID] = .downloading(progress: download.progress)
       return
     }
@@ -713,7 +740,13 @@ final class DownloadManager: NSObject, ObservableObject {
   }
 
   private func finish(itemID: String, kind: DownloadRequest.Kind) {
+    // SIREN: the files of a profile that's no longer active are picked up when it's back
+    let isForActiveProfile = active?.isForActiveProfile ?? true
     active = nil
+    guard isForActiveProfile else {
+      startNextIfIdle()
+      return
+    }
 
     let request = try? DownloadRequest.fetch(itemID: itemID)
     let currentKind = request?.kind ?? kind
@@ -779,7 +812,9 @@ final class DownloadManager: NSObject, ObservableObject {
         return
       }
 
-      guard let coverFile = URL(string: relativePath) else { return }
+      guard let coverFile = URL(string: relativePath),
+        Audiobookshelf.shared.authentication.server?.id == serverID  // SIREN
+      else { return }
 
       if let book = try? LocalBook.fetch(bookID: itemID) {
         book.coverFile = coverFile
@@ -846,13 +881,14 @@ final class DownloadManager: NSObject, ObservableObject {
 
   private func fail(itemID: String, error: Error) {
     cancelActiveTasks(for: itemID)
+    let isForActiveProfile = active?.isForActiveProfile ?? true  // SIREN
     active = nil
 
     let isOffline = !NetworkMonitor.shared.isConnected
     let wasCancelled = (error as? URLError)?.code == .cancelled || error is CancellationError
 
     if !isOffline {
-      if let request = try? DownloadRequest.fetch(itemID: itemID) {
+      if isForActiveProfile, let request = try? DownloadRequest.fetch(itemID: itemID) {  // SIREN
         request.failureCount += 1
         try? request.save()
       }
@@ -1397,8 +1433,10 @@ extension DownloadManager {
     itemID: String,
     kind: DownloadRequest.Kind
   ) async throws -> (files: [DownloadFile], totalBytes: Int64) {
+    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
     let book = try await Audiobookshelf.shared.books.fetch(id: itemID)
     let context = try await currentServerContext()
+    try checkActiveProfile(is: serverID)  // SIREN
 
     let serverHasAudio = book.mediaType.contains(.audiobook) && !(book.tracks ?? []).isEmpty
     let serverHasEbook = book.mediaType.contains(.ebook)
@@ -1482,8 +1520,10 @@ extension DownloadManager {
     episodeID: String,
     podcastID: String
   ) async throws -> (files: [DownloadFile], totalBytes: Int64) {
+    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
     let podcast = try await Audiobookshelf.shared.podcasts.fetch(id: podcastID)
     let context = try await currentServerContext()
+    try checkActiveProfile(is: serverID)  // SIREN
 
     saveEpisodeRecord(podcast: podcast, podcastID: podcastID, episodeID: episodeID)
 

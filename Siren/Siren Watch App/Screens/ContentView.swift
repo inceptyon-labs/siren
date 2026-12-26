@@ -38,6 +38,10 @@ struct ContentView: View {
             self.player = nil
           }
         }
+        // SIREN: a paused player closes when the profile changes
+        .onChange(of: connectivityManager.signInID) {
+          if !playerManager.isPlayingOnWatch { player = nil }
+        }
     }
   }
 
@@ -76,6 +80,7 @@ struct ContentView: View {
         } label: {
           Image(systemName: "applewatch")
         }
+        .accessibilityLabel("Show Watch player")  // SIREN
       }
     case .iphone:
       ToolbarItem(placement: .topBarTrailing) {
@@ -85,6 +90,7 @@ struct ContentView: View {
         } label: {
           Image(systemName: "iphone")
         }
+        .accessibilityLabel("Show iPhone player")  // SIREN
       }
     case .none:
       ToolbarItem(placement: .topBarTrailing) {

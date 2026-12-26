@@ -160,6 +160,7 @@ extension BookCardContextMenu {
     func onRemoveFromQueueTapped() {}
     func onMarkAsFinishedTapped() {}
     func onResetProgressTapped() {}
+    func apply(_ change: SirenProgressChange) async -> Bool { true }  // SIREN
     func onRemoveFromContinueListeningTapped() {}
     func onRemoveFromContinueListeningConfirmed() {}
     func onAddToCollectionTapped() {}

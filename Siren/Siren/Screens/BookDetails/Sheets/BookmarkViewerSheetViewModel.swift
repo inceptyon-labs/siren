@@ -173,7 +173,7 @@ final class BookmarkViewerSheetViewModel: BookmarkViewerSheet.Model {
           bookmarks[index].title = bookmark.title
         }
 
-        AppLogger.player.info("Updated bookmark: \(bookmark.title)")
+        AppLogger.player.info("Updated bookmark at \(bookmark.time)s")  // SIREN: the title is a private note
         Toast(message: "Bookmark updated").show()
       } catch {
         AppLogger.player.error("Failed to update bookmark: \(error)")
@@ -229,7 +229,7 @@ final class BookmarkViewerSheetViewModel: BookmarkViewerSheet.Model {
 
         newBookmarkTitle = ""
 
-        AppLogger.player.info("Created bookmark: \(title) at \(time)s")
+        AppLogger.player.info("Created bookmark at \(time)s")  // SIREN: the title is a private note
         Toast(message: "Bookmark created").show()
 
         isPresented = false

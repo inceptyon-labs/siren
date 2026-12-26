@@ -34,16 +34,18 @@ final class KeepOfflineManager {
       .store(in: &cancellables)
   }
 
-  private func downloadBook(_ book: Book) async {
+  private func downloadBook(_ book: Book, for serverID: String?) async {  // SIREN
     guard (try? DownloadRequest.fetch(itemID: book.id))?.hasFailed != true else { return }
     guard await StorageManager.shared.canDownload(additionalBytes: book.size ?? 0) else { return }
+    guard Audiobookshelf.shared.authentication.server?.id == serverID else { return }  // SIREN: not in another account
 
     downloadManager.startDownload(book)
   }
 
-  private func downloadEpisode(_ episode: PodcastEpisode, podcast: Podcast) async {
+  private func downloadEpisode(_ episode: PodcastEpisode, podcast: Podcast, for serverID: String?) async {  // SIREN
     guard (try? DownloadRequest.fetch(itemID: episode.id))?.hasFailed != true else { return }
     guard await StorageManager.shared.canDownload(additionalBytes: episode.size ?? 0) else { return }
+    guard Audiobookshelf.shared.authentication.server?.id == serverID else { return }  // SIREN: not in another account
 
     downloadManager.startDownload(episode, podcastID: podcast.id, coverURL: podcast.coverURL())
   }
@@ -87,6 +89,7 @@ extension KeepOfflineManager {
   }
 
   private func reconcileSeries(bookID: String) async {
+    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
     let count = preferences.keepOfflineCount
 
     guard let localBooks = try? LocalBook.fetchAll() else { return }
@@ -141,7 +144,7 @@ extension KeepOfflineManager {
         .prefix(count)
 
       for book in window {
-        await downloadBook(book)
+        await downloadBook(book, for: serverID)  // SIREN
       }
     } catch {
       AppLogger.download.error("Keep offline reconcile failed for series \(seriesID): \(error)")
@@ -149,6 +152,7 @@ extension KeepOfflineManager {
   }
 
   private func reconcilePodcast(id: String, episodeID: String) async {
+    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
     let count = preferences.keepOfflineCount
 
     guard let localEpisodes = try? LocalEpisode.fetchAll() else { return }
@@ -184,7 +188,7 @@ extension KeepOfflineManager {
         .prefix(count)
 
       for episode in window {
-        await downloadEpisode(episode, podcast: podcast)
+        await downloadEpisode(episode, podcast: podcast, for: serverID)  // SIREN
       }
     } catch {
       AppLogger.download.error("Keep offline reconcile failed for podcast \(id): \(error)")
@@ -218,11 +222,12 @@ extension KeepOfflineManager {
 
     AppLogger.download.info("Auto-downloading \(bookIDs.count) queued book(s)")
 
+    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN
     Task {
       for bookID in bookIDs {
         do {
           let book = try await Audiobookshelf.shared.books.fetch(id: bookID)
-          await downloadBook(book)
+          await downloadBook(book, for: serverID)  // SIREN
         } catch {
           AppLogger.download.error("Failed to fetch queued book \(bookID): \(error)")
         }

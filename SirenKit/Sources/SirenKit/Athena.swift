@@ -68,6 +68,7 @@ public struct Athena: Sendable, Identifiable {
     return answer
   }
 
+  /// Saves this profile's answer on this device, for this Athena and `provider`.
   public func saveSharing(_ isAllowed: Bool, provider: String?, for profileID: String) {
     let answer = Sharing(url: url, provider: provider, isAllowed: isAllowed)
     UserDefaults.standard.set(try? JSONEncoder().encode(answer), forKey: Self.sharingPrefix + profileID)
@@ -79,6 +80,7 @@ public struct Athena: Sendable, Identifiable {
   // MARK: Calls
 
   public struct Health: Decodable, Sendable {
+    /// `athena` when it is one.
     public let service: String?
     /// Audiobookshelf connected and an AI model set up.
     public let books: Bool?
@@ -99,6 +101,7 @@ public struct Athena: Sendable, Identifiable {
     }
   }
 
+  /// An HTTP answer other than 200, or a 401 made here when the profile isn't the one signed in.
   public struct Failure: LocalizedError, Sendable {
     public let status: Int
     public let message: String?
@@ -110,6 +113,7 @@ public struct Athena: Sendable, Identifiable {
   }
 
   /// Whether this address is an Athena that answers book picks (`GET /healthz`).
+  /// Sends no sign-in. Any 200 answer that decodes is returned, so check `service` and `books`.
   public func health() async throws -> Health {
     var request = URLRequest(url: url.appending(path: "healthz"), timeoutInterval: 10)
     request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -130,6 +134,7 @@ public struct Athena: Sendable, Identifiable {
     public var genres: [String]?
     public var hours: Double?
     public var year: Int?
+    /// Audible's average, out of 5.
     public var rating: Double?
     public var status: Status?
     public var liked: Bool?
@@ -153,11 +158,15 @@ public struct Athena: Sendable, Identifiable {
       }
     }
 
+    /// What to look for, in the listener's words; empty to pick by taste.
     public var request: String
+    /// How many of `books` to pick.
     public var count: Int
     public var books: [BookLine]
     public var taste: Taste
+    /// Book IDs to leave out of the picks.
     public var exclude: [String]
+    /// How many books outside the library to suggest, at most 12.
     public var suggest: Int
 
     public init(

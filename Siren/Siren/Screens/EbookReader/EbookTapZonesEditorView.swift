@@ -120,6 +120,7 @@ extension EbookTapZonesEditorView {
           preferences.tapZones.removeAll { $0.id == zone.id }
         } label: {
           Image(systemName: "xmark.circle.fill")
+            .accessibilityLabel("Remove zone")  // SIREN
             .foregroundStyle(.white, zone.action.color)
             .font(.system(size: 20))
         }

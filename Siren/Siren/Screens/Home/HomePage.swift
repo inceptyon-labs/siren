@@ -109,6 +109,7 @@ struct HomePage: View {
           showingSettings = true
         } label: {
           Image(systemName: "gear")
+            .accessibilityLabel("Settings")  // SIREN
         }
         .tint(.primary)
       }

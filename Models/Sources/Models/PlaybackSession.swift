@@ -108,6 +108,8 @@ extension PlaybackSession {
 
   public func save() throws {
     let context = ModelContextProvider.shared.context
+    // SIREN: a session of the account that was active before a switch stays with that account
+    if let modelContext, modelContext !== context { return try modelContext.save() }
     if let existing = try PlaybackSession.fetch(id: self.id) {
       existing.currentTime = self.currentTime
       existing.timeListening = self.timeListening

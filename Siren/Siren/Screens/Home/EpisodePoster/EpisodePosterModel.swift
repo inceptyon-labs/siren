@@ -133,7 +133,7 @@ final class EpisodePosterModel: EpisodePoster.Model {
   private func observeMediaProgress() {
     let episodeID = id
     progressObservation = Task { [weak self] in
-      for await _ in MediaProgress.observe(where: \.bookID, equals: episodeID) {
+      for await _ in MediaProgress.observe(bookID: episodeID) {  // SIREN
         self?.progress = MediaProgress.progress(for: episodeID)
       }
     }

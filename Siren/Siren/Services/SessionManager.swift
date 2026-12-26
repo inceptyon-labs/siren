@@ -126,6 +126,7 @@ extension SessionManager {
   ) async throws -> (session: Session, updatedItem: any PlayableItem) {
     AppLogger.session.info("Fetching session from server...")
 
+    let serverID = ModelContextProvider.shared.activeServerID  // SIREN
     let audiobookshelfSession = try await audiobookshelf.sessions.start(
       itemID: itemID,
       episodeID: episodeID,
@@ -133,7 +134,9 @@ extension SessionManager {
       timeout: item == nil ? 30 : 10
     )
 
-    guard PlayerManager.shared.current?.id == (episodeID ?? itemID) else {
+    guard PlayerManager.shared.current?.id == (episodeID ?? itemID),
+      ModelContextProvider.shared.activeServerID == serverID  // SIREN: this session is the other account's
+    else {
       throw CancellationError()
     }
 
@@ -229,11 +232,13 @@ extension SessionManager {
   }
 
   private func refreshProgress(itemID: String, episodeID: String? = nil) {
+    let serverID = ModelContextProvider.shared.activeServerID  // SIREN
     Task {
       do {
         let progressID = episodeID.map { "\(itemID)/\($0)" } ?? itemID
         guard
           let apiProgress = try await audiobookshelf.progress.fetch(bookID: progressID),
+          ModelContextProvider.shared.activeServerID == serverID,  // SIREN: not into another account's database
           let mediaProgress = try MediaProgress.fetch(bookID: episodeID ?? itemID)
         else { return }
         mediaProgress.update(from: apiProgress)
@@ -402,7 +407,9 @@ extension SessionManager {
   /// Sends every session still holding listening time for the active sign-in, now. For logout,
   /// just before that sign-in's data is deleted.
   func sendPendingSessions() async {  // SIREN
+    let serverID = ModelContextProvider.shared.activeServerID
     for session in (try? PlaybackSession.fetchUnsynced()) ?? [] where session !== current {
+      guard ModelContextProvider.shared.activeServerID == serverID else { return }
       if session.isRemote {
         try? await uploadLeftoverRemoteSession(session)
       } else {
@@ -415,9 +422,11 @@ extension SessionManager {
   /// switched books). The server may have closed the session since, so a 404 sends it the way
   /// downloaded books send theirs.
   private func uploadLeftoverRemoteSession(_ session: PlaybackSession) async throws {
+    let serverID = ModelContextProvider.shared.activeServerID
     do {
       try await uploadRemoteProgress(session)
     } catch NetworkError.httpError(let statusCode, _) where statusCode == 404 {
+      guard ModelContextProvider.shared.activeServerID == serverID else { throw CancellationError() }
       try await uploadLocalSession(session)
     }
   }
@@ -449,7 +458,8 @@ extension SessionManager {
       AppLogger.session.error("Failed to sync local session: \(error)")
     }
 
-    if !Calendar.current.isDate(session.startedAt, inSameDayAs: .now) {
+    // SIREN: a switch to another account while it was sent has closed the session
+    if session === current, !Calendar.current.isDate(session.startedAt, inSameDayAs: .now) {
       let newSession = PlaybackSession(
         libraryItemID: session.libraryItemID,
         episodeID: session.episodeID,

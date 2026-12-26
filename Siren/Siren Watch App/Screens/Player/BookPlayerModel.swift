@@ -7,6 +7,8 @@ import WidgetKit
 
 final class BookPlayerModel: PlayerView.Model {
   let bookID: String
+  /// The sign-in this playback counts for, even if another profile becomes active meanwhile.
+  let serverID: String?  // SIREN
 
   private let connectivityManager = WatchConnectivityManager.shared
   private let audioPlayer = WatchAudioPlayer()
@@ -36,6 +38,10 @@ final class BookPlayerModel: PlayerView.Model {
     } else {
       self.book = book
     }
+
+    // SIREN: at this profile's place; `book` can come from a list made before a profile switch
+    self.serverID = connectivityManager.listener(of: self.book)
+    self.book.currentTime = connectivityManager.position(of: book.id, for: serverID) ?? 0
 
     self.totalDuration = self.book.duration
 
@@ -253,7 +259,7 @@ final class BookPlayerModel: PlayerView.Model {
     guard connectivityManager.isReachable else { return }
 
     Task {
-      guard let info = await connectivityManager.startSession(for: book) else {
+      guard let info = await connectivityManager.startSession(for: book, serverID: serverID) else {  // SIREN
         AppLogger.player.warning("Failed to start session for progress reporting")
         return
       }
@@ -269,7 +275,7 @@ final class BookPlayerModel: PlayerView.Model {
       "Loading book info for \(self.bookID), isReachable: \(self.connectivityManager.isReachable)"
     )
 
-    guard let info = await connectivityManager.startSession(for: book) else {
+    guard let info = await connectivityManager.startSession(for: book, serverID: serverID) else {  // SIREN
       AppLogger.player.error("Failed to start session for streaming")
       playbackState = .error(retryable: true)
       errorMessage = String(localized: "Failed to connect. Tap to retry.")
@@ -346,7 +352,7 @@ final class BookPlayerModel: PlayerView.Model {
     seek(to: time)
 
     if !isPlaying {
-      connectivityManager.recordLocalProgress(bookID: bookID, currentTime: time)
+      connectivityManager.recordLocalProgress(bookID: bookID, currentTime: time, serverID: serverID)  // SIREN
     }
   }
 
@@ -376,7 +382,7 @@ final class BookPlayerModel: PlayerView.Model {
 
     let currentTime = current
     PlayerManager.shared.clearCurrent()
-    connectivityManager.playOnPhone(book, currentTime: currentTime)
+    connectivityManager.playOnPhone(book, currentTime: currentTime, serverID: serverID)  // SIREN
     PlayerManager.shared.isShowingFullPlayer = false
   }
 
@@ -438,7 +444,7 @@ final class BookPlayerModel: PlayerView.Model {
     self.chapters?.currentIndex = index
 
     guard hasStartedPlayback else {
-      connectivityManager.recordLocalProgress(bookID: bookID, currentTime: chapter.start)
+      connectivityManager.recordLocalProgress(bookID: bookID, currentTime: chapter.start, serverID: serverID)  // SIREN
       return
     }
 
@@ -453,7 +459,7 @@ final class BookPlayerModel: PlayerView.Model {
     if isPlaying {
       reportProgressNow(currentTime: time)
     } else {
-      connectivityManager.recordLocalProgress(bookID: bookID, currentTime: time)
+      connectivityManager.recordLocalProgress(bookID: bookID, currentTime: time, serverID: serverID)  // SIREN
     }
   }
 
@@ -533,6 +539,7 @@ final class BookPlayerModel: PlayerView.Model {
           bookID: book.id,
           podcastID: book.podcastID,
           sessionID: sessionID,
+          serverID: serverID,  // SIREN
           currentTime: currentTime,
           timeListened: timeSinceLastReport,
           duration: totalDuration
@@ -551,6 +558,7 @@ final class BookPlayerModel: PlayerView.Model {
       bookID: book.id,
       podcastID: book.podcastID,
       sessionID: sessionID,
+      serverID: serverID,  // SIREN
       currentTime: currentTime,
       timeListened: timeListened,
       duration: self.totalDuration
@@ -613,7 +621,7 @@ final class BookPlayerModel: PlayerView.Model {
   private func syncToLatestKnownProgressIfNeeded() {
     guard
       !isPlaying,
-      let latest = connectivityManager.progress[bookID],
+      let latest = connectivityManager.position(of: bookID, for: serverID),  // SIREN
       abs(latest - current) > 0.5
     else { return }
 
@@ -633,7 +641,7 @@ final class BookPlayerModel: PlayerView.Model {
       return
     }
 
-    connectivityManager.recordLocalProgress(bookID: bookID, currentTime: 0)
+    connectivityManager.recordLocalProgress(bookID: bookID, currentTime: 0, serverID: serverID)  // SIREN
     seek(to: 0)
   }
 

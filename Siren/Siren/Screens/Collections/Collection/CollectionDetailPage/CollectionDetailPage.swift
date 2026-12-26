@@ -26,6 +26,13 @@ struct CollectionDetailPage: View {
       if model.isLoading && model.books.isEmpty {
         ProgressView("Loading...")
           .frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else if model.books.isEmpty, let error = model.loadError {
+        // SIREN
+        SirenLoadError(
+          title: model.mode == .playlists ? "Couldn't Load This Playlist" : "Couldn't Load This Collection",
+          message: error,
+          onRetry: model.onAppear
+        )
       } else if model.books.isEmpty && !model.isLoading {
         emptyStateView
       } else if isCardMode {
@@ -57,6 +64,7 @@ struct CollectionDetailPage: View {
               .tint(.red)
             } label: {
               Image(systemName: "pin.fill")
+                .accessibilityLabel("Pin options")  // SIREN
             }
             .tint(.primary)
           } else {
@@ -64,6 +72,7 @@ struct CollectionDetailPage: View {
               model.onTogglePin()
             } label: {
               Image(systemName: "pin")
+                .accessibilityLabel("Pin")  // SIREN
             }
             .tint(.primary)
           }
@@ -220,6 +229,7 @@ struct CollectionDetailPage: View {
                   } label: {
                     Image(systemName: "minus.circle.fill")
                       .resizable()
+                      .accessibilityLabel("Remove book")  // SIREN
                       .frame(width: deleteButtonSize, height: deleteButtonSize)
                       .symbolRenderingMode(.palette)
                       .foregroundStyle(.white, .red)
@@ -312,6 +322,7 @@ struct CollectionDetailPage: View {
         model.onPlayItem(book)
       } label: {
         Image(systemName: "play.fill")
+          .accessibilityLabel("Play")  // SIREN
           .font(.title3)
           .foregroundStyle(Color.accentColor)
       }
@@ -374,6 +385,7 @@ extension CollectionDetailPage {
   @Observable
   class Model: ObservableObject {
     var isLoading: Bool
+    var loadError: String?  // SIREN: why there is nothing to show
     var collectionName: String
     var collectionDescription: String?
     var books: [BookCard.Model]

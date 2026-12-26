@@ -339,6 +339,10 @@ struct BookDetailsView: View {
         guard model.coverURL != nil else { return }
         isShowingFullScreenCover = true
       }
+      .accessibilityElement(children: .ignore)  // SIREN
+      .accessibilityLabel("Cover")  // SIREN
+      .accessibilityAddTraits(model.coverURL != nil ? .isButton : [])  // SIREN
+      .accessibilityAction { isShowingFullScreenCover = model.coverURL != nil }  // SIREN
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background {
         LazyImage(url: model.coverURL) { state in
@@ -373,6 +377,10 @@ struct BookDetailsView: View {
         guard model.coverURL != nil else { return }
         isShowingFullScreenCover = true
       }
+      .accessibilityElement(children: .ignore)  // SIREN
+      .accessibilityLabel("Cover")  // SIREN
+      .accessibilityAddTraits(model.coverURL != nil ? .isButton : [])  // SIREN
+      .accessibilityAction { isShowingFullScreenCover = model.coverURL != nil }  // SIREN
 
       if showsActionButtons {
         actionButtons
@@ -613,6 +621,9 @@ struct BookDetailsView: View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Description")
         .font(.headline)
+        .accessibilityAddTraits(.isButton)  // SIREN
+        .accessibilityHint(isDescriptionExpanded ? "Shows less" : "Shows all of it")  // SIREN
+        .accessibilityAction { isDescriptionExpanded.toggle() }  // SIREN
 
       ZStack(alignment: .bottom) {
         RichText(

@@ -104,6 +104,7 @@ final class DownloadManager: NSObject, ObservableObject {
         WatchBook(
           id: book.id,
           podcastID: book.podcastID,
+          serverID: book.serverID,  // SIREN
           title: book.title,
           authorName: book.authorName,
           coverURL: book.coverURL,
@@ -248,6 +249,7 @@ final class DownloadManager: NSObject, ObservableObject {
       stored = WatchBook(
         id: stored.id,
         podcastID: stored.podcastID,
+        serverID: stored.serverID ?? info.serverID,  // SIREN
         title: info.title,
         authorName: info.authorName,
         coverURL: info.coverURL ?? stored.coverURL,

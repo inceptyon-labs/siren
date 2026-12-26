@@ -155,10 +155,12 @@ nonisolated struct BookShareItem: Transferable, Identifiable {
   }
 
   private static func sanitizedName(_ title: String) -> String {
-    title
+    let name =
+      title
       .components(separatedBy: CharacterSet(charactersIn: "/\\:*?\"<>|"))
       .joined(separator: "-")
       .trimmingCharacters(in: .whitespacesAndNewlines)
+    return name == "." || name == ".." ? "-" : name  // SIREN: `..` would name the folder above
   }
 
   private static func prepared(linkingTo source: URL, named name: String) -> URL {

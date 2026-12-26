@@ -272,7 +272,9 @@ extension PlayerManager: PlayerManagerProtocol {
           case nil: return
           }
         } else {
+          let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN: don't play it in another account
           let book = try await Audiobookshelf.shared.books.fetch(id: bookID)
+          guard Audiobookshelf.shared.authentication.server?.id == serverID else { return }  // SIREN
           switch destination(for: book.mediaType, autoPlay: autoPlay) {
           case .player: setCurrent(book)
           case .reader: return openRemoteBookAsEbook(book)
@@ -311,7 +313,9 @@ extension PlayerManager: PlayerManagerProtocol {
         setCurrent(localEpisode)
       } else {
         do {
+          let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN: don't play it in another account
           let podcast = try await Audiobookshelf.shared.podcasts.fetch(id: podcastID)
+          guard Audiobookshelf.shared.authentication.server?.id == serverID else { return }  // SIREN
           guard let episode = podcast.media.episodes?.first(where: { $0.id == episodeID }) else { return }
           setCurrent(
             episode: episode,
@@ -589,14 +593,12 @@ extension PlayerManager {
 
     let currentPodcastID = current?.podcastID
 
+    let serverID = Audiobookshelf.shared.authentication.server?.id  // SIREN: don't play it in another account
     Task {
       let resolver = SmartContinueResolver()
-      guard
-        let resolved = await resolver.resolve(
-          currentItemID: currentID,
-          currentPodcastID: currentPodcastID
-        )
-      else {
+      let next = await resolver.resolve(currentItemID: currentID, currentPodcastID: currentPodcastID)
+      guard Audiobookshelf.shared.authentication.server?.id == serverID else { return }  // SIREN
+      guard let resolved = next else {
         // SIREN: offer the next book in the series
         if !isManual, currentPodcastID == nil { SirenEndOfBook.shared.bookFinished(currentID) }
         clearCurrent()

@@ -31,6 +31,9 @@ struct SirenMiniPlayer: View {
           .monospacedDigit()
           .lineLimit(1)
       }
+      .accessibilityElement(children: .combine)
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { onOpen() }
       Spacer(minLength: 8)
       Button(action: onTogglePlay) {
         Image(systemName: isPlaying ? "pause.fill" : "play.fill").font(.title3)

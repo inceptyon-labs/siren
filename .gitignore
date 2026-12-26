@@ -9,6 +9,8 @@ DerivedData/
 .netrc
 .swiftpm
 Package.resolved
+# The app's own, so every release is built from recorded versions
+!/Siren/Siren.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 .build
 Debug
 Siren/Local.xcconfig

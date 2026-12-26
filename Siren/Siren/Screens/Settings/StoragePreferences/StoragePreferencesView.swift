@@ -166,6 +166,7 @@ struct StoragePreferencesView: View {
             ),
             ticks: storageOptions.map(Double.init)
           )
+          .accessibilityLabel("Maximum storage")  // SIREN
           .accessibilityValue(maxStorageLabel)
         }
         .listRowBackground(theme.colors.background.card)
@@ -197,6 +198,7 @@ struct StoragePreferencesView: View {
             ),
             ticks: removeAfterOptions.map { Double($0.rawValue) }
           )
+          .accessibilityLabel("Remove after unused for")  // SIREN
           .accessibilityValue(removeAfter.displayName)
         }
         .listRowBackground(theme.colors.background.card)

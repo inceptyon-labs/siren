@@ -5,12 +5,14 @@ final class BookBookmarksModel: BookmarksSheet.Model {
   weak var playerModel: BookPlayerModel?
 
   private let bookID: String
+  private let serverID: String?  // SIREN: the profile that's listening
   private let store = WatchBookmarkStore.shared
   private let connectivityManager = WatchConnectivityManager.shared
 
   init(playerModel: BookPlayerModel) {
     self.playerModel = playerModel
     self.bookID = playerModel.bookID
+    self.serverID = playerModel.serverID  // SIREN
     super.init()
   }
 
@@ -18,7 +20,7 @@ final class BookBookmarksModel: BookmarksSheet.Model {
     bookmarks = store.bookmarks(for: bookID)
 
     Task {
-      guard let synced = await connectivityManager.fetchBookmarks(bookID: bookID) else { return }
+      guard let synced = await connectivityManager.fetchBookmarks(bookID: bookID, serverID: serverID) else { return }
 
       store.merge(synced, keeping: connectivityManager.bookmarkTimesInFlight(bookID: bookID), for: bookID)
       bookmarks = store.bookmarks(for: bookID)
@@ -43,7 +45,7 @@ final class BookBookmarksModel: BookmarksSheet.Model {
     let title = title ?? formatter.string(from: Date())
 
     store.add(WatchBookmark(time: time, title: title), for: bookID)
-    connectivityManager.sendBookmark(bookID: bookID, title: title, time: time)
+    connectivityManager.sendBookmark(bookID: bookID, title: title, time: time, serverID: serverID)  // SIREN
     bookmarks = store.bookmarks(for: bookID)
 
     return true

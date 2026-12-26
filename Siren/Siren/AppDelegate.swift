@@ -43,6 +43,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
       } catch {
         AppLogger.general.error("Failed to switch database: \(error.localizedDescription)")
       }
+      DownloadManager.shared.reloadStatesAfterSwitch()  // SIREN: this profile's downloads only
       WatchConnectivityManager.shared.updateContext()
       AudiobookIndexer.populate()  // SIREN: Spotlight and Siri show this profile's books only
     }

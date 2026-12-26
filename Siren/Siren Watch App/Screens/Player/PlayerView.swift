@@ -112,6 +112,7 @@ struct PlayerView: View {
             Image(systemName: "ellipsis")
           }
         )
+        .accessibilityLabel("Options")  // SIREN
       }
     }
 
@@ -122,6 +123,8 @@ struct PlayerView: View {
           Image(systemName: "gobackward.\(Int(model.skipBackwardInterval))")
         }
       )
+      .accessibilityLabel("Skip backward")  // SIREN
+      .accessibilityValue(spokenSeconds(model.skipBackwardInterval))  // SIREN
       .disabled(model.playbackState != .ready)
 
       playButton
@@ -135,6 +138,8 @@ struct PlayerView: View {
           Image(systemName: "goforward.\(Int(model.skipForwardInterval))")
         }
       )
+      .accessibilityLabel("Skip forward")  // SIREN
+      .accessibilityValue(spokenSeconds(model.skipForwardInterval))  // SIREN
       .disabled(model.playbackState != .ready)
     }
   }
@@ -153,6 +158,7 @@ struct PlayerView: View {
             Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
           }
         )
+        .accessibilityLabel(model.isPlaying ? "Pause" : "Play")  // SIREN
         .handGestureShortcut(.primaryAction)
       } else {
         Button(
@@ -161,6 +167,7 @@ struct PlayerView: View {
             Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
           }
         )
+        .accessibilityLabel(model.isPlaying ? "Pause" : "Play")  // SIREN
       }
     case .error(let retryable):
       if retryable {
@@ -170,6 +177,7 @@ struct PlayerView: View {
             Image(systemName: "arrow.clockwise")
           }
         )
+        .accessibilityLabel("Retry")  // SIREN
       } else {
         Button(
           action: {},
@@ -177,9 +185,15 @@ struct PlayerView: View {
             Image(systemName: "exclamationmark.triangle.fill")
           }
         )
+        .accessibilityLabel("Playback failed.")  // SIREN
         .disabled(true)
       }
     }
+  }
+
+  // SIREN
+  private func spokenSeconds(_ seconds: Double) -> String {
+    Duration.seconds(seconds).formatted(.units(allowed: [.seconds], width: .wide))
   }
 
   var progress: some View {

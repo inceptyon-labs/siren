@@ -41,11 +41,14 @@ public struct ReadMeABook: Sendable {
     public let coverArtUrl: String?
     public let durationMinutes: Double?
     public let releaseDate: String?
+    /// Out of 5.
     public let rating: Double?
     public let series: String?
     public let seriesPart: String?
+    /// Already in the library.
     public let isAvailable: Bool
     public let isRequested: Bool
+    /// ReadMeABook's own word for it, which `Status.init` reads.
     public let requestStatus: String?
 
     public var id: String { asin }
@@ -132,6 +135,7 @@ public struct ReadMeABook: Sendable {
     }
   }
 
+  /// An HTTP answer outside 200...299. A request that gets no answer throws `URLError` instead.
   public struct Failure: LocalizedError, Sendable {
     public let status: Int
     public let code: String?

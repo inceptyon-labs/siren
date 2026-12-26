@@ -33,7 +33,7 @@ struct SirenBookGrid: View {
       .padding(.horizontal, 20)
       .padding(.top, 4)
 
-      if model.hasMorePages {
+      if model.hasMorePages, model.loadError == nil {
         PaginationFooter(hasError: model.pageLoadFailed, onLoadMore: model.loadNextPageIfNeeded)
       }
     }
@@ -42,6 +42,8 @@ struct SirenBookGrid: View {
       if model.items.isEmpty {
         if model.isLoading {
           ProgressView()
+        } else if let error = model.loadError {
+          SirenLoadError(title: "Couldn't Load Books", message: error, onRetry: model.onAppear)
         } else if isFiltered {
           ContentUnavailableView(
             "No books",
@@ -113,13 +115,19 @@ struct SirenSeriesGrid: View {
       .padding(.horizontal, 20)
       .padding(.top, 4)
 
-      if model.hasMorePages {
+      if model.hasMorePages, model.loadError == nil {
         PaginationFooter(hasError: model.pageLoadFailed, onLoadMore: model.loadNextPageIfNeeded)
       }
     }
     .background(SirenTheme.ground)
     .overlay {
-      if model.series.isEmpty, model.isLoading { ProgressView() }
+      if model.series.isEmpty {
+        if model.isLoading {
+          ProgressView()
+        } else if let error = model.loadError {
+          SirenLoadError(title: "Couldn't Load Series", message: error, onRetry: model.onAppear)
+        }
+      }
     }
     .refreshable { await model.refresh() }
     .onAppear(perform: model.onAppear)
@@ -163,7 +171,7 @@ struct SirenAuthorList: View {
           }
         }
       }
-      if model.hasMorePages {
+      if model.hasMorePages, model.loadError == nil {
         PaginationFooter(hasError: model.pageLoadFailed, onLoadMore: model.loadNextPageIfNeeded)
           .listRowBackground(Color.clear)
       }
@@ -172,7 +180,13 @@ struct SirenAuthorList: View {
     .scrollContentBackground(.hidden)
     .background(SirenTheme.ground)
     .overlay {
-      if model.sections.isEmpty, model.isLoading { ProgressView() }
+      if model.sections.isEmpty {
+        if model.isLoading {
+          ProgressView()
+        } else if let error = model.loadError {
+          SirenLoadError(title: "Couldn't Load Authors", message: error, onRetry: model.onAppear)
+        }
+      }
     }
     .refreshable { await model.refresh() }
     .onAppear(perform: model.onAppear)
