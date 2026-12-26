@@ -18,13 +18,14 @@ extension BookPlayerModel {
           self.onStateChanged(newState)
 
         case .stalled:
-          AppLogger.player.warning("Playback stalled, pausing")
-          self.isLoading = false
-          player.pause()
+          self.handleStall()
+
+        case .gaveUpWaiting:
+          Toast(error: "The connection didn't come back. Tap Play to try again.").show()
 
         case .error(let error):
           AppLogger.player.error("Player error: \(error?.localizedDescription ?? "Unknown")")
-          self.isLoading = false
+          self.isLoading = player.isWaitingForData
           self.handleStreamFailure(error: error)
 
         case .finished:
@@ -45,6 +46,8 @@ extension BookPlayerModel {
   }
 
   private func onStateChanged(_ newState: AudioPlayer.PlaybackState) {
+    isWaitingForData = player?.isWaitingForData == true
+
     switch newState {
     case .playing:
       self.handlePlaybackStateChange(true)
@@ -63,6 +66,9 @@ extension BookPlayerModel {
       }
     case .error:
       self.isLoading = false
+    }
+    if isWaitingForData {
+      isLoading = true
     }
     self.nowPlaying.update()
     self.widgetManager.update()

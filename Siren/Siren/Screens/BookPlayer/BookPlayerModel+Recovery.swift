@@ -3,8 +3,27 @@ import Logging
 import Models
 
 extension BookPlayerModel {
+  /// The stream ran out of audio. Playback goes on by itself if there's more within two minutes.
+  func handleStall() {
+    guard let player, player.wantsPlayback, player.isUsingRemoteURLs, interruption == nil else {
+      AppLogger.player.warning("Playback stalled, pausing")
+      isLoading = false
+      player?.pause()
+      return
+    }
+    if !player.isWaitingForData {
+      if isPlaying {
+        handlePlaybackStateChange(false)
+      }
+      player.waitForData()
+    }
+  }
+
   func handleStreamFailure(error: Error?) {
     if isConnectivityError(error) {
+      if let player, player.isWaitingForData || player.wasJustHeard {
+        return handleStall()
+      }
       AppLogger.player.warning("Connectivity error, pausing playback")
       player?.pause()
       Toast(error: "No connection. Try again when you're back online.").show()
@@ -73,7 +92,7 @@ extension BookPlayerModel {
 
     let isDownloaded = item?.isDownloaded ?? false
 
-    player?.holdForReconnect()
+    player?.hold()
     isLoading = true
 
     if !isDownloaded {

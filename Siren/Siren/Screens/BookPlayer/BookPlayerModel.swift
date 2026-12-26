@@ -200,6 +200,11 @@ final class BookPlayerModel: BookPlayer.Model {
   override func onPlayTapped() {
     if timer.extendIfNeeded() { return }
 
+    if let player, player.isWaitingForData {
+      player.waitForData()
+      return
+    }
+
     guard player != nil, !isLoading else {
       pendingPlay = true
       return

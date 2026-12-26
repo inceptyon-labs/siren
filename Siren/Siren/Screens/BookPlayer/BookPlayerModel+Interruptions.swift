@@ -53,7 +53,10 @@ extension BookPlayerModel {
       AppLogger.player.info("Audio interruption began")
       let reasonValue = userInfo[AVAudioSessionInterruptionReasonKey] as? UInt
       let reason = reasonValue.flatMap(AVAudioSession.InterruptionReason.init(rawValue:))
-      interruption = isPlaying ? (Date(), reason == .routeDisconnected) : nil
+      interruption = isPlaying || isWaitingForData ? (Date(), reason == .routeDisconnected) : nil
+      if isWaitingForData {
+        player?.hold()
+      }
 
     case .ended:
       guard sessionManager.current != nil else {
@@ -112,7 +115,7 @@ extension BookPlayerModel {
       "Media services were reset - recreating player and audio session"
     )
 
-    let wasPlaying = isPlaying
+    let wasPlaying = isPlaying || isWaitingForData
     player?.stop()
     player = nil
 

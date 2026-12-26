@@ -93,7 +93,7 @@ struct AssistedPlayer: View {
   private var playPauseButton: some View {
     Button(action: {
       Haptics.impact(.medium)
-      model.onTogglePlaybackTapped()
+      model.onPlayPauseButtonTapped()
     }) {
       VStack(spacing: 12) {
         if model.isLoading {
@@ -104,7 +104,7 @@ struct AssistedPlayer: View {
           Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
             .font(.system(size: 64))
         }
-        Text(model.isPlaying ? "Pause" : "Play")
+        Text(model.isPlaying || model.isWaitingForData ? "Pause" : "Play")
           .font(.largeTitle)
           .fontWeight(.bold)
       }
@@ -112,8 +112,8 @@ struct AssistedPlayer: View {
       .transaction { $0.animation = nil }
     }
     .buttonStyle(AssistedButtonStyle(isProminent: true))
-    .disabled(model.isLoading)
-    .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
+    .disabled(model.isLoading && !model.isWaitingForData)
+    .accessibilityLabel(model.isPlaying || model.isWaitingForData ? "Pause" : "Play")
   }
 
   private var skipBackwardButton: some View {

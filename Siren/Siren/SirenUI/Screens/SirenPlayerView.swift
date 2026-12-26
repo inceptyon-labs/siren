@@ -6,6 +6,8 @@ import SwiftUI
 struct SirenPlayback {
   var isPlaying = true
   var isLoading = false
+  /// Loading because the stream ran out of audio; the button then pauses.
+  var isWaitingForData = false
   /// Scrubber position, 0...1 of the chapter (or of the book, per the player preference).
   var position: Double = 0
   var elapsed = ""
@@ -242,7 +244,7 @@ struct SirenPlayerView<MoreMenu: View>: View {
 
       transport
         .padding(.top, 18)
-        .disabled(playback.isLoading)
+        .disabled(playback.isLoading && !playback.isWaitingForData)
     }
   }
 

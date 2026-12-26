@@ -20,6 +20,7 @@ struct MiniBookPlayer: View, Equatable {
         == rhs.player.playbackProgress.totalTimeRemaining
       && lhs.player.isPlaying == rhs.player.isPlaying
       && lhs.player.isLoading == rhs.player.isLoading
+      && lhs.player.isWaitingForData == rhs.player.isWaitingForData
       && lhs.player.speed.value == rhs.player.speed.value
       && lhs.player.timer.current == rhs.player.timer.current
   }
@@ -141,7 +142,7 @@ struct MiniBookPlayer: View, Equatable {
   private func playButton(iconSize: CGFloat) -> some View {
     Button {
       Haptics.impact(.medium)
-      player.onTogglePlaybackTapped()
+      player.onPlayPauseButtonTapped()
     } label: {
       ZStack {
         Circle()
@@ -159,9 +160,9 @@ struct MiniBookPlayer: View, Equatable {
         }
       }
     }
-    .disabled(player.isLoading)
+    .disabled(player.isLoading && !player.isWaitingForData)
     .buttonStyle(.borderless)
-    .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+    .accessibilityLabel(player.isPlaying || player.isWaitingForData ? "Pause" : "Play")
   }
 
   private func queueButton(iconSize: CGFloat, frameSize: CGFloat? = nil) -> some View {

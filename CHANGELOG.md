@@ -30,6 +30,7 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - Switching accounts under Connections, or opening an invite link, while a book is playing saves your place to your own account, not the one you switch to
 - Switching profiles while something is still loading, downloading or syncing no longer mixes one profile's progress, bookmarks or downloads into the other's
 - When Siren reconnects to a stream that failed, the book goes on playing instead of staying paused
+- When a stream runs out of audio, such as in a dead zone, the book plays on by itself once 10 seconds have loaded, instead of staying paused until you tap Play. The play button shows the wait, and a tap on it pauses. After two minutes without enough audio, Siren pauses and says so
 - Canceling a download no longer stops another profile's download of the same book
 - Switching profiles while Apple Watch is refreshing no longer sends it the other profile's books
 - One server's custom headers are no longer sent to another when you switch profiles while a book's page is loading

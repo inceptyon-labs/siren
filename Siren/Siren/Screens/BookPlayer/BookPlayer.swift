@@ -682,6 +682,8 @@ extension BookPlayer {
 
     var isPlaying: Bool
     var isLoading: Bool
+    /// The stream ran out of audio, and playback goes on by itself when there's more.
+    var isWaitingForData = false
     var speed: FloatPickerSheet.Model
     var timer: TimerPickerSheet.Model
     var volume: FloatPickerSheet.Model
@@ -713,6 +715,14 @@ extension BookPlayer {
     func onAppear() {}
     func onTogglePlaybackTapped() {}
     func onPauseTapped() {}
+    /// For a play button that shows the wait for data: a tap then pauses.
+    func onPlayPauseButtonTapped() {
+      if isWaitingForData {
+        onPauseTapped()
+      } else {
+        onTogglePlaybackTapped()
+      }
+    }
     func onPlayTapped() {}
     func onSkipForwardTapped(seconds: Double) {}
     func onSkipBackwardTapped(seconds: Double) {}

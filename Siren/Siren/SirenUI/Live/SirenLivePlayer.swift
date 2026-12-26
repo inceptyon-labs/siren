@@ -195,8 +195,9 @@ extension SirenPlayback {
     let progress = model.playbackProgress
     let chapters = model.chapters
     self.init(
-      isPlaying: model.isPlaying,
+      isPlaying: model.isPlaying || model.isWaitingForData,
       isLoading: model.isLoading,
+      isWaitingForData: model.isWaitingForData,
       position: progress.progress,
       elapsed: SirenFormat.clock(progress.current),
       remaining: SirenFormat.clock(progress.remaining),
@@ -208,7 +209,7 @@ extension SirenPlayback {
       canGoPreviousChapter: chapters?.canGoPreviousChapter ?? false,
       canGoNextChapter: chapters?.canGoNextChapter ?? false,
       onSeek: { progress.onProgressChanged($0) },
-      onTogglePlay: model.onTogglePlaybackTapped,
+      onTogglePlay: model.onPlayPauseButtonTapped,
       onSkipBack: { model.onSkipBackwardTapped(seconds: preferences.skipBackwardInterval) },
       onSkipForward: { model.onSkipForwardTapped(seconds: preferences.skipForwardInterval) },
       onPreviousChapter: { chapters?.onPreviousChapterTapped() },
@@ -311,9 +312,9 @@ struct SirenLiveMiniPlayer: View {
   var body: some View {
     SirenMiniPlayer(
       book: SirenBook(player: model),
-      isPlaying: model.isPlaying,
+      isPlaying: model.isPlaying || model.isWaitingForData,
       skipForward: Int(preferences.skipForwardInterval),
-      onTogglePlay: model.onTogglePlaybackTapped,
+      onTogglePlay: model.onPlayPauseButtonTapped,
       onSkipForward: { model.onSkipForwardTapped(seconds: preferences.skipForwardInterval) },
       onOpen: { PlayerManager.shared.showFullPlayer() }
     )

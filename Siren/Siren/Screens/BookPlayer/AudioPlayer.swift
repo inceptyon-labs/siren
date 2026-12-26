@@ -6,6 +6,7 @@ import CoreAudio
 import Logging
 import MediaToolbox
 import Models
+import UIKit
 
 final class AudioPlayer {
   enum PlaybackState {
@@ -24,6 +25,7 @@ final class AudioPlayer {
     case rateChanged(Float)
     case finished
     case stalled
+    case gaveUpWaiting
     case error(Error?)
   }
 
@@ -48,6 +50,10 @@ final class AudioPlayer {
   private var decodeRetryTime: TimeInterval?
   private var pendingSeekTarget: TimeInterval?
   private var resumeTask: Task<Void, Never>?
+  private var stallCheck: Task<Void, Never>?
+  private var dataWait: Task<Void, Never>?
+  private var backgroundTask = UIBackgroundTaskIdentifier.invalid
+  private var lastHeard = Date.distantPast
 
   let events = PassthroughSubject<Event, Never>()
 
@@ -65,6 +71,16 @@ final class AudioPlayer {
 
   var isPlaybackActive: Bool {
     player.timeControlStatus != .paused
+  }
+
+  /// Whether playback goes on by itself once the stream has more audio.
+  var isWaitingForData: Bool {
+    dataWait != nil
+  }
+
+  /// Whether the book was sounding a moment ago, as opposed to a stream that never started.
+  var wasJustHeard: Bool {
+    Date().timeIntervalSince(lastHeard) < 10
   }
 
   func isPositioned(at target: TimeInterval) -> Bool {
@@ -112,7 +128,7 @@ final class AudioPlayer {
   }
 
   func setQueue(for session: PlaybackSession) {
-    let wasPlaying = isPlaying
+    let wasPlaying = isPlaying || isWaitingForData
     wantsPlayback = wasPlaying
     pendingSeekTarget = nil
     resetDecodeRetry()
@@ -135,14 +151,20 @@ final class AudioPlayer {
 
   func pause() {
     wantsPlayback = false
-    resumeTask?.cancel()
-    player.pause()
+    hold()
   }
 
-  /// Stops the sound while the stream reconnects, without taking it as a pause.
-  func holdForReconnect() {
+  /// Stops the sound without taking it as a pause, as while the stream reconnects.
+  func hold() {
     resumeTask?.cancel()
     player.pause()
+    if isWaitingForData {
+      // The connection may be dead; playing again opens a new one
+      player.removeAllItems()
+      itemObservers.removeAll()
+      endDataWait()
+      events.send(.stateChanged(.paused))
+    }
   }
 
   func resume() {
@@ -190,6 +212,7 @@ final class AudioPlayer {
     removeTimeObserver()
     player.pause()
     player.removeAllItems()
+    endDataWait()
     AudioSession.deactivate()
     events.send(.stateChanged(.stopped))
   }
@@ -326,6 +349,115 @@ private extension AudioPlayer {
   }
 }
 
+extension AudioPlayer {
+  private static let dataWaitLimit: TimeInterval = 120
+  /// Audio to have before playing on, so a slow stream doesn't stop again at once.
+  private static let bufferBeforeResuming: TimeInterval = 10
+  private static let failedRetryInterval: TimeInterval = 5
+  /// A connection that brings nothing for this long is replaced; it may be one from before the dropout.
+  private static let deadConnectionLimit: TimeInterval = 15
+  /// A long book's file can take a while to open, before it has any audio.
+  private static let openingLimit: TimeInterval = 30
+
+  /// Plays on once the stream has enough audio, and gives up after two minutes without it.
+  /// Called again, it starts the two minutes over.
+  func waitForData() {
+    AppLogger.player.info("Waiting for the stream to have more audio")
+    dataWait?.cancel()
+    dataWait = Task { [weak self] in await self?.playWhenBuffered() }
+    // Without sound, iOS soon suspends an app in the background
+    endBackgroundTask()
+    backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Waiting for audio") { [weak self] in
+      self?.endBackgroundTask()
+    }
+    // AVPlayer's own waiting starts again on a moment of audio, and stutters
+    player.pause()
+    events.send(.stateChanged(.buffering))
+  }
+
+  private func playWhenBuffered() async {
+    let deadline = Date(timeIntervalSinceNow: Self.dataWaitLimit)
+    var loadedEnd = player.currentItem?.loadedEnd
+    var lastData = Date()
+
+    while true {
+      let limit: TimeInterval
+      switch player.currentItem?.status {
+      case .readyToPlay: limit = Self.deadConnectionLimit
+      case .unknown: limit = Self.openingLimit
+      default: limit = Self.failedRetryInterval
+      }
+      if let item = player.currentItem, item.loadedEnd != loadedEnd {
+        loadedEnd = item.loadedEnd
+        lastData = Date()
+      } else if Date().timeIntervalSince(lastData) >= limit {
+        AppLogger.player.info("No data, opening a new connection")
+        let (trackIndex, offset) = trackAndOffset(for: mediaProgress.currentTime)
+        loadQueue(from: trackIndex, seekTo: offset, autoPlay: false)
+        loadedEnd = nil
+        lastData = Date()
+      }
+
+      try? await Task.sleep(for: .seconds(1))
+      guard !Task.isCancelled else { return }
+
+      // Checked first: iOS can suspend the app meanwhile, and sound that late would be a surprise
+      guard Date() < deadline else { break }
+      if player.currentItem?.hasBuffered(Self.bufferBeforeResuming) == true {
+        endDataWait()
+        player.play()
+        return
+      }
+    }
+
+    AppLogger.player.warning("No more audio within \(Self.dataWaitLimit)s, pausing")
+    pause()
+    events.send(.gaveUpWaiting)
+  }
+
+  private func endDataWait() {
+    dataWait?.cancel()
+    dataWait = nil
+    endBackgroundTask()
+  }
+
+  private func endBackgroundTask() {
+    guard backgroundTask != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(backgroundTask)
+    backgroundTask = .invalid
+  }
+
+  /// AVPlayer reports a stall only in the middle of a file, and says it's playing one that hasn't
+  /// opened yet. A file that doesn't start, such as the book's next one, counts as a stall after a
+  /// few seconds.
+  private func checkForStall() {
+    guard isUsingRemoteURLs else { return }
+    stallCheck = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(3))
+      guard !Task.isCancelled, let self, self.wantsPlayback, !self.isSounding else { return }
+      self.events.send(.stalled)
+    }
+  }
+
+  private var isSounding: Bool {
+    isPlaying && player.currentItem?.status == .readyToPlay
+  }
+}
+
+private extension AVPlayerItem {
+  var loadedEnd: TimeInterval? {
+    loadedTimeRanges.map { $0.timeRangeValue.end.seconds }.max()
+  }
+
+  /// Whether that much is loaded from the current place on, or all there is to the end.
+  func hasBuffered(_ seconds: TimeInterval) -> Bool {
+    guard status == .readyToPlay,
+      let range = loadedTimeRanges.map(\.timeRangeValue).first(where: { $0.containsTime(currentTime()) })
+    else { return false }
+    return (range.end - currentTime()).seconds >= seconds || range.end.seconds >= duration.seconds - 0.5
+  }
+}
+
 private extension AudioPlayer {
   static let maxDecodeRetries = 10
   static let decodeRetryRewind: TimeInterval = 1
@@ -382,13 +514,19 @@ private extension AudioPlayer {
       .removeDuplicates()
       .sink { [weak self] status in
         guard let self else { return }
+        self.stallCheck?.cancel()
         switch status {
         case .paused:
           self.events.send(.stateChanged(.paused))
         case .playing:
+          self.endDataWait()
           self.events.send(.stateChanged(.playing))
+          if !self.isSounding {
+            self.checkForStall()
+          }
         case .waitingToPlayAtSpecifiedRate:
           self.events.send(.stateChanged(.buffering))
+          self.checkForStall()
         default:
           break
         }
@@ -457,6 +595,10 @@ private extension AudioPlayer {
         let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
         AppLogger.player.error("Failed to play to end: \(error?.localizedDescription ?? "Unknown")")
         guard !self.recoverFromDecodeFailure(error) else { return }
+        if self.isUsingRemoteURLs {
+          // This item can't go on; playing again makes a new one
+          self.player.removeAllItems()
+        }
         self.events.send(.stalled)
       }
       .store(in: &itemObservers)
@@ -475,6 +617,9 @@ private extension AudioPlayer {
     timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] _ in
       guard let self, self.player.currentSeconds > 0 else { return }
       self.resetDecodeRetryIfStable()
+      if self.isPlaying, self.time > self.mediaProgress.currentTime {
+        self.lastHeard = Date()
+      }
       self.events.send(.timeUpdate(self.time))
     }
   }
