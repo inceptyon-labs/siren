@@ -20,123 +20,145 @@ struct AuthenticationView: View {
   var body: some View {
     Group {
       if model.availableAuthMethods.count > 1 {
-        Section("Authentication Method") {
-          Picker("Method", selection: $model.authenticationMethod) {
-            ForEach(model.availableAuthMethods, id: \.self) { method in
-              switch method {
-              case .usernamePassword:
-                Text("Username & Password").tag(method)
-              case .oidc:
-                Text("OIDC (SSO)").tag(method)
-              case .apiKey:
-                Text("API Key").tag(method)
-              }
-            }
-          }
-          .pickerStyle(.segmented)
-        }
+        methodSection
       }
 
       if model.authenticationMethod == .usernamePassword {
-        Section("Credentials") {
-          TextField("Username", text: $model.username)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-            .focused($focusedField, equals: .username)
-            .submitLabel(.next)
-            .onSubmit {
-              focusedField = .password
-            }
-
-          SecureField("Password", text: $model.password)
-            .focused($focusedField, equals: .password)
-            .submitLabel(.send)
-            .onSubmit {
-              model.onLoginTapped()
-            }
-        }
-
-        Section {
-          Button(action: model.onLoginTapped) {
-            HStack {
-              if model.isLoading {
-                ProgressView()
-                  .scaleEffect(0.8)
-              } else {
-                Image(systemName: "person.badge.key")
-              }
-              Text(model.isLoading ? "Logging in..." : "Login")
-            }
-          }
-          .disabled(
-            model.username.isEmpty || model.password.isEmpty || model.isLoading
-          )
-        }
+        credentialsSection
+        loginSection
       } else if model.authenticationMethod == .apiKey {
-        Section("API Key") {
-          SecureField("API Key", text: $model.apiKey)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-            .focused($focusedField, equals: .apiKey)
-            .submitLabel(.send)
-            .onSubmit {
-              model.onAPIKeyLoginTapped()
-            }
-        }
-
-        Section {
-          Button(action: model.onAPIKeyLoginTapped) {
-            HStack {
-              if model.isLoading {
-                ProgressView()
-                  .scaleEffect(0.8)
-              } else {
-                Image(systemName: "person.badge.key")
-              }
-              Text(model.isLoading ? "Authenticating..." : "Authenticate")
-            }
-          }
-          .disabled(model.apiKey.isEmpty || model.isLoading)
-        } footer: {
-          if let serverURL = model.serverURL {
-            Link(
-              "Create an API key",
-              destination: serverURL.appending(path: "config/api-keys/")
-            )
-          }
-        }
+        apiKeySection
+        apiKeyLoginSection
       } else {
-        Section {
-          Button {
-            model.onOIDCLoginTapped(using: webAuthenticationSession)
-          } label: {
-            HStack {
-              if model.isLoading {
-                ProgressView()
-                  .scaleEffect(0.8)
-              } else {
-                Image(systemName: "globe")
-              }
-              Text(model.isLoading ? "Authenticating..." : "Login with SSO")
-            }
-          }
-          .disabled(model.isLoading)
-        } footer: {
-          Text("Add **siren://oauth** to audiobookshelf server redirect URIs")  // SIREN: Siren identifiers
-            .textSelection(.enabled)
-            .font(.footnote)
-        }
-        .onChange(of: model.shouldAutoLaunchOIDC) { _, shouldAutoLaunch in
-          if shouldAutoLaunch {
-            model.shouldAutoLaunchOIDC = false
-            model.onOIDCLoginTapped(using: webAuthenticationSession)
-          }
-        }
+        oidcSection
       }
     }
     .onChange(of: model.shouldDismiss) { _, shouldDismiss in
       if shouldDismiss {
         dismiss()
+      }
+    }
+  }
+
+  @ViewBuilder private var methodSection: some View {
+    Section("Authentication Method") {
+      Picker("Method", selection: $model.authenticationMethod) {
+        ForEach(model.availableAuthMethods, id: \.self) { method in
+          switch method {
+          case .usernamePassword:
+            Text("Username & Password").tag(method)
+          case .oidc:
+            Text("OIDC (SSO)").tag(method)
+          case .apiKey:
+            Text("API Key").tag(method)
+          }
+        }
+      }
+      .pickerStyle(.segmented)
+    }
+  }
+
+  @ViewBuilder private var credentialsSection: some View {
+    Section("Credentials") {
+      TextField("Username", text: $model.username)
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.never)
+        .focused($focusedField, equals: .username)
+        .submitLabel(.next)
+        .onSubmit {
+          focusedField = .password
+        }
+
+      SecureField("Password", text: $model.password)
+        .focused($focusedField, equals: .password)
+        .submitLabel(.send)
+        .onSubmit {
+          model.onLoginTapped()
+        }
+    }
+  }
+
+  @ViewBuilder private var loginSection: some View {
+    Section {
+      Button(action: model.onLoginTapped) {
+        HStack {
+          if model.isLoading {
+            ProgressView()
+              .scaleEffect(0.8)
+          } else {
+            Image(systemName: "person.badge.key")
+          }
+          Text(model.isLoading ? "Logging in..." : "Login")
+        }
+      }
+      .disabled(
+        model.username.isEmpty || model.password.isEmpty || model.isLoading
+      )
+    }
+  }
+
+  @ViewBuilder private var apiKeySection: some View {
+    Section("API Key") {
+      SecureField("API Key", text: $model.apiKey)
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.never)
+        .focused($focusedField, equals: .apiKey)
+        .submitLabel(.send)
+        .onSubmit {
+          model.onAPIKeyLoginTapped()
+        }
+    }
+  }
+
+  @ViewBuilder private var apiKeyLoginSection: some View {
+    Section {
+      Button(action: model.onAPIKeyLoginTapped) {
+        HStack {
+          if model.isLoading {
+            ProgressView()
+              .scaleEffect(0.8)
+          } else {
+            Image(systemName: "person.badge.key")
+          }
+          Text(model.isLoading ? "Authenticating..." : "Authenticate")
+        }
+      }
+      .disabled(model.apiKey.isEmpty || model.isLoading)
+    } footer: {
+      if let serverURL = model.serverURL {
+        Link(
+          "Create an API key",
+          destination: serverURL.appending(path: "config/api-keys/")
+        )
+      }
+    }
+  }
+
+  @ViewBuilder private var oidcSection: some View {
+    Section {
+      Button {
+        model.onOIDCLoginTapped(using: webAuthenticationSession)
+      } label: {
+        HStack {
+          if model.isLoading {
+            ProgressView()
+              .scaleEffect(0.8)
+          } else {
+            Image(systemName: "globe")
+          }
+          Text(model.isLoading ? "Authenticating..." : "Login with SSO")
+        }
+      }
+      .disabled(model.isLoading)
+    } footer: {
+      Text("Add **siren://oauth** to audiobookshelf server redirect URIs")  // SIREN: Siren identifiers
+        .textSelection(.enabled)
+        .font(.footnote)
+    }
+    .onChange(of: model.shouldAutoLaunchOIDC) { _, shouldAutoLaunch in
+      if shouldAutoLaunch {
+        model.shouldAutoLaunchOIDC = false
+        model.onOIDCLoginTapped(using: webAuthenticationSession)
       }
     }
   }

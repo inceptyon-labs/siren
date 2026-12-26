@@ -10,18 +10,6 @@ struct HomePage: View {
   @ObservedObject private var preferences = UserPreferences.shared
   @ObservedObject private var deepLinkManager = DeepLinkManager.shared
 
-  @ScaledMetric(relativeTo: .title) private var cardWidth: CGFloat = 120
-  @ScaledMetric(relativeTo: .title) private var authorCardWidth: CGFloat = 80
-  @ScaledMetric(relativeTo: .title) private var posterWidth: CGFloat = 200
-
-  private var continueSectionWidth: CGFloat {
-    preferences.continueSectionSize.value / 120 * cardWidth
-  }
-
-  private var continueEpisodeWidth: CGFloat {
-    preferences.continueSectionSize.posterWidth / 200 * posterWidth
-  }
-
   private var title: Text {
     if preferences.showUsernameGreeting,
       let username = authentication.server?.username, !username.isEmpty
@@ -49,22 +37,11 @@ struct HomePage: View {
     ScrollView {
       VStack(spacing: 24) {
         if let error = model.error {
-          Text(error)
-            .font(.subheadline)
-            .multilineTextAlignment(.leading)
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .center)
-            .background(.red.opacity(0.3))
-            .clipShape(.rect(cornerRadius: 12))
-            .overlay {
-              RoundedRectangle(cornerRadius: 12)
-                .stroke(.red.opacity(0.5), lineWidth: 2)
-            }
-            .padding(.horizontal)
+          errorBanner(error)
         }
 
         ForEach(model.sections, id: \.id) { section in
-          sectionContent(section)
+          HomeSectionView(section: section)
         }
 
         if model.isLoading && model.sections.isEmpty {
@@ -81,38 +58,9 @@ struct HomePage: View {
     .toolbar {
       serverMenuToolbarItem
 
-      if #available(iOS 26.0, *) {
-        if let dailyGoal = model.dailyGoal, dailyGoal.goal > 0 {
-          ToolbarItem(placement: .topBarTrailing) {
-            let progress = min(dailyGoal.current / 60 / Double(dailyGoal.goal), 1.0)
-            NavigationLink(value: NavigationDestination.stats) {
-              Gauge(value: progress) {
-                Text(dailyGoal.goal, format: .number.precision(.fractionLength(0)))
-              } currentValueLabel: {
-                Text(dailyGoal.current / 60, format: .number.precision(.fractionLength(0)))
-                  .foregroundStyle(Color.accentColor)
-              }
-              .gaugeStyle(.accessoryCircular)
-              .tint(.accentColor)
-              .scaleEffect(0.65)
-            }
-            .tint(.primary)
-            .frame(width: 44, height: 44)
-            .glassEffect()
-          }
-          .sharedBackgroundVisibility(.hidden)
-        }
-      }
+      dailyGoalToolbarItem
 
-      ToolbarItem(placement: .topBarTrailing) {
-        Button {
-          showingSettings = true
-        } label: {
-          Image(systemName: "gear")
-            .accessibilityLabel("Settings")  // SIREN
-        }
-        .tint(.primary)
-      }
+      settingsToolbarItem
     }
     .sheet(isPresented: $showingSettings) {
       NavigationView {
@@ -129,20 +77,8 @@ struct HomePage: View {
         .displayScaled()
     }
     .sheet(isPresented: $showingServerDetails) {
-      NavigationStack {
-        ServerView(model: ServerViewModel(server: authentication.server))
-          .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-              Button {
-                showingServerDetails = false
-              } label: {
-                Label("Close", systemImage: "xmark")
-              }
-              .tint(.primary)
-            }
-          }
-      }
-      .displaySheetScaled()
+      serverDetails
+        .displaySheetScaled()
     }
     .onChange(of: deepLinkManager.isImportingConnection) { _, isImporting in
       if isImporting {
@@ -151,14 +87,7 @@ struct HomePage: View {
       }
     }
     .onAppear {
-      if !didEvaluateStartupPresentation {
-        didEvaluateStartupPresentation = true
-        if authentication.servers.isEmpty {
-          showingOnboarding = true
-        } else if !authentication.isAuthenticated || libraries.current == nil {
-          showingServerList = true
-        }
-      }
+      presentStartupScreenIfNeeded()
       model.onAppear()
     }
     .onChange(of: libraries.current) { _, new in
@@ -175,6 +104,49 @@ struct HomePage: View {
     }
     .refreshable {
       await model.refresh()
+    }
+  }
+
+  private func errorBanner(_ error: String) -> some View {
+    Text(error)
+      .font(.subheadline)
+      .multilineTextAlignment(.leading)
+      .padding()
+      .frame(maxWidth: .infinity, alignment: .center)
+      .background(.red.opacity(0.3))
+      .clipShape(.rect(cornerRadius: 12))
+      .overlay {
+        RoundedRectangle(cornerRadius: 12)
+          .stroke(.red.opacity(0.5), lineWidth: 2)
+      }
+      .padding(.horizontal)
+  }
+
+  private var serverDetails: some View {
+    NavigationStack {
+      ServerView(model: ServerViewModel(server: authentication.server))
+        .toolbar {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button {
+              showingServerDetails = false
+            } label: {
+              Label("Close", systemImage: "xmark")
+            }
+            .tint(.primary)
+          }
+        }
+    }
+  }
+
+  /// Onboarding without a server, the server list without a usable one; only the first time Home appears.
+  private func presentStartupScreenIfNeeded() {
+    if !didEvaluateStartupPresentation {
+      didEvaluateStartupPresentation = true
+      if authentication.servers.isEmpty {
+        showingOnboarding = true
+      } else if !authentication.isAuthenticated || libraries.current == nil {
+        showingServerList = true
+      }
     }
   }
 
@@ -225,160 +197,6 @@ struct HomePage: View {
     .padding()
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
-
-  @ViewBuilder
-  private func sectionContent(_ section: HomePage.Model.Section) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
-      switch section.items {
-      case .stats:
-        ListeningStatsCard(model: ListeningStatsCardModel())
-          .padding(.horizontal)
-
-      case .playlist(let id, let items):
-        NavigationLink(value: NavigationDestination.playlist(id: id)) {
-          HStack {
-            Text(section.title)
-              .font(.title2)
-              .fontWeight(.semibold)
-              .foregroundColor(.primary)
-              .accessibilityAddTraits(.isHeader)
-
-            Spacer()
-
-            Image(systemName: "chevron.right")
-              .font(.body)
-              .foregroundColor(.secondary)
-          }
-          .padding(.horizontal)
-          .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-
-        ScrollView(.horizontal, showsIndicators: false) {
-          HStack(alignment: .top, spacing: 16) {
-            ForEach(items) { item in
-              switch item {
-              case .book(let model):
-                BookCard(model: model)
-              case .episode(let model):
-                EpisodePoster(model: model)
-              }
-            }
-          }
-          .padding(.horizontal)
-        }
-        .environment(\.coverSize, cardWidth)
-
-      case .continueBooks(let model):
-        Text(section.title)
-          .font(.title2)
-          .fontWeight(.semibold)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal)
-          .accessibilityAddTraits(.isHeader)
-
-        switch preferences.continueListeningStyle {
-        case .carousel:
-          ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: 16) {
-              ForEach(model.items, id: \.id) { item in
-                BookCard(model: item)
-              }
-            }
-            .padding(.horizontal)
-          }
-          .environment(\.coverSize, continueSectionWidth)
-
-        case .coverFlow:
-          ContinueListeningCoverFlowView(model: model)
-
-        case .poster:
-          ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: 16) {
-              ForEach(model.items, id: \.id) { item in
-                BookPoster(model: BookPosterModel(book: item))
-              }
-            }
-            .padding(.horizontal)
-          }
-          .environment(\.posterWidth, continueEpisodeWidth)
-        }
-
-      case .books(let items):
-        Text(section.title)
-          .font(.title2)
-          .fontWeight(.semibold)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal)
-          .accessibilityAddTraits(.isHeader)
-
-        ScrollView(.horizontal, showsIndicators: false) {
-          HStack(alignment: .top, spacing: 16) {
-            ForEach(items, id: \.id) { book in
-              BookCard(model: book)
-            }
-          }
-          .padding(.horizontal)
-        }
-        .environment(\.coverSize, cardWidth)
-
-      case .episodes(let items):
-        Text(section.title)
-          .font(.title2)
-          .fontWeight(.semibold)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal)
-          .accessibilityAddTraits(.isHeader)
-
-        ScrollView(.horizontal, showsIndicators: false) {
-          LazyHStack(alignment: .top, spacing: 16) {
-            ForEach(items) { episode in
-              EpisodePoster(model: episode)
-            }
-          }
-          .padding(.horizontal)
-        }
-        .environment(\.posterWidth, section.id == "continue-listening" ? continueEpisodeWidth : nil)
-
-      case .series(let items):
-        Text(section.title)
-          .font(.title2)
-          .fontWeight(.semibold)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal)
-          .accessibilityAddTraits(.isHeader)
-
-        ScrollView(.horizontal, showsIndicators: false) {
-          HStack(alignment: .top, spacing: 16) {
-            ForEach(items) { series in
-              SeriesCard(model: series)
-            }
-          }
-          .padding(.horizontal)
-        }
-        .environment(\.itemDisplayMode, .card)
-        .environment(\.coverSize, cardWidth)
-
-      case .authors(let items):
-        Text(section.title)
-          .font(.title2)
-          .fontWeight(.semibold)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal)
-          .accessibilityAddTraits(.isHeader)
-
-        ScrollView(.horizontal, showsIndicators: false) {
-          HStack(alignment: .top, spacing: 16) {
-            ForEach(items, id: \.id) { author in
-              AuthorCard(model: author)
-                .frame(width: authorCardWidth)
-            }
-          }
-          .padding(.horizontal)
-        }
-      }
-    }
-  }
 }
 
 extension HomePage {
@@ -401,6 +219,44 @@ extension HomePage {
     case .connectionError: "Connection error"
     case .authenticationError: "Authentication error"
     case .none: "Disconnected"
+    }
+  }
+
+  @ToolbarContentBuilder
+  private var dailyGoalToolbarItem: some ToolbarContent {
+    if #available(iOS 26.0, *) {
+      if let dailyGoal = model.dailyGoal, dailyGoal.goal > 0 {
+        ToolbarItem(placement: .topBarTrailing) {
+          let progress = min(dailyGoal.current / 60 / Double(dailyGoal.goal), 1.0)
+          NavigationLink(value: NavigationDestination.stats) {
+            Gauge(value: progress) {
+              Text(dailyGoal.goal, format: .number.precision(.fractionLength(0)))
+            } currentValueLabel: {
+              Text(dailyGoal.current / 60, format: .number.precision(.fractionLength(0)))
+                .foregroundStyle(Color.accentColor)
+            }
+            .gaugeStyle(.accessoryCircular)
+            .tint(.accentColor)
+            .scaleEffect(0.65)
+          }
+          .tint(.primary)
+          .frame(width: 44, height: 44)
+          .glassEffect()
+        }
+        .sharedBackgroundVisibility(.hidden)
+      }
+    }
+  }
+
+  private var settingsToolbarItem: some ToolbarContent {
+    ToolbarItem(placement: .topBarTrailing) {
+      Button {
+        showingSettings = true
+      } label: {
+        Image(systemName: "gear")
+          .accessibilityLabel("Settings")  // SIREN
+      }
+      .tint(.primary)
     }
   }
 

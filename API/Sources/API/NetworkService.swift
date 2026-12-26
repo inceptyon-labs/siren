@@ -244,69 +244,13 @@ final class NetworkService: @unchecked Sendable {
           "HTTP \(httpResponse.statusCode) error for \(urlRequest.httpMethod ?? "GET") \(urlRequest.url?.absoluteString ?? "unknown"). Response body: \(responseBody)"
         )
 
-        // SIREN: once a refresh has been refused, stay signed out rather than flipping back to a
-        // connection error on every request until the next refresh try
-        if httpResponse.statusCode == 401, let server, await server.canAttemptRefresh,
-          await server.status != .authenticationError
-        {
-          await MainActor.run {
-            server.expireAccessToken()
-            server.status = .connectionError
-          }
-        } else if httpResponse.statusCode == 401 {
-          await updateStatus(.authenticationError)
-        } else {
-          await updateStatus(.connectionError)
-        }
-
+        await updateStatus(afterHTTPError: httpResponse.statusCode)
         throw NetworkError.httpError(statusCode: httpResponse.statusCode, message: responseBody)
       }
 
       await updateStatus(.connected)
 
-      let decodedValue: T
-      if T.self == Data.self {
-        decodedValue = data as! T
-      } else if data.isEmpty {
-        throw NetworkError.decodingError(URLError(.cannotDecodeContentData))
-      } else {
-        do {
-          decodedValue = try decoder.decode(T.self, from: data)
-        } catch {
-          AppLogger.network.error(
-            "Failed to decode \(T.self): \(error)"
-          )
-
-          if let decodingError = error as? DecodingError {
-            switch decodingError {
-            case .keyNotFound(let key, let context):
-              AppLogger.network.error(
-                "  Missing key: '\(key.stringValue)' at path: \(context.codingPath.map { $0.stringValue }.joined(separator: "."))"
-              )
-            case .typeMismatch(let type, let context):
-              AppLogger.network.error(
-                "  Type mismatch: expected \(type) at path: \(context.codingPath.map { $0.stringValue }.joined(separator: "."))"
-              )
-              AppLogger.network.error("  Context: \(context.debugDescription)")
-            case .valueNotFound(let type, let context):
-              AppLogger.network.error(
-                "  Value not found: expected \(type) at path: \(context.codingPath.map { $0.stringValue }.joined(separator: "."))"
-              )
-              AppLogger.network.error("  Context: \(context.debugDescription)")
-            case .dataCorrupted(let context):
-              AppLogger.network.error(
-                "  Data corrupted at path: \(context.codingPath.map { $0.stringValue }.joined(separator: "."))"
-              )
-              AppLogger.network.error("  Context: \(context.debugDescription)")
-            @unknown default:
-              AppLogger.network.error("  Unknown decoding error")
-            }
-          }
-
-          throw NetworkError.decodingError(error)
-        }
-      }
-      return NetworkResponse(value: decodedValue)
+      return NetworkResponse(value: try decode(data))
     } catch {
       if let urlError = error as? URLError, urlError.code != .cancelled {
         AppLogger.network.error("Network request failed: \(urlError.localizedDescription)")
@@ -316,6 +260,71 @@ final class NetworkService: @unchecked Sendable {
         }
       }
       throw error
+    }
+  }
+
+  private func updateStatus(afterHTTPError statusCode: Int) async {
+    // SIREN: once a refresh has been refused, stay signed out rather than flipping back to a
+    // connection error on every request until the next refresh try
+    if statusCode == 401, let server, await server.canAttemptRefresh,
+      await server.status != .authenticationError
+    {
+      await MainActor.run {
+        server.expireAccessToken()
+        server.status = .connectionError
+      }
+    } else if statusCode == 401 {
+      await updateStatus(.authenticationError)
+    } else {
+      await updateStatus(.connectionError)
+    }
+  }
+
+  private func decode<T: Decodable>(_ data: Data) throws -> T {
+    if T.self == Data.self {
+      return data as! T
+    } else if data.isEmpty {
+      throw NetworkError.decodingError(URLError(.cannotDecodeContentData))
+    } else {
+      do {
+        return try decoder.decode(T.self, from: data)
+      } catch {
+        AppLogger.network.error(
+          "Failed to decode \(T.self): \(error)"
+        )
+
+        if let decodingError = error as? DecodingError {
+          logDetails(of: decodingError)
+        }
+
+        throw NetworkError.decodingError(error)
+      }
+    }
+  }
+
+  private func logDetails(of decodingError: DecodingError) {
+    switch decodingError {
+    case .keyNotFound(let key, let context):
+      AppLogger.network.error(
+        "  Missing key: '\(key.stringValue)' at path: \(context.codingPath.map { $0.stringValue }.joined(separator: "."))"
+      )
+    case .typeMismatch(let type, let context):
+      AppLogger.network.error(
+        "  Type mismatch: expected \(type) at path: \(context.codingPath.map { $0.stringValue }.joined(separator: "."))"
+      )
+      AppLogger.network.error("  Context: \(context.debugDescription)")
+    case .valueNotFound(let type, let context):
+      AppLogger.network.error(
+        "  Value not found: expected \(type) at path: \(context.codingPath.map { $0.stringValue }.joined(separator: "."))"
+      )
+      AppLogger.network.error("  Context: \(context.debugDescription)")
+    case .dataCorrupted(let context):
+      AppLogger.network.error(
+        "  Data corrupted at path: \(context.codingPath.map { $0.stringValue }.joined(separator: "."))"
+      )
+      AppLogger.network.error("  Context: \(context.debugDescription)")
+    @unknown default:
+      AppLogger.network.error("  Unknown decoding error")
     }
   }
 

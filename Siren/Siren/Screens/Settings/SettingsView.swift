@@ -16,144 +16,21 @@ struct SettingsView: View {
   var body: some View {
     NavigationStack(path: $model.navigationPath) {
       Form {
-        Section {
-          NavigationLink(value: "general") {
-            PreferenceRow(
-              systemImage: "sun.max",
-              tint: .gray,
-              title: "General",
-              subtitle: "Launch, haptics, appearance"
-            )
-          }
-          .listRowBackground(theme.colors.background.card)
-
-          NavigationLink(value: "home") {
-            PreferenceRow(
-              systemImage: "house",
-              tint: .green,
-              title: "Home",
-              subtitle: "Sections & order"
-            )
-          }
-          .listRowBackground(theme.colors.background.card)
-
-          NavigationLink(value: "player") {
-            PreferenceRow(
-              systemImage: "play.circle",
-              tint: .orange,
-              title: "Player",
-              subtitle: "Controls, sleep, skip"
-            )
-          }
-          .listRowBackground(theme.colors.background.card)
-
-          NavigationLink(value: "storage") {
-            PreferenceRow(
-              systemImage: "cylinder",
-              tint: .blue,
-              title: Text("Storage"),
-              subtitle: storageSubtitle
-            )
-          }
-          .listRowBackground(theme.colors.background.card)
-
-          NavigationLink(value: "advanced") {
-            PreferenceRow(
-              systemImage: "slider.horizontal.3",
-              tint: .purple,
-              title: "Advanced",
-              subtitle: "System integrations & extras"
-            )
-          }
-          .listRowBackground(theme.colors.background.card)
-        } header: {
-          Text("Preferences")
-        }
+        preferencesSection
 
         // SIREN: tip jar removed
 
-        Section {
-          externalLink(
-            url: "https://inceptyon.io/siren/support",  // SIREN: Siren name
-            systemImage: "questionmark.bubble",
-            tint: .blue,
-            title: "Help & Feedback"
-          )
-          // SIREN: upstream's Discord link removed
-          externalLink(
-            url: "mailto:support@inceptyon.io",  // SIREN: Siren name
-            systemImage: "envelope",
-            tint: .orange,
-            title: "Email Support"
-          )
-        } header: {
-          Text("Support")
-        }
-
-        Section {
-          externalLink(
-            url: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
-            systemImage: "doc.text",
-            tint: .gray,
-            title: "Terms of Use"
-          )
-          externalLink(
-            url: "https://inceptyon.io/siren/privacy",  // SIREN: Siren name
-            systemImage: "hand.raised",
-            tint: .brown,
-            title: "Privacy Policy"
-          )
-          // SIREN: source link, for the MPL and AGPL
-          externalLink(
-            url: "https://github.com/inceptyon-labs/siren",
-            systemImage: "chevron.left.forwardslash.chevron.right",
-            tint: .gray,
-            title: "Source Code"
-          )
-        } header: {
-          Text("Legal")
-        }
-
+        supportSection
+        legalSection
         debug
-
-        Section {
-          Text(model.appVersion)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .center)
-            .textSelection(.enabled)
-            .listRowBackground(Color.clear)
-        }
-        .contentShape(.rect)
-        .onTapGesture(count: 5) {
-          preferences.showDebugSection.toggle()
-        }
+        versionSection
       }
       .scrollContentBackground(.hidden)
       .background(theme.colors.background.page.ignoresSafeArea())
       .navigationTitle("Settings")
       .onAppear { model.storagePreferences?.onAppear() }
       .navigationDestination(for: String.self) { destination in
-        switch destination {
-        case "playbackSession":
-          if let model = model.playbackSessionList {
-            PlaybackSessionListView(model: model)
-          }
-        case "home":
-          HomePreferencesView()
-        case "general":
-          GeneralPreferencesView()
-        case "player":
-          PlayerPreferencesView()
-        case "advanced":
-          AdvancedPreferencesView()
-        case "storage":
-          if let model = model.storagePreferences {
-            StoragePreferencesView(model: model)
-          }
-        default:
-          EmptyView()
-        }
+        destinationView(for: destination)
       }
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
@@ -165,6 +42,147 @@ struct SettingsView: View {
       }
     }
     .sirenGrownUpsOnly()  // SIREN: kids profile
+  }
+
+  @ViewBuilder private var preferencesSection: some View {
+    Section {
+      NavigationLink(value: "general") {
+        PreferenceRow(
+          systemImage: "sun.max",
+          tint: .gray,
+          title: "General",
+          subtitle: "Launch, haptics, appearance"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      NavigationLink(value: "home") {
+        PreferenceRow(
+          systemImage: "house",
+          tint: .green,
+          title: "Home",
+          subtitle: "Sections & order"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      NavigationLink(value: "player") {
+        PreferenceRow(
+          systemImage: "play.circle",
+          tint: .orange,
+          title: "Player",
+          subtitle: "Controls, sleep, skip"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      NavigationLink(value: "storage") {
+        PreferenceRow(
+          systemImage: "cylinder",
+          tint: .blue,
+          title: Text("Storage"),
+          subtitle: storageSubtitle
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      NavigationLink(value: "advanced") {
+        PreferenceRow(
+          systemImage: "slider.horizontal.3",
+          tint: .purple,
+          title: "Advanced",
+          subtitle: "System integrations & extras"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+    } header: {
+      Text("Preferences")
+    }
+  }
+
+  @ViewBuilder private var supportSection: some View {
+    Section {
+      externalLink(
+        url: "https://inceptyon.io/siren/support",  // SIREN: Siren name
+        systemImage: "questionmark.bubble",
+        tint: .blue,
+        title: "Help & Feedback"
+      )
+      // SIREN: upstream's Discord link removed
+      externalLink(
+        url: "mailto:support@inceptyon.io",  // SIREN: Siren name
+        systemImage: "envelope",
+        tint: .orange,
+        title: "Email Support"
+      )
+    } header: {
+      Text("Support")
+    }
+  }
+
+  @ViewBuilder private var legalSection: some View {
+    Section {
+      externalLink(
+        url: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
+        systemImage: "doc.text",
+        tint: .gray,
+        title: "Terms of Use"
+      )
+      externalLink(
+        url: "https://inceptyon.io/siren/privacy",  // SIREN: Siren name
+        systemImage: "hand.raised",
+        tint: .brown,
+        title: "Privacy Policy"
+      )
+      // SIREN: source link, for the MPL and AGPL
+      externalLink(
+        url: "https://github.com/inceptyon-labs/siren",
+        systemImage: "chevron.left.forwardslash.chevron.right",
+        tint: .gray,
+        title: "Source Code"
+      )
+    } header: {
+      Text("Legal")
+    }
+  }
+
+  @ViewBuilder private var versionSection: some View {
+    Section {
+      Text(model.appVersion)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .center)
+        .textSelection(.enabled)
+        .listRowBackground(Color.clear)
+    }
+    .contentShape(.rect)
+    .onTapGesture(count: 5) {
+      preferences.showDebugSection.toggle()
+    }
+  }
+
+  @ViewBuilder
+  private func destinationView(for destination: String) -> some View {
+    switch destination {
+    case "playbackSession":
+      if let model = model.playbackSessionList {
+        PlaybackSessionListView(model: model)
+      }
+    case "home":
+      HomePreferencesView()
+    case "general":
+      GeneralPreferencesView()
+    case "player":
+      PlayerPreferencesView()
+    case "advanced":
+      AdvancedPreferencesView()
+    case "storage":
+      if let model = model.storagePreferences {
+        StoragePreferencesView(model: model)
+      }
+    default:
+      EmptyView()
+    }
   }
 
   private var storageSubtitle: Text {

@@ -5,7 +5,7 @@ import SwiftUI
 /// Library bound to upstream's `LibraryPageModel`. Books are Siren's grid; Series and Authors are
 /// upstream's pages until Siren draws its own.
 struct SirenLiveLibrary: View {
-  @StateObject private var books: LibraryPage.Model = LibraryPageModel()
+  @StateObject private var books = LibraryPageModel()
   @StateObject private var series: SeriesPage.Model = SeriesPageModel()
   @StateObject private var authors: AuthorsPage.Model = AuthorsPageModel()
   @ObservedObject private var libraries = Audiobookshelf.shared.libraries

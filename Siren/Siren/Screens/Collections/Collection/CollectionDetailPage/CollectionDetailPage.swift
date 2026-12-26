@@ -23,137 +23,12 @@ struct CollectionDetailPage: View {
 
   var body: some View {
     Group {
-      if model.isLoading && model.books.isEmpty {
-        ProgressView("Loading...")
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-      } else if model.books.isEmpty, let error = model.loadError {
-        // SIREN
-        SirenLoadError(
-          title: model.mode == .playlists ? "Couldn't Load This Playlist" : "Couldn't Load This Collection",
-          message: error,
-          onRetry: model.onAppear
-        )
-      } else if model.books.isEmpty && !model.isLoading {
-        emptyStateView
-      } else if isCardMode {
-        cardView
-      } else {
-        listView
-      }
+      booksOrPlaceholder
     }
     .background(theme.colors.background.page.ignoresSafeArea())
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
-      if model.mode == .playlists {
-        ToolbarItem(placement: .topBarTrailing) {
-          if model.isPinned {
-            Menu {
-              Button {
-                showPinnedPreferences = true
-              } label: {
-                Label("Preferences", systemImage: "gearshape")
-              }
-
-              Divider()
-
-              Button(role: .destructive) {
-                model.onTogglePin()
-              } label: {
-                Label("Unpin", systemImage: "pin.slash")
-              }
-              .tint(.red)
-            } label: {
-              Image(systemName: "pin.fill")
-                .accessibilityLabel("Pin options")  // SIREN
-            }
-            .tint(.primary)
-          } else {
-            Button {
-              model.onTogglePin()
-            } label: {
-              Image(systemName: "pin")
-                .accessibilityLabel("Pin")  // SIREN
-            }
-            .tint(.primary)
-          }
-        }
-      }
-
-      if model.canEdit {
-        ToolbarItem(placement: .topBarTrailing) {
-          EditButton()
-            .tint(.primary)
-        }
-      }
-
-      ToolbarItem(placement: .topBarTrailing) {
-        Menu {
-          Toggle(
-            isOn: Binding(
-              get: { preferences.libraryDisplayMode == .card },
-              set: { if $0 { preferences.libraryDisplayMode = .card } }
-            )
-          ) {
-            Label("Grid View", systemImage: "square.grid.2x2")
-          }
-
-          Toggle(
-            isOn: Binding(
-              get: { preferences.libraryDisplayMode == .row },
-              set: { if $0 { preferences.libraryDisplayMode = .row } }
-            )
-          ) {
-            Label("List View", systemImage: "rectangle.grid.1x2")
-          }
-
-          Divider()
-
-          Button(action: model.onDownloadAllTapped) {
-            Label("Download All", systemImage: "arrow.down.circle")
-          }
-
-          if !model.books.isEmpty {
-            Button(action: model.onAddAllToQueueTapped) {
-              Label("Queue All", systemImage: "text.badge.plus")
-            }
-          }
-
-          if model.canEdit {
-            Divider()
-
-            Button {
-              showEditSheet = true
-            } label: {
-              Label("Rename", systemImage: "pencil")
-            }
-          }
-
-          if model.canDelete {
-            Divider()
-
-            Button(role: .destructive) {
-              showDeleteConfirmation = true
-            } label: {
-              Label(deleteActionTitle, systemImage: "trash")
-            }
-            .tint(.red)
-          }
-        } label: {
-          Label("More", systemImage: "ellipsis")
-        }
-        .confirmationDialog(
-          deleteConfirmationMessage,
-          isPresented: $showDeleteConfirmation,
-          titleVisibility: .visible
-        ) {
-          Button(deleteActionTitle, role: .destructive) {
-            model.onDeleteCollection()
-          }
-          Button("Cancel", role: .cancel) {}
-        }
-        .queueChoiceDialog($model.queueChoice, onSelect: model.onQueueChoiceSelected)
-        .tint(.primary)
-      }
+      toolbarItems
     }
     .refreshable {
       await model.refresh()
@@ -175,6 +50,155 @@ struct CollectionDetailPage: View {
       if let pageModel = model as? CollectionDetailPageModel {
         pageModel.onDeleted = { dismiss() }
       }
+    }
+  }
+
+  @ViewBuilder
+  private var booksOrPlaceholder: some View {
+    if model.isLoading && model.books.isEmpty {
+      ProgressView("Loading...")
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    } else if model.books.isEmpty, let error = model.loadError {
+      // SIREN
+      SirenLoadError(
+        title: model.mode == .playlists ? "Couldn't Load This Playlist" : "Couldn't Load This Collection",
+        message: error,
+        onRetry: model.onAppear
+      )
+    } else if model.books.isEmpty && !model.isLoading {
+      emptyStateView
+    } else if isCardMode {
+      cardView
+    } else {
+      listView
+    }
+  }
+
+  @ToolbarContentBuilder
+  private var toolbarItems: some ToolbarContent {
+    if model.mode == .playlists {
+      ToolbarItem(placement: .topBarTrailing) {
+        pinButton
+      }
+    }
+
+    if model.canEdit {
+      ToolbarItem(placement: .topBarTrailing) {
+        EditButton()
+          .tint(.primary)
+      }
+    }
+
+    ToolbarItem(placement: .topBarTrailing) {
+      moreMenu
+    }
+  }
+
+  @ViewBuilder
+  private var pinButton: some View {
+    if model.isPinned {
+      Menu {
+        Button {
+          showPinnedPreferences = true
+        } label: {
+          Label("Preferences", systemImage: "gearshape")
+        }
+
+        Divider()
+
+        Button(role: .destructive) {
+          model.onTogglePin()
+        } label: {
+          Label("Unpin", systemImage: "pin.slash")
+        }
+        .tint(.red)
+      } label: {
+        Image(systemName: "pin.fill")
+          .accessibilityLabel("Pin options")  // SIREN
+      }
+      .tint(.primary)
+    } else {
+      Button {
+        model.onTogglePin()
+      } label: {
+        Image(systemName: "pin")
+          .accessibilityLabel("Pin")  // SIREN
+      }
+      .tint(.primary)
+    }
+  }
+
+  private var moreMenu: some View {
+    Menu {
+      displayModeToggles
+
+      Divider()
+
+      Button(action: model.onDownloadAllTapped) {
+        Label("Download All", systemImage: "arrow.down.circle")
+      }
+
+      if !model.books.isEmpty {
+        Button(action: model.onAddAllToQueueTapped) {
+          Label("Queue All", systemImage: "text.badge.plus")
+        }
+      }
+
+      if model.canEdit {
+        Divider()
+
+        Button {
+          showEditSheet = true
+        } label: {
+          Label("Rename", systemImage: "pencil")
+        }
+      }
+
+      if model.canDelete {
+        Divider()
+
+        Button(role: .destructive) {
+          showDeleteConfirmation = true
+        } label: {
+          Label(deleteActionTitle, systemImage: "trash")
+        }
+        .tint(.red)
+      }
+    } label: {
+      Label("More", systemImage: "ellipsis")
+    }
+    .confirmationDialog(
+      deleteConfirmationMessage,
+      isPresented: $showDeleteConfirmation,
+      titleVisibility: .visible
+    ) {
+      Button(deleteActionTitle, role: .destructive) {
+        model.onDeleteCollection()
+      }
+      Button("Cancel", role: .cancel) {}
+    }
+    .queueChoiceDialog($model.queueChoice, onSelect: model.onQueueChoiceSelected)
+    .tint(.primary)
+  }
+
+  @ViewBuilder
+  private var displayModeToggles: some View {
+    Toggle(
+      isOn: Binding(
+        get: { preferences.libraryDisplayMode == .card },
+        set: { if $0 { preferences.libraryDisplayMode = .card } }
+      )
+    ) {
+      Label("Grid View", systemImage: "square.grid.2x2")
+    }
+
+    Toggle(
+      isOn: Binding(
+        get: { preferences.libraryDisplayMode == .row },
+        set: { if $0 { preferences.libraryDisplayMode = .row } }
+      )
+    ) {
+      Label("List View", systemImage: "rectangle.grid.1x2")
     }
   }
 
@@ -473,64 +497,6 @@ extension CollectionDetailPage.Model {
         ),
       ]
     )
-  }
-}
-
-private struct PinnedPlaylistPreferencesSheet: View {
-  @ObservedObject var model: CollectionDetailPage.Model
-
-  var body: some View {
-    VStack(spacing: 0) {
-      Text("Pinned Playlist")
-        .font(.title3)
-        .fontWeight(.semibold)
-        .padding(.top, 32)
-        .padding(.bottom, 20)
-
-      VStack(spacing: 0) {
-        HStack {
-          Text("Auto-Download")
-            .font(.subheadline)
-            .bold()
-
-          Spacer()
-
-          Picker(
-            "Auto-Download",
-            selection: Binding(
-              get: { model.autoDownload },
-              set: { model.onAutoDownloadChanged($0) }
-            )
-          ) {
-            ForEach(AutoDownloadMode.allCases, id: \.rawValue) { mode in
-              Text(mode.displayName).tag(mode)
-                .foregroundStyle(.secondary)
-            }
-          }
-          .labelsHidden()
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 12)
-
-        Divider()
-          .padding(.leading)
-
-        Toggle(
-          "Remove Completed",
-          isOn: Binding(
-            get: { model.removeCompleted },
-            set: { model.onRemoveCompletedChanged($0) }
-          )
-        )
-        .font(.subheadline)
-        .bold()
-        .padding(.horizontal)
-        .padding(.vertical, 12)
-      }
-      .background(.regularMaterial, in: .rect(cornerRadius: 12))
-      .padding(.horizontal)
-      .padding(.bottom, 32)
-    }
   }
 }
 

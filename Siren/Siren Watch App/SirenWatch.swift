@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, WKApplicationDelegate {
         }
 
       case let connectivityTask as WKWatchConnectivityRefreshBackgroundTask:
-        WatchConnectivityManager.shared.handleBackgroundTask(connectivityTask)
+        WatchConnectivityManager.shared.backgroundTasks.handle(connectivityTask)
 
       default:
         task.setTaskCompletedWithSnapshot(false)

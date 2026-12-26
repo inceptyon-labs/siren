@@ -25,152 +25,28 @@ struct BookPlayer: View {
 
   var body: some View {
     NavigationStack {
-      ZStack {
-        playerBackground
-          .accessibilityHidden(true)
-          .ignoresSafeArea()
+      playerContent
+        .animation(.easeInOut, value: model.isLocked)
+        .animation(.easeInOut, value: model.positionSyncMessage)
+        .orientationLock(supportedOrientations)
+        .onAppear(perform: model.onAppear)
+        .toolbar {
+          minifyToolbarItem
 
-        GeometryReader { proxy in
-          Group {
-            if proxy.size.width > proxy.size.height {
-              landscapeLayout(artworkWidth: proxy.leadingPanelWidth.map { $0 - 24 })
-            } else {
-              portraitLayout(artworkHeight: proxy.topPanelHeight)
-            }
+          if #available(iOS 27.1, *) {
+            airPlayToolbarItem
+              .axisBehavior(.verticalPreferred)
+          } else {
+            airPlayToolbarItem
           }
-          .frame(width: proxy.size.width, height: proxy.size.height)
-        }
 
-        if model.isLocked {
-          unlockOverlay
-        }
-
-        if let message = model.positionSyncMessage, !model.isLocked {
-          VStack {
-            PositionSyncBanner(
-              message: message,
-              onCatchUp: model.onPositionSyncOfferAccepted,
-              onDismiss: model.onPositionSyncDismissed
-            )
-
-            Spacer()
+          if #available(iOS 26.0, *) {
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
           }
-          .transition(.move(edge: .top).combined(with: .opacity))
+
+          moreToolbarItem
         }
-      }
-      .animation(.easeInOut, value: model.isLocked)
-      .animation(.easeInOut, value: model.positionSyncMessage)
-      .orientationLock(supportedOrientations)
-      .onAppear(perform: model.onAppear)
-      .toolbar {
-        ToolbarItem(placement: .topBarLeading) {
-          Button(
-            "Minify",
-            systemImage: "chevron.down",
-            action: {
-              playerManager.hideFullPlayer()
-              dismiss()
-            }
-          )
-          .tint(.primary)
-        }
-
-        if #available(iOS 27.1, *) {
-          airPlayToolbarItem
-            .axisBehavior(.verticalPreferred)
-        } else {
-          airPlayToolbarItem
-        }
-
-        if #available(iOS 26.0, *) {
-          ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        }
-
-        ToolbarItem(placement: .topBarTrailing) {
-          Menu {
-            if let podcastID = model.podcastID {
-              NavigationLink(value: NavigationDestination.podcast(id: podcastID)) {
-                Label("Podcast Details", systemImage: "mic")
-              }
-            } else {
-              NavigationLink(value: NavigationDestination.book(id: model.id)) {
-                Label("Book Details", systemImage: "book")
-              }
-            }
-
-            if Audiobookshelf.shared.authentication.server?.permissions?.download == true,
-              model.downloadState == .notDownloaded
-            {
-              Button(action: { model.onDownloadTapped() }) {
-                Label("Download", systemImage: "icloud.and.arrow.down")
-              }
-            }
-
-            let disabledControls = Set(PlayerControl.allCases).subtracting(preferences.playerControls)
-            if disabledControls.contains(.speed) {
-              Button(action: { model.speed.isPresented = true }) {
-                Label(PlayerControl.speed.displayName, systemImage: PlayerControl.speed.systemImage)
-              }
-            }
-            if disabledControls.contains(.timer) {
-              Button(action: { model.timer.isPresented = true }) {
-                Label(PlayerControl.timer.displayName, systemImage: PlayerControl.timer.systemImage)
-              }
-            }
-            if disabledControls.contains(.bookmarks), model.bookmarks != nil {
-              Button(action: { model.onBookmarksTapped() }) {
-                Label(PlayerControl.bookmarks.displayName, systemImage: PlayerControl.bookmarks.systemImage)
-              }
-            }
-            if disabledControls.contains(.history), model.history != nil {
-              Button(action: { model.onHistoryTapped() }) {
-                Label(PlayerControl.history.displayName, systemImage: PlayerControl.history.systemImage)
-              }
-            }
-            if disabledControls.contains(.volume) {
-              Button(action: { model.volume.isPresented = true }) {
-                Label(PlayerControl.volume.displayName, systemImage: PlayerControl.volume.systemImage)
-              }
-            }
-
-            if disabledControls.contains(.equalizer) {
-              Button(action: { model.equalizer.isPresented = true }) {
-                Label(PlayerControl.equalizer.displayName, systemImage: PlayerControl.equalizer.systemImage)
-              }
-            }
-
-            if model.isLocked {
-              Button(action: { model.onUnlockTapped() }) {
-                Label("Unlock", systemImage: "lock.open.fill")
-              }
-            } else if disabledControls.contains(.lock) {
-              Button(action: { model.onLockTapped() }) {
-                Label(PlayerControl.lock.displayName, systemImage: PlayerControl.lock.systemImage)
-              }
-            }
-
-            Button(action: { model.isQueuePresented = true }) {
-              Label("Queue", systemImage: "list.bullet")
-            }
-
-            if model.supportsPageMatch, disabledControls.contains(.pageMatch) {
-              Button(action: { model.onPageMatchTapped() }) {
-                Label(PlayerControl.pageMatch.displayName, systemImage: PlayerControl.pageMatch.systemImage)
-              }
-            }
-
-            Divider()
-
-            Button(action: { model.isSettingsPresented = true }) {
-              Label("Player Settings", systemImage: "gearshape")
-            }
-          } label: {
-            Label("More", systemImage: "ellipsis")
-          }
-          .tint(.primary)
-        }
-      }
-      .navigationDestinations()
+        .navigationDestinations()
     }
     .preferredColorScheme(.dark)
     .sheet(
@@ -240,13 +116,48 @@ struct BookPlayer: View {
     }
   }
 
-  private var airPlayToolbarItem: some ToolbarContent {
-    ToolbarItem(placement: .topBarTrailing) {
-      HStack(spacing: 0) {
-        AirPlayButton()
-          .frame(width: 36, height: 36)
-          .tint(.primary)
+  private var playerContent: some View {
+    ZStack {
+      playerBackground
+        .accessibilityHidden(true)
+        .ignoresSafeArea()
+
+      playerLayout
+
+      if model.isLocked {
+        unlockOverlay
       }
+
+      positionSyncBanner
+    }
+  }
+
+  private var playerLayout: some View {
+    GeometryReader { proxy in
+      Group {
+        if proxy.size.width > proxy.size.height {
+          landscapeLayout(artworkWidth: proxy.leadingPanelWidth.map { $0 - 24 })
+        } else {
+          portraitLayout(artworkHeight: proxy.topPanelHeight)
+        }
+      }
+      .frame(width: proxy.size.width, height: proxy.size.height)
+    }
+  }
+
+  @ViewBuilder
+  private var positionSyncBanner: some View {
+    if let message = model.positionSyncMessage, !model.isLocked {
+      VStack {
+        PositionSyncBanner(
+          message: message,
+          onCatchUp: model.onPositionSyncOfferAccepted,
+          onDismiss: model.onPositionSyncDismissed
+        )
+
+        Spacer()
+      }
+      .transition(.move(edge: .top).combined(with: .opacity))
     }
   }
 
@@ -474,6 +385,156 @@ struct BookPlayer: View {
     case .pageMatch:
       if model.supportsPageMatch {
         ControlButton(control: control, action: model.onPageMatchTapped)
+      }
+    }
+  }
+}
+
+extension BookPlayer {
+  private var minifyToolbarItem: some ToolbarContent {
+    ToolbarItem(placement: .topBarLeading) {
+      Button(
+        "Minify",
+        systemImage: "chevron.down",
+        action: {
+          playerManager.hideFullPlayer()
+          dismiss()
+        }
+      )
+      .tint(.primary)
+    }
+  }
+
+  private var airPlayToolbarItem: some ToolbarContent {
+    ToolbarItem(placement: .topBarTrailing) {
+      HStack(spacing: 0) {
+        AirPlayButton()
+          .frame(width: 36, height: 36)
+          .tint(.primary)
+      }
+    }
+  }
+
+  private var moreToolbarItem: some ToolbarContent {
+    ToolbarItem(placement: .topBarTrailing) {
+      Menu {
+        detailsMenuItem
+
+        downloadMenuItem
+
+        let disabledControls = Set(PlayerControl.allCases).subtracting(preferences.playerControls)
+        hiddenControlMenuItems(disabledControls)
+
+        lockMenuItem(disabledControls)
+
+        Button(action: { model.isQueuePresented = true }) {
+          Label("Queue", systemImage: "list.bullet")
+        }
+
+        if model.supportsPageMatch, disabledControls.contains(.pageMatch) {
+          Button(action: { model.onPageMatchTapped() }) {
+            Label(PlayerControl.pageMatch.displayName, systemImage: PlayerControl.pageMatch.systemImage)
+          }
+        }
+
+        Divider()
+
+        Button(action: { model.isSettingsPresented = true }) {
+          Label("Player Settings", systemImage: "gearshape")
+        }
+      } label: {
+        Label("More", systemImage: "ellipsis")
+      }
+      .tint(.primary)
+    }
+  }
+
+  @ViewBuilder
+  private var detailsMenuItem: some View {
+    if let podcastID = model.podcastID {
+      NavigationLink(value: NavigationDestination.podcast(id: podcastID)) {
+        Label("Podcast Details", systemImage: "mic")
+      }
+    } else {
+      NavigationLink(value: NavigationDestination.book(id: model.id)) {
+        Label("Book Details", systemImage: "book")
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var downloadMenuItem: some View {
+    if Audiobookshelf.shared.authentication.server?.permissions?.download == true,
+      model.downloadState == .notDownloaded
+    {
+      Button {
+        model.onDownloadTapped()
+      } label: {
+        Label("Download", systemImage: "icloud.and.arrow.down")
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func hiddenControlMenuItems(_ disabledControls: Set<PlayerControl>) -> some View {
+    if disabledControls.contains(.speed) {
+      Button {
+        model.speed.isPresented = true
+      } label: {
+        Label(PlayerControl.speed.displayName, systemImage: PlayerControl.speed.systemImage)
+      }
+    }
+    if disabledControls.contains(.timer) {
+      Button {
+        model.timer.isPresented = true
+      } label: {
+        Label(PlayerControl.timer.displayName, systemImage: PlayerControl.timer.systemImage)
+      }
+    }
+    if disabledControls.contains(.bookmarks), model.bookmarks != nil {
+      Button {
+        model.onBookmarksTapped()
+      } label: {
+        Label(PlayerControl.bookmarks.displayName, systemImage: PlayerControl.bookmarks.systemImage)
+      }
+    }
+    if disabledControls.contains(.history), model.history != nil {
+      Button {
+        model.onHistoryTapped()
+      } label: {
+        Label(PlayerControl.history.displayName, systemImage: PlayerControl.history.systemImage)
+      }
+    }
+    if disabledControls.contains(.volume) {
+      Button {
+        model.volume.isPresented = true
+      } label: {
+        Label(PlayerControl.volume.displayName, systemImage: PlayerControl.volume.systemImage)
+      }
+    }
+
+    if disabledControls.contains(.equalizer) {
+      Button {
+        model.equalizer.isPresented = true
+      } label: {
+        Label(PlayerControl.equalizer.displayName, systemImage: PlayerControl.equalizer.systemImage)
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func lockMenuItem(_ disabledControls: Set<PlayerControl>) -> some View {
+    if model.isLocked {
+      Button {
+        model.onUnlockTapped()
+      } label: {
+        Label("Unlock", systemImage: "lock.open.fill")
+      }
+    } else if disabledControls.contains(.lock) {
+      Button {
+        model.onLockTapped()
+      } label: {
+        Label(PlayerControl.lock.displayName, systemImage: PlayerControl.lock.systemImage)
       }
     }
   }

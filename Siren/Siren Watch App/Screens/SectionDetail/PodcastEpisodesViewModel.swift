@@ -3,7 +3,7 @@ import Foundation
 import OSLog
 
 final class PodcastEpisodesViewModel: SectionDetailView.Model {
-  private let connectivityManager = WatchConnectivityManager.shared
+  private let positions = WatchPositionStore.shared
 
   init(podcast: WatchPodcast) {
     super.init(sectionID: podcast.id, title: podcast.title)
@@ -24,7 +24,7 @@ final class PodcastEpisodesViewModel: SectionDetailView.Model {
     }
 
     let coverURL = podcast.coverURL()?.appending(queryItems: [URLQueryItem(name: "width", value: "200")])
-    let progress = connectivityManager.progress
+    let progress = positions.progress
     let episodes = (podcast.media.episodes ?? []).sorted { ($0.publishedAt ?? 0) > ($1.publishedAt ?? 0) }
 
     rows = episodes.map { episode in

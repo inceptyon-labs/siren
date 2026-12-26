@@ -9,7 +9,6 @@ import WidgetKit
 
 final class HomePageModel: HomePage.Model {
   private let downloadManager = DownloadManager.shared
-  private let playerManager = PlayerManager.shared
   private let preferences = UserPreferences.shared
   private let pinnedPlaylistManager = PinnedPlaylistManager.shared
 
@@ -20,11 +19,7 @@ final class HomePageModel: HomePage.Model {
   private var personalizedSections: [Personalized.Section] = []
   private var pinnedPlaylist: Playlist?
   private var fetchingLibraryID: String?
-  private var discoverBooks: [Book] = []
-
-  private var continueListening: ContinueListeningCoverFlowView.Model?
-  private var continueReading: ContinueListeningCoverFlowView.Model?
-  private var continueListeningEpisodePosters: [EpisodePoster.Model] = []
+  private var sectionBuilder = HomeSectionBuilder()
 
   init() {
     super.init()
@@ -69,7 +64,7 @@ final class HomePageModel: HomePage.Model {
     if Audiobookshelf.shared.libraries.current != nil {
       _ = try? await Audiobookshelf.shared.filterData.fetch()
     }
-    discoverBooks = []
+    sectionBuilder.forgetDiscoverBooks()
     await fetchRemoteContent()
   }
 
@@ -78,10 +73,7 @@ final class HomePageModel: HomePage.Model {
     continueListeningEpisodes = []
     personalizedSections = []
     pinnedPlaylist = nil
-    discoverBooks = []
-    continueListening = nil
-    continueReading = nil
-    continueListeningEpisodePosters = []
+    sectionBuilder = HomeSectionBuilder()
     sections = []
     isLoading = false
 
@@ -149,124 +141,17 @@ extension HomePageModel {
       return
     }
 
-    let enabledSections = Set(preferences.homeSections.map(\.rawValue))
-
-    var sectionsByID: [String: Section] = [:]
-
-    for section in personalizedSections {
-      guard enabledSections.contains(section.id) else { continue }
-
-      let title = HomeSection(rawValue: section.id)?.displayName ?? section.label
-
-      switch section.entities {
-      case .books(let items):
-        if section.id == "continue-listening" || section.id == "continue-reading" {
-          continue
-        } else if section.id == "continue-series" {
-          let books = items.map({ BookCardModel($0, sortBy: .title, options: .showSequence) })
-          sectionsByID[section.id] = .init(
-            id: section.id,
-            title: title,
-            items: .books(books)
-          )
-        } else if section.id == "discover" {
-          if discoverBooks.isEmpty {
-            discoverBooks = items
-          }
-          let books = discoverBooks.map({ BookCardModel($0, sortBy: .title) })
-          sectionsByID[section.id] = .init(
-            id: section.id,
-            title: title,
-            items: .books(books)
-          )
-        } else {
-          let books = items.map({ BookCardModel($0, sortBy: .title) })
-          sectionsByID[section.id] = .init(
-            id: section.id,
-            title: title,
-            items: .books(books)
-          )
-        }
-
-      case .series(let items):
-        let series = items.map { SeriesCardModel(series: $0) }
-        sectionsByID[section.id] = .init(
-          id: section.id,
-          title: title,
-          items: .series(series)
-        )
-
-      case .authors(let items):
-        let authors = items.map { AuthorCardModel(author: $0) }
-        sectionsByID[section.id] = .init(
-          id: section.id,
-          title: title,
-          items: .authors(authors)
-        )
-
-      case .podcasts(let items):
-        let podcasts = items.map { PodcastCardModel($0, sortBy: nil) }
-        sectionsByID[section.id] = .init(
-          id: section.id,
-          title: title,
-          items: .books(podcasts)
-        )
-
-      case .episodes(let items):
-        guard section.id != "continue-listening" else { continue }
-        let episodes = items.compactMap { podcast in
-          podcast.recentEpisode.map { EpisodePosterModel(podcast: podcast, episode: $0) }
-        }
-        guard !episodes.isEmpty else { continue }
-        sectionsByID[section.id] = .init(
-          id: section.id,
-          title: title,
-          items: .episodes(episodes)
-        )
-
-      case .unknown:
-        continue
+    self.sections = sectionBuilder.buildSections(
+      personalizedSections: personalizedSections,
+      continueListeningBooks: continueListeningBooks,
+      continueListeningEpisodes: continueListeningEpisodes,
+      pinnedPlaylist: pinnedPlaylist,
+      onBookRemoved: { [weak self] bookID in
+        guard let self else { return }
+        self.continueListeningBooks = self.continueListeningBooks.filter({ $0.id != bookID })
+        self.rebuildSections()
       }
-    }
-
-    let isPodcastLibrary = Audiobookshelf.shared.libraries.current?.mediaType == .podcast
-    let continueListeningSection =
-      isPodcastLibrary
-      ? buildEpisodesContinueListeningSection() ?? buildBooksContinueListeningSection()
-      : buildBooksContinueListeningSection() ?? buildEpisodesContinueListeningSection()
-    let continueReadingSection = buildContinueReadingSection()
-    let pinnedPlaylistSection = buildPinnedPlaylistSection()
-
-    var orderedSections: [Section] = []
-
-    for sectionID in preferences.homeSections {
-      switch sectionID {
-      case .listeningStats:
-        orderedSections.append(Section(id: "listening-stats", title: "", items: .stats))
-
-      case .pinnedPlaylist:
-        if let pinnedPlaylistSection {
-          orderedSections.append(pinnedPlaylistSection)
-        }
-
-      case .continueListening:
-        if let continueListeningSection {
-          orderedSections.append(continueListeningSection)
-        }
-
-      case .continueReading:
-        if let continueReadingSection {
-          orderedSections.append(continueReadingSection)
-        }
-
-      default:
-        if let section = sectionsByID[sectionID.rawValue] {
-          orderedSections.append(section)
-        }
-      }
-    }
-
-    self.sections = orderedSections
+    )
 
     WatchConnectivityManager.shared.syncContinueListening(
       books: continueListeningBooks,
@@ -277,177 +162,6 @@ extension HomePageModel {
       enabledSections: preferences.homeSections
     )
     saveRecentBooksToWidget()
-  }
-
-  private func buildBooksContinueListeningSection() -> Section? {
-    let existingModels: [String: ContinueListeningBookCardModel]
-    if let continueListening {
-      existingModels = Dictionary(
-        continueListening.items.compactMap { item in
-          guard let cardModel = item as? ContinueListeningBookCardModel else { return nil }
-          return (cardModel.id, cardModel)
-        },
-        uniquingKeysWith: { first, _ in first }
-      )
-    } else {
-      existingModels = [:]
-    }
-
-    let booksToDisplay = continueListeningBooks.filter { book in
-      MediaProgress.progress(for: book.id) < 1.0
-    }
-
-    var models: [ContinueListeningBookCardModel] = []
-
-    if let currentPlayerID = playerManager.current?.id,
-      !booksToDisplay.contains(where: { $0.id == currentPlayerID }),
-      let currentLocalBook = try? LocalBook.fetch(bookID: currentPlayerID),
-      !currentLocalBook.hasImportedNarration
-    {
-      if let existingModel = existingModels[currentPlayerID] {
-        models.append(existingModel)
-      } else {
-        let model = ContinueListeningBookCardModel(
-          localBook: currentLocalBook,
-          onRemoved: { [weak self] in
-            guard let self else { return }
-            self.continueListeningBooks = self.continueListeningBooks.filter({ $0.id != currentPlayerID })
-            self.rebuildSections()
-          }
-        )
-        models.append(model)
-      }
-    }
-
-    for book in booksToDisplay {
-      let model: ContinueListeningBookCardModel
-
-      if let existingModel = existingModels[book.id] {
-        model = existingModel
-      } else {
-        model = ContinueListeningBookCardModel(
-          book: book,
-          onRemoved: { [weak self] in
-            guard let self else { return }
-            self.continueListeningBooks = self.continueListeningBooks.filter({ $0.id != book.id })
-            self.rebuildSections()
-          }
-        )
-      }
-
-      models.append(model)
-    }
-
-    let sorted = models.sorted(by: <)
-
-    guard !sorted.isEmpty else { return nil }
-
-    let model = continueListening ?? .init(items: sorted)
-    model.items = sorted
-    continueListening = model
-
-    return Section(
-      id: "continue-listening",
-      title: String(localized: "Continue Listening"),
-      items: .continueBooks(model)
-    )
-  }
-
-  private func buildContinueReadingSection() -> Section? {
-    var books: [BookCard.Model] = []
-
-    if let section = personalizedSections.first(where: { $0.id == "continue-reading" }),
-      case .books(let items) = section.entities
-    {
-      books = items.map({ BookCardModel($0, sortBy: .title) })
-    }
-
-    if let currentPlayerID = playerManager.current?.id,
-      !books.contains(where: { $0.id == currentPlayerID }),
-      let currentLocalBook = try? LocalBook.fetch(bookID: currentPlayerID),
-      currentLocalBook.hasImportedNarration
-    {
-      books.insert(BookCardModel(currentLocalBook), at: 0)
-    }
-
-    guard !books.isEmpty else { return nil }
-
-    let model = continueReading ?? .init(items: books)
-    model.items = books
-    continueReading = model
-
-    return Section(
-      id: "continue-reading",
-      title: HomeSection.continueReading.displayName,
-      items: .continueBooks(model)
-    )
-  }
-
-  private func buildEpisodesContinueListeningSection() -> Section? {
-    let existingModels = Dictionary(
-      continueListeningEpisodePosters.map { ($0.id, $0) },
-      uniquingKeysWith: { first, _ in first }
-    )
-
-    var models: [EpisodePoster.Model] = []
-
-    if let currentPlayerID = playerManager.current?.id,
-      !continueListeningEpisodes.contains(where: { $0.recentEpisode?.id == currentPlayerID })
-    {
-      if let existingModel = existingModels[currentPlayerID] {
-        models.append(existingModel)
-      } else if let episode = try? LocalEpisode.fetch(episodeID: currentPlayerID),
-        let model = EpisodePosterModel(localEpisode: episode)
-      {
-        models.append(model)
-      }
-    }
-
-    for podcast in continueListeningEpisodes {
-      guard let episode = podcast.recentEpisode, MediaProgress.progress(for: episode.id) < 1.0 else { continue }
-      models.append(existingModels[episode.id] ?? EpisodePosterModel(podcast: podcast, episode: episode))
-    }
-
-    continueListeningEpisodePosters = models
-
-    guard !models.isEmpty else { return nil }
-
-    return Section(
-      id: "continue-listening",
-      title: String(localized: "Continue Listening"),
-      items: .episodes(models)
-    )
-  }
-
-  private func buildPinnedPlaylistSection() -> Section? {
-    guard let playlist = pinnedPlaylist else { return nil }
-    guard !playlist.items.isEmpty else { return nil }
-
-    let models: [Section.PlaylistItem] = playlist.items.map { item in
-      switch item.libraryItem {
-      case .book(let book):
-        return .book(BookCardModel(book, sortBy: .title))
-      case .podcast(let podcast):
-        if let episode = item.episode {
-          return .episode(EpisodePosterModel(podcast: podcast, episode: episode))
-        } else {
-          return .book(
-            BookCard.Model(
-              id: podcast.id,
-              title: podcast.title,
-              cover: Cover.Model(url: podcast.coverURL(raw: true)),
-              author: podcast.author
-            )
-          )
-        }
-      }
-    }
-
-    return Section(
-      id: "pinned-playlist",
-      title: playlist.name,
-      items: .playlist(id: playlist.id, items: models)
-    )
   }
 }
 

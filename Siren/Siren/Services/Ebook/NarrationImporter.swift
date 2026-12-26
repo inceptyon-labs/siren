@@ -50,7 +50,7 @@ final class NarrationImporter {
       if Audiobookshelf.shared.authentication.server?.id == serverID {  // SIREN: a switch isn't a failure
         failedBookIDs.insert(bookID)
       }
-      try? FileManager.default.removeItem(at: DownloadManager.narrationDirectory(serverID: serverID, bookID: bookID))
+      try? FileManager.default.removeItem(at: DownloadStorage.narrationDirectory(serverID: serverID, bookID: bookID))
 
       if let failure {
         AppLogger.download.error("Failed to import narration for \(bookID): \(failure)")
@@ -67,7 +67,7 @@ final class NarrationImporter {
 
     if let serverID = Audiobookshelf.shared.authentication.server?.id {
       try? FileManager.default.removeItem(
-        at: DownloadManager.narrationDirectory(serverID: serverID, bookID: book.bookID)
+        at: DownloadStorage.narrationDirectory(serverID: serverID, bookID: book.bookID)
       )
     }
 
@@ -96,17 +96,17 @@ final class NarrationImporter {
         audioSize += Int64(length)
       }
     }
-    guard DownloadManager.shared.hasEnoughSpace(for: audioSize),
+    guard DownloadStorage.hasEnoughSpace(for: audioSize),
       await StorageManager.shared.canDownload(additionalBytes: audioSize)
     else {
       throw ImportError.notEnoughSpace(audioSize)
     }
 
-    let relativeDirectory = DownloadManager.narrationPath(serverID: serverID, bookID: bookID)
-    let directory = DownloadManager.narrationDirectory(serverID: serverID, bookID: bookID)
+    let relativeDirectory = DownloadStorage.narrationPath(serverID: serverID, bookID: bookID)
+    let directory = DownloadStorage.narrationDirectory(serverID: serverID, bookID: bookID)
     try? FileManager.default.removeItem(at: directory)
     try Task.checkCancellation()
-    try DownloadManager.shared.prepareDownloadDirectory(directory)
+    try DownloadStorage.prepareDownloadDirectory(directory)
 
     var tracks: [Track] = []
     var offset: TimeInterval = 0

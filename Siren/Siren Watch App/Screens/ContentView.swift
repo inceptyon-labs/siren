@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
   @ObservedObject var connectivityManager = WatchConnectivityManager.shared
+  @ObservedObject var positions = WatchPositionStore.shared
   @ObservedObject var playerManager = PlayerManager.shared
 
   @State private var player: PlayerView.Model?
@@ -39,7 +40,7 @@ struct ContentView: View {
           }
         }
         // SIREN: a paused player closes when the profile changes
-        .onChange(of: connectivityManager.signInID) {
+        .onChange(of: positions.signInID) {
           if !playerManager.isPlayingOnWatch { player = nil }
         }
     }

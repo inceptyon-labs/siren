@@ -186,23 +186,23 @@ final class LibraryPageModel: LibraryPage.Model {
     preferences.libraryDisplayMode = preferences.libraryDisplayMode == .card ? .row : .card
   }
 
-  override func onCollapseSeriesToggled() {
+  func onCollapseSeriesToggled() {
     exitSelection()
     Task {
       await reload()  // SIREN
     }
   }
 
-  override func onSelectTapped() {
+  func onSelectTapped() {
     isSelecting = true
     selectedIDs = []
   }
 
-  override func onCancelSelectTapped() {
+  func onCancelSelectTapped() {
     exitSelection()
   }
 
-  override func onSelectAllTapped() {
+  func onSelectAllTapped() {
     if selectedIDs.count == selectableCount {
       selectedIDs = []
     } else {
@@ -212,7 +212,7 @@ final class LibraryPageModel: LibraryPage.Model {
     }
   }
 
-  override func onToggleSelection(_ id: String) {
+  func onToggleSelection(_ id: String) {
     if let index = selectedIDs.firstIndex(of: id) {
       selectedIDs.remove(at: index)
     } else {
@@ -220,7 +220,7 @@ final class LibraryPageModel: LibraryPage.Model {
     }
   }
 
-  override func onAddSelectionTapped(mode: CollectionMode) {
+  func onAddSelectionTapped(mode: CollectionMode) {
     guard !selectedIDs.isEmpty else { return }
     collectionSelector = CollectionSelectorSheetModel(bookIDs: selectedIDs, mode: mode)
   }
@@ -230,22 +230,22 @@ final class LibraryPageModel: LibraryPage.Model {
     selectedIDs = []
   }
 
-  override func onDownloadAllTapped() {
+  func onDownloadAllTapped() {
     for case let .book(model) in items {
       model.contextMenu?.onDownloadTapped()
     }
   }
 
-  override func onPlayAllTapped() {
+  func onPlayAllTapped() {
     start(.play)
   }
 
-  override func onPlaySelectedTapped() {
+  func onPlaySelectedTapped() {
     perform(.play, with: selectedBooks)
     exitSelection()
   }
 
-  override func onAddToQueueTapped() {
+  func onAddToQueueTapped() {
     if isSelecting {
       perform(.addToQueue, with: selectedBooks)
       exitSelection()
@@ -254,14 +254,14 @@ final class LibraryPageModel: LibraryPage.Model {
     }
   }
 
-  override func onQueueChoiceSelected(_ choice: QueueChoice, scope: QueueChoice.Scope) {
+  func onQueueChoiceSelected(_ choice: QueueChoice, scope: QueueChoice.Scope) {
     switch scope {
     case .unfinished: perform(choice.action, with: allBooks.filter { MediaProgress.progress(for: $0.id) < 1.0 })
     case .all: perform(choice.action, with: allBooks)
     }
   }
 
-  override func onResetAllProgressTapped() {
+  func onResetAllProgressTapped() {
     if isSelecting {
       guard !selectedIDs.isEmpty else { return }
       apply(.reset, to: selectedBooks)  // SIREN
@@ -271,7 +271,7 @@ final class LibraryPageModel: LibraryPage.Model {
     }
   }
 
-  override func onMarkAllFinishedTapped() {
+  func onMarkAllFinishedTapped() {
     if isSelecting {
       guard !selectedIDs.isEmpty else { return }
       apply(.finish, to: selectedBooks)  // SIREN

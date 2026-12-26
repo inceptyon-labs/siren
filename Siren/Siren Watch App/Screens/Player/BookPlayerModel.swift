@@ -11,6 +11,7 @@ final class BookPlayerModel: PlayerView.Model {
   let serverID: String?  // SIREN
 
   private let connectivityManager = WatchConnectivityManager.shared
+  private let positions = WatchPositionStore.shared
   private let audioPlayer = WatchAudioPlayer()
   private var cancellables = Set<AnyCancellable>()
 
@@ -40,8 +41,8 @@ final class BookPlayerModel: PlayerView.Model {
     }
 
     // SIREN: at this profile's place; `book` can come from a list made before a profile switch
-    self.serverID = connectivityManager.listener(of: self.book)
-    self.book.currentTime = connectivityManager.position(of: book.id, for: serverID) ?? 0
+    self.serverID = positions.listener(of: self.book)
+    self.book.currentTime = positions.position(of: book.id, for: serverID) ?? 0
 
     self.totalDuration = self.book.duration
 
@@ -352,7 +353,7 @@ final class BookPlayerModel: PlayerView.Model {
     seek(to: time)
 
     if !isPlaying {
-      connectivityManager.recordLocalProgress(bookID: bookID, currentTime: time, serverID: serverID)  // SIREN
+      positions.recordLocalProgress(bookID: bookID, currentTime: time, serverID: serverID)  // SIREN
     }
   }
 
@@ -444,7 +445,7 @@ final class BookPlayerModel: PlayerView.Model {
     self.chapters?.currentIndex = index
 
     guard hasStartedPlayback else {
-      connectivityManager.recordLocalProgress(bookID: bookID, currentTime: chapter.start, serverID: serverID)  // SIREN
+      positions.recordLocalProgress(bookID: bookID, currentTime: chapter.start, serverID: serverID)  // SIREN
       return
     }
 
@@ -459,7 +460,7 @@ final class BookPlayerModel: PlayerView.Model {
     if isPlaying {
       reportProgressNow(currentTime: time)
     } else {
-      connectivityManager.recordLocalProgress(bookID: bookID, currentTime: time, serverID: serverID)  // SIREN
+      positions.recordLocalProgress(bookID: bookID, currentTime: time, serverID: serverID)  // SIREN
     }
   }
 
@@ -590,7 +591,7 @@ final class BookPlayerModel: PlayerView.Model {
       chapterTitles: book.chapters.isEmpty ? nil : book.chapters.map(\.title)
     )
     WatchComplicationStorage.save(state)
-    connectivityManager.updateComplicationCover(bookID: book.id, coverURL: book.coverURL)
+    connectivityManager.complication.updateCover(bookID: book.id, coverURL: book.coverURL)
     WidgetCenter.shared.reloadAllTimelines()
   }
 
@@ -608,7 +609,7 @@ final class BookPlayerModel: PlayerView.Model {
   }
 
   private func setupProgressObserver() {
-    connectivityManager.$progress
+    positions.$progress
       .receive(on: DispatchQueue.main)
       .sink { [weak self] _ in
         self?.syncToLatestKnownProgressIfNeeded()
@@ -621,7 +622,7 @@ final class BookPlayerModel: PlayerView.Model {
   private func syncToLatestKnownProgressIfNeeded() {
     guard
       !isPlaying,
-      let latest = connectivityManager.position(of: bookID, for: serverID),  // SIREN
+      let latest = positions.position(of: bookID, for: serverID),  // SIREN
       abs(latest - current) > 0.5
     else { return }
 
@@ -641,7 +642,7 @@ final class BookPlayerModel: PlayerView.Model {
       return
     }
 
-    connectivityManager.recordLocalProgress(bookID: bookID, currentTime: 0, serverID: serverID)  // SIREN
+    positions.recordLocalProgress(bookID: bookID, currentTime: 0, serverID: serverID)  // SIREN
     seek(to: 0)
   }
 

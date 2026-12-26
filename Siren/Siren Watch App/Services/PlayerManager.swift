@@ -24,7 +24,7 @@ final class PlayerManager: ObservableObject {
 
   func open(_ book: WatchBook) {
     if let player = current as? BookPlayerModel, book.id == player.bookID,
-      player.serverID == WatchConnectivityManager.shared.listener(of: player.book)  // SIREN: not another profile's
+      player.serverID == WatchPositionStore.shared.listener(of: player.book)  // SIREN: not another profile's
     {
       presented = player
     } else if isPlayingOnWatch {

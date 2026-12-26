@@ -36,234 +36,10 @@ struct StoragePreferencesView: View {
 
   var body: some View {
     Form {
-      Section {
-        StorageBreakdownCard(model: model)
-          .listRowInsets(EdgeInsets())
-          .listRowBackground(theme.colors.background.card)
-      }
-
-      Section {
-        VStack(spacing: 12) {
-          VStack(alignment: .leading, spacing: 8) {
-            PreferenceRow(
-              systemImage: "arrow.down.circle",
-              tint: .green,
-              title: "Auto-Download",
-              subtitle: "Download books and episodes as you play them"
-            )
-
-            modePicker($preferences.autoDownloadBooks, accessibilityLabel: "Auto-Download")
-              .padding(.bottom, 4)
-          }
-
-          HStack {
-            PreferenceRow(
-              systemImage: "clock",
-              tint: .blue,
-              title: "Delay Before Download"
-            )
-
-            Spacer()
-
-            Picker(selection: $preferences.autoDownloadDelay) {
-              ForEach(AutoDownloadDelay.allCases, id: \.rawValue) { delay in
-                Text(delay.displayName).tag(delay)
-              }
-            } label: {
-              EmptyView()
-            }
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityLabel("Delay Before Download")
-          }
-          .disabled(preferences.autoDownloadBooks == .off)
-          .opacity(preferences.autoDownloadBooks == .off ? 0.4 : 1)
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        VStack(spacing: 12) {
-          VStack(alignment: .leading, spacing: 8) {
-            PreferenceRow(
-              systemImage: "square.stack.3d.down.right",
-              tint: .indigo,
-              title: "Keep Next Items Offline",
-              subtitle: "Download what's next in started series and podcasts"
-            )
-
-            modePicker($preferences.keepOfflineMode, accessibilityLabel: "Keep Next Items Offline")
-              .padding(.bottom, 4)
-          }
-
-          HStack {
-            PreferenceRow(
-              systemImage: "number",
-              tint: .purple,
-              title: "Number of Items"
-            )
-
-            Spacer()
-
-            Picker(selection: $preferences.keepOfflineCount) {
-              ForEach(KeepOfflineManager.counts, id: \.self) { count in
-                Text("^[\(count) Item](inflect: true)").tag(count)
-              }
-            } label: {
-              EmptyView()
-            }
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityLabel("Number of Items")
-          }
-          .disabled(preferences.keepOfflineMode == .off)
-          .opacity(preferences.keepOfflineMode == .off ? 0.4 : 1)
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        Toggle(isOn: $preferences.autoDownloadQueuedEpisodes) {
-          PreferenceRow(
-            systemImage: "text.badge.plus",
-            tint: .teal,
-            title: "Auto-Download Queued Episodes",
-            subtitle: "Download episodes auto-added to the queue"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        Toggle(isOn: $preferences.removeDownloadOnCompletion) {
-          PreferenceRow(
-            systemImage: "trash",
-            tint: .orange,
-            title: "Remove After Completion",
-            subtitle: "Free up space when finished"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-      } header: {
-        Text("Downloads")
-      }
-
-      Section {
-        VStack(alignment: .leading, spacing: 12) {
-          HStack {
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Maximum Storage")
-                .font(.subheadline)
-                .fontWeight(.medium)
-              Text("Cap total downloaded size")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Text(maxStorageLabel)
-              .font(.subheadline)
-              .fontWeight(.semibold)
-              .foregroundStyle(Color.accentColor)
-          }
-          TickSlider(
-            value: Binding(
-              get: { Double(maxStorageGB) },
-              set: { maxStorageGB = Int($0) }
-            ),
-            ticks: storageOptions.map(Double.init)
-          )
-          .accessibilityLabel("Maximum storage")  // SIREN
-          .accessibilityValue(maxStorageLabel)
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        VStack(alignment: .leading, spacing: 12) {
-          HStack {
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Remove After Unused For")
-                .font(.subheadline)
-                .fontWeight(.medium)
-              Text("Auto-clean downloads with no recent activity")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Text(removeAfter.displayName)
-              .font(.subheadline)
-              .fontWeight(.semibold)
-              .foregroundStyle(Color.accentColor)
-          }
-          TickSlider(
-            value: Binding(
-              get: { Double(removeAfter.rawValue) },
-              set: { newValue in
-                if let match = removeAfterOptions.first(where: { $0.rawValue == Int(newValue) }) {
-                  removeAfter = match
-                }
-              }
-            ),
-            ticks: removeAfterOptions.map { Double($0.rawValue) }
-          )
-          .accessibilityLabel("Remove after unused for")  // SIREN
-          .accessibilityValue(removeAfter.displayName)
-        }
-        .listRowBackground(theme.colors.background.card)
-      } header: {
-        Text("Limits")
-      }
-
-      Section {
-        if !model.serverDownloads.isEmpty {
-          NavigationLink {
-            DownloadedBooksView(model: model)
-          } label: {
-            HStack {
-              PreferenceRow(
-                systemImage: "books.vertical.fill",
-                tint: .blue,
-                title: "Audiobooks & Ebooks"
-              )
-              Spacer()
-              chip(text: model.downloadSize)
-            }
-          }
-          .listRowBackground(theme.colors.background.card)
-        }
-
-        HStack {
-          PreferenceRow(
-            systemImage: "sparkles",
-            tint: .purple,
-            title: "Image Cache"
-          )
-          Spacer()
-          chip(text: model.cacheSize)
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        Button(action: model.onClearDownloadsTapped) {
-          VStack(alignment: .leading, spacing: 2) {
-            Text("Clear All Downloads")
-              .font(.subheadline)
-              .fontWeight(.semibold)
-              .foregroundStyle(.red)
-            Text("Re-download anytime")
-              .font(.caption)
-              .tint(.secondary)
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .buttonStyle(.plain)
-        .listRowBackground(theme.colors.background.card)
-        .disabled(model.serverDownloads.isEmpty || model.isLoading)
-
-        Button(action: model.onClearCacheTapped) {
-          Text("Clear Image Cache")
-            .font(.subheadline)
-            .fontWeight(.semibold)
-            .foregroundStyle(.red)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .buttonStyle(.plain)
-        .listRowBackground(theme.colors.background.card)
-        .disabled(model.imageCacheBytes == 0 || model.isLoading)
-      } header: {
-        Text("Manage")
-      }
+      breakdownSection
+      downloadsSection
+      limitsSection
+      manageSection
     }
     .scrollContentBackground(.hidden)
     .background(theme.colors.background.page.ignoresSafeArea())
@@ -287,6 +63,276 @@ struct StoragePreferencesView: View {
     } message: {
       Text("This will clear all cached cover images. They will be re-downloaded as needed.")
     }
+  }
+
+  @ViewBuilder private var breakdownSection: some View {
+    Section {
+      StorageBreakdownCard(model: model)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(theme.colors.background.card)
+    }
+  }
+
+  private var downloadsSection: some View {
+    Section {
+      autoDownloadRows
+      keepOfflineRows
+      queuedEpisodesToggle
+      removeAfterCompletionToggle
+    } header: {
+      Text("Downloads")
+    }
+  }
+
+  @ViewBuilder private var autoDownloadRows: some View {
+    VStack(spacing: 12) {
+      VStack(alignment: .leading, spacing: 8) {
+        PreferenceRow(
+          systemImage: "arrow.down.circle",
+          tint: .green,
+          title: "Auto-Download",
+          subtitle: "Download books and episodes as you play them"
+        )
+
+        modePicker($preferences.autoDownloadBooks, accessibilityLabel: "Auto-Download")
+          .padding(.bottom, 4)
+      }
+
+      HStack {
+        PreferenceRow(
+          systemImage: "clock",
+          tint: .blue,
+          title: "Delay Before Download"
+        )
+
+        Spacer()
+
+        Picker(selection: $preferences.autoDownloadDelay) {
+          ForEach(AutoDownloadDelay.allCases, id: \.rawValue) { delay in
+            Text(delay.displayName).tag(delay)
+          }
+        } label: {
+          EmptyView()
+        }
+        .labelsHidden()
+        .fixedSize()
+        .accessibilityLabel("Delay Before Download")
+      }
+      .disabled(preferences.autoDownloadBooks == .off)
+      .opacity(preferences.autoDownloadBooks == .off ? 0.4 : 1)
+    }
+    .listRowBackground(theme.colors.background.card)
+  }
+
+  @ViewBuilder private var keepOfflineRows: some View {
+    VStack(spacing: 12) {
+      VStack(alignment: .leading, spacing: 8) {
+        PreferenceRow(
+          systemImage: "square.stack.3d.down.right",
+          tint: .indigo,
+          title: "Keep Next Items Offline",
+          subtitle: "Download what's next in started series and podcasts"
+        )
+
+        modePicker($preferences.keepOfflineMode, accessibilityLabel: "Keep Next Items Offline")
+          .padding(.bottom, 4)
+      }
+
+      HStack {
+        PreferenceRow(
+          systemImage: "number",
+          tint: .purple,
+          title: "Number of Items"
+        )
+
+        Spacer()
+
+        Picker(selection: $preferences.keepOfflineCount) {
+          ForEach(KeepOfflineManager.counts, id: \.self) { count in
+            Text("^[\(count) Item](inflect: true)").tag(count)
+          }
+        } label: {
+          EmptyView()
+        }
+        .labelsHidden()
+        .fixedSize()
+        .accessibilityLabel("Number of Items")
+      }
+      .disabled(preferences.keepOfflineMode == .off)
+      .opacity(preferences.keepOfflineMode == .off ? 0.4 : 1)
+    }
+    .listRowBackground(theme.colors.background.card)
+  }
+
+  @ViewBuilder private var queuedEpisodesToggle: some View {
+    Toggle(isOn: $preferences.autoDownloadQueuedEpisodes) {
+      PreferenceRow(
+        systemImage: "text.badge.plus",
+        tint: .teal,
+        title: "Auto-Download Queued Episodes",
+        subtitle: "Download episodes auto-added to the queue"
+      )
+    }
+    .listRowBackground(theme.colors.background.card)
+  }
+
+  @ViewBuilder private var removeAfterCompletionToggle: some View {
+    Toggle(isOn: $preferences.removeDownloadOnCompletion) {
+      PreferenceRow(
+        systemImage: "trash",
+        tint: .orange,
+        title: "Remove After Completion",
+        subtitle: "Free up space when finished"
+      )
+    }
+    .listRowBackground(theme.colors.background.card)
+  }
+
+  private var limitsSection: some View {
+    Section {
+      maximumStorageRow
+      removeAfterUnusedRow
+    } header: {
+      Text("Limits")
+    }
+  }
+
+  @ViewBuilder private var maximumStorageRow: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Maximum Storage")
+            .font(.subheadline)
+            .fontWeight(.medium)
+          Text("Cap total downloaded size")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        Spacer()
+        Text(maxStorageLabel)
+          .font(.subheadline)
+          .fontWeight(.semibold)
+          .foregroundStyle(Color.accentColor)
+      }
+      TickSlider(
+        value: Binding(
+          get: { Double(maxStorageGB) },
+          set: { maxStorageGB = Int($0) }
+        ),
+        ticks: storageOptions.map(Double.init)
+      )
+      .accessibilityLabel("Maximum storage")  // SIREN
+      .accessibilityValue(maxStorageLabel)
+    }
+    .listRowBackground(theme.colors.background.card)
+  }
+
+  @ViewBuilder private var removeAfterUnusedRow: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Remove After Unused For")
+            .font(.subheadline)
+            .fontWeight(.medium)
+          Text("Auto-clean downloads with no recent activity")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        Spacer()
+        Text(removeAfter.displayName)
+          .font(.subheadline)
+          .fontWeight(.semibold)
+          .foregroundStyle(Color.accentColor)
+      }
+      TickSlider(
+        value: Binding(
+          get: { Double(removeAfter.rawValue) },
+          set: { newValue in
+            if let match = removeAfterOptions.first(where: { $0.rawValue == Int(newValue) }) {
+              removeAfter = match
+            }
+          }
+        ),
+        ticks: removeAfterOptions.map { Double($0.rawValue) }
+      )
+      .accessibilityLabel("Remove after unused for")  // SIREN
+      .accessibilityValue(removeAfter.displayName)
+    }
+    .listRowBackground(theme.colors.background.card)
+  }
+
+  private var manageSection: some View {
+    Section {
+      downloadedBooksLink
+      imageCacheRow
+      clearDownloadsButton
+      clearImageCacheButton
+    } header: {
+      Text("Manage")
+    }
+  }
+
+  @ViewBuilder private var downloadedBooksLink: some View {
+    if !model.serverDownloads.isEmpty {
+      NavigationLink {
+        DownloadedBooksView(model: model)
+      } label: {
+        HStack {
+          PreferenceRow(
+            systemImage: "books.vertical.fill",
+            tint: .blue,
+            title: "Audiobooks & Ebooks"
+          )
+          Spacer()
+          chip(text: model.downloadSize)
+        }
+      }
+      .listRowBackground(theme.colors.background.card)
+    }
+  }
+
+  @ViewBuilder private var imageCacheRow: some View {
+    HStack {
+      PreferenceRow(
+        systemImage: "sparkles",
+        tint: .purple,
+        title: "Image Cache"
+      )
+      Spacer()
+      chip(text: model.cacheSize)
+    }
+    .listRowBackground(theme.colors.background.card)
+  }
+
+  @ViewBuilder private var clearDownloadsButton: some View {
+    Button(action: model.onClearDownloadsTapped) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text("Clear All Downloads")
+          .font(.subheadline)
+          .fontWeight(.semibold)
+          .foregroundStyle(.red)
+        Text("Re-download anytime")
+          .font(.caption)
+          .tint(.secondary)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .buttonStyle(.plain)
+    .listRowBackground(theme.colors.background.card)
+    .disabled(model.serverDownloads.isEmpty || model.isLoading)
+  }
+
+  @ViewBuilder private var clearImageCacheButton: some View {
+    Button(action: model.onClearCacheTapped) {
+      Text("Clear Image Cache")
+        .font(.subheadline)
+        .fontWeight(.semibold)
+        .foregroundStyle(.red)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .buttonStyle(.plain)
+    .listRowBackground(theme.colors.background.card)
+    .disabled(model.imageCacheBytes == 0 || model.isLoading)
   }
 
   @ViewBuilder

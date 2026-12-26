@@ -3,7 +3,7 @@ import SwiftUI
 /// The books of a series, narrator, genre, tag or author's library, over upstream's
 /// `LibraryPageModel(destination:)`.
 struct SirenLiveBookList: View {
-  @StateObject private var model: LibraryPage.Model
+  @StateObject private var model: LibraryPageModel
   @State private var confirmsDownloadAll = false
 
   init(destination: NavigationDestination) {

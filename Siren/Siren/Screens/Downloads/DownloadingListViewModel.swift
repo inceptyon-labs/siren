@@ -117,7 +117,7 @@ final class DownloadingListViewModel: DownloadingListView.Model {
           progress = value
         } else {
           status = download.hasFailed ? .failed : .queued
-          progress = downloadManager.downloadedFraction(
+          progress = DownloadStorage.downloadedFraction(
             itemID: download.itemID,
             kind: download.kind,
             podcastID: download.podcastID,

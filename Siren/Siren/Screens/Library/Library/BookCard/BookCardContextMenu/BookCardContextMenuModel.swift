@@ -49,16 +49,10 @@ final class BookCardContextMenuModel: BookCardContextMenu.Model {
 
     let progress = MediaProgress.progress(for: item.bookID)
 
-    var actions: BookCardContextMenu.Model.Actions = []
-    if progress > 0 {
-      actions.insert(.resetProgress)
-    }
-    if progress < 1.0 {
-      actions.insert(.markAsFinished)
-    }
-    if onRemoveFromContinueListening != nil {
-      actions.insert(.removeFromContinueListening)
-    }
+    var actions = Self.progressActions(
+      at: progress,
+      canRemoveFromContinueListening: onRemoveFromContinueListening != nil
+    )
 
     let isCurrentBook = playerManager.current?.id == item.bookID
     if !isCurrentBook {
@@ -85,72 +79,18 @@ final class BookCardContextMenuModel: BookCardContextMenu.Model {
     self.onRemoveFromContinueListening = onRemoveFromContinueListening
 
     let filterData = Audiobookshelf.shared.filterData
-
-    let authorInfo: BookCard.Author? = {
-      if let firstAuthor = item.media.metadata.authors?.first {
-        return BookCard.Author(id: firstAuthor.id, name: firstAuthor.name)
-      } else if let authorName = item.authorName {
-        let name = authorName.split(separator: ",").first.map {
-          String($0.trimmingCharacters(in: .whitespaces))
-        }
-        if let name, let author = filterData.author(named: name) {
-          return BookCard.Author(id: author.id, name: author.name)
-        }
-      }
-      return nil
-    }()
-
-    let narratorInfo: BookCard.Narrator? = {
-      if let firstNarrator = item.media.metadata.narrators?.first {
-        return BookCard.Narrator(name: firstNarrator)
-      } else if let narratorName = item.media.metadata.narratorName {
-        let name = narratorName.split(separator: ",").first.map {
-          String($0.trimmingCharacters(in: .whitespaces))
-        }
-        if let name {
-          return BookCard.Narrator(name: name)
-        }
-      }
-      return nil
-    }()
-
-    let seriesInfo: BookCard.Series? = {
-      if let firstSeries = item.series?.first {
-        return BookCard.Series(id: firstSeries.id, name: firstSeries.name)
-      } else if let seriesName = item.media.metadata.seriesName {
-        let name = seriesName.split(separator: ",").first.map {
-          String($0.trimmingCharacters(in: .whitespaces))
-        }
-        if let name {
-          let cleanedName: String
-          if let hashIndex = name.range(of: " #") {
-            cleanedName = String(name[..<hashIndex.lowerBound])
-          } else {
-            cleanedName = name
-          }
-
-          if let series = filterData.series(named: cleanedName) {
-            return BookCard.Series(id: series.id, name: series.name)
-          }
-        }
-      }
-      return nil
-    }()
+    let authorInfo = Self.author(of: item, in: filterData)
+    let narratorInfo = Self.narrator(of: item)
+    let seriesInfo = Self.series(of: item, in: filterData)
 
     let downloadState = DownloadManager.shared.downloadStates[item.id] ?? .notDownloaded
 
     let progress = MediaProgress.progress(for: item.id)
 
-    var actions: BookCardContextMenu.Model.Actions = []
-    if progress > 0 {
-      actions.insert(.resetProgress)
-    }
-    if progress < 1.0 {
-      actions.insert(.markAsFinished)
-    }
-    if onRemoveFromContinueListening != nil {
-      actions.insert(.removeFromContinueListening)
-    }
+    var actions = Self.progressActions(
+      at: progress,
+      canRemoveFromContinueListening: onRemoveFromContinueListening != nil
+    )
 
     if let current = playerManager.current, current.id != item.id {
       let isInQueue = playerManager.queue.contains { $0.bookID == item.id }
@@ -166,22 +106,84 @@ final class BookCardContextMenuModel: BookCardContextMenu.Model {
     )
   }
 
+  private static func author(of item: Book, in filterData: FilterDataService) -> BookCard.Author? {
+    if let firstAuthor = item.media.metadata.authors?.first {
+      return BookCard.Author(id: firstAuthor.id, name: firstAuthor.name)
+    } else if let authorName = item.authorName {
+      let name = authorName.split(separator: ",").first.map {
+        String($0.trimmingCharacters(in: .whitespaces))
+      }
+      if let name, let author = filterData.author(named: name) {
+        return BookCard.Author(id: author.id, name: author.name)
+      }
+    }
+    return nil
+  }
+
+  private static func narrator(of item: Book) -> BookCard.Narrator? {
+    if let firstNarrator = item.media.metadata.narrators?.first {
+      return BookCard.Narrator(name: firstNarrator)
+    } else if let narratorName = item.media.metadata.narratorName {
+      let name = narratorName.split(separator: ",").first.map {
+        String($0.trimmingCharacters(in: .whitespaces))
+      }
+      if let name {
+        return BookCard.Narrator(name: name)
+      }
+    }
+    return nil
+  }
+
+  private static func series(of item: Book, in filterData: FilterDataService) -> BookCard.Series? {
+    if let firstSeries = item.series?.first {
+      return BookCard.Series(id: firstSeries.id, name: firstSeries.name)
+    } else if let seriesName = item.media.metadata.seriesName {
+      let name = seriesName.split(separator: ",").first.map {
+        String($0.trimmingCharacters(in: .whitespaces))
+      }
+      if let name {
+        let cleanedName: String
+        if let hashIndex = name.range(of: " #") {
+          cleanedName = String(name[..<hashIndex.lowerBound])
+        } else {
+          cleanedName = name
+        }
+
+        if let series = filterData.series(named: cleanedName) {
+          return BookCard.Series(id: series.id, name: series.name)
+        }
+      }
+    }
+    return nil
+  }
+
+  private static func progressActions(
+    at progress: Double,
+    canRemoveFromContinueListening: Bool
+  ) -> BookCardContextMenu.Model.Actions {
+    var actions: BookCardContextMenu.Model.Actions = []
+    if progress > 0 {
+      actions.insert(.resetProgress)
+    }
+    if progress < 1.0 {
+      actions.insert(.markAsFinished)
+    }
+    if canRemoveFromContinueListening {
+      actions.insert(.removeFromContinueListening)
+    }
+    return actions
+  }
+
   override func onAppear() {
     let bookID = item.bookID
     let progress = MediaProgress.progress(for: bookID)
 
     downloadState = DownloadManager.shared.downloadStates[bookID] ?? .notDownloaded
 
-    var updatedActions: BookCardContextMenu.Model.Actions = []
-    if progress > 0 {
-      updatedActions.insert(.resetProgress)
-    }
-    if progress < 1.0 {
-      updatedActions.insert(.markAsFinished)
-    }
-    if onRemoveFromContinueListening != nil {
-      updatedActions.insert(.removeFromContinueListening)
-    }
+    var updatedActions = Self.progressActions(
+      at: progress,
+      canRemoveFromContinueListening: onRemoveFromContinueListening != nil
+    )
 
     let isCurrentBook = playerManager.current?.id == bookID
     if !isCurrentBook {

@@ -404,9 +404,9 @@ extension EbookReaderViewModel {
 
   private func followingScrollView() -> UIScrollView? {
     if let viewController = navigator as? UIViewController {
-      updateCurrentScrollView(in: viewController.view)
+      autoScroller.updateCurrentScrollView(in: viewController.view)
     }
-    return currentScrollView
+    return autoScroller.currentScrollView
   }
 }
 

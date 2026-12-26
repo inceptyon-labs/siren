@@ -44,8 +44,7 @@ final class CarPlayHome: CarPlayPageProtocol {
 
   private func buildSections() async -> [CPListSection] {
     guard let personalized = Audiobookshelf.shared.libraries.getCachedPersonalized() else {
-      template.emptyViewTitleVariants = ["No Content"]
-      template.emptyViewSubtitleVariants = ["Your library content will appear here"]
+      showEmptyView()
       return []
     }
 
@@ -53,61 +52,60 @@ final class CarPlayHome: CarPlayPageProtocol {
 
     for personalizedSection in personalized.sections {
       let header = HomeSection(rawValue: personalizedSection.id)?.displayName ?? personalizedSection.label
+      let built: CPListSection?
 
       switch personalizedSection.entities {
       case .books(let books):
         let filtered = books.filter { $0.duration > 0 }
         guard !filtered.isEmpty else { continue }
         let isContinueListening = personalizedSection.id == "continue-listening"
-        if let built = await buildImageRowSection(
+        built = await buildImageRowSection(
           header: header,
           items: filtered,
           isContinueListening: isContinueListening
-        ) {
-          sections.append(built)
-        }
+        )
 
       case .podcasts(let podcasts):
         guard !podcasts.isEmpty else { continue }
-        if let built = await buildImageRowSection(header: header, items: podcasts) {
-          sections.append(built)
-        }
+        built = await buildImageRowSection(header: header, items: podcasts)
 
       case .episodes(let podcasts):
         guard !podcasts.isEmpty else { continue }
         let isContinueListening = personalizedSection.id == "continue-listening"
-        if let built = await buildImageRowSection(
+        built = await buildImageRowSection(
           header: header,
           items: podcasts,
           isEpisode: true,
           isContinueListening: isContinueListening
-        ) {
-          sections.append(built)
-        }
+        )
 
       case .series(let seriesList):
         guard !seriesList.isEmpty else { continue }
-        if let built = await buildImageRowSection(header: header, items: seriesList as [API.Series]) {
-          sections.append(built)
-        }
+        built = await buildImageRowSection(header: header, items: seriesList as [API.Series])
 
       case .authors(let authors):
         guard !authors.isEmpty else { continue }
-        if let built = await buildImageRowSection(header: header, items: authors as [API.Author]) {
-          sections.append(built)
-        }
+        built = await buildImageRowSection(header: header, items: authors as [API.Author])
 
       default:
         continue
       }
+
+      if let built {
+        sections.append(built)
+      }
     }
 
     if sections.isEmpty {
-      template.emptyViewTitleVariants = ["No Content"]
-      template.emptyViewSubtitleVariants = ["Your library content will appear here"]
+      showEmptyView()
     }
 
     return sections
+  }
+
+  private func showEmptyView() {
+    template.emptyViewTitleVariants = ["No Content"]
+    template.emptyViewSubtitleVariants = ["Your library content will appear here"]
   }
 
   private func onEpisodeSelected(_ podcast: Podcast, completion: @escaping () -> Void) {

@@ -36,123 +36,9 @@ struct SkipRewindPreferencesView: View {
 
   var body: some View {
     Form {
-      Section {
-        SkipPresetCard(
-          backInterval: $preferences.skipBackwardInterval,
-          forwardInterval: $preferences.skipForwardInterval,
-          presets: skipPresets
-        )
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(theme.colors.background.card)
-      } header: {
-        Text("Skip Forward & Back")
-      }
-
-      Section {
-        Toggle(isOn: autoRewindEnabled) {
-          PreferenceRow(
-            systemImage: "gobackward",
-            tint: .blue,
-            title: Text("Auto-rewind on Resume"),
-            subtitle: autoRewindSubtitle
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        if autoRewindEnabled.wrappedValue {
-          VStack(alignment: .leading, spacing: 12) {
-            HStack {
-              Text("Rewind Range")
-                .font(.subheadline)
-                .fontWeight(.medium)
-              Spacer()
-              Text(rangeLabel)
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .foregroundStyle(Color.accentColor)
-            }
-            RangeSlider(
-              low: $rewindMin,
-              high: $rewindMax,
-              bounds: rewindBounds
-            )
-          }
-          .listRowBackground(theme.colors.background.card)
-
-          VStack(alignment: .leading, spacing: 12) {
-            HStack {
-              Text("Rewind After Paused For")
-                .font(.subheadline)
-                .fontWeight(.medium)
-              Spacer()
-              Text(thresholdLabel(pauseThreshold) + "+")
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .foregroundStyle(Color.accentColor)
-            }
-            TickSlider(value: $pauseThreshold, ticks: pauseTicks)
-              .accessibilityLabel("Only rewind after a pause of")  // SIREN
-              .accessibilityValue(thresholdLabel(pauseThreshold))
-            Text("Only rewinds if paused for \(thresholdLabel(pauseThreshold))+")
-              .font(.caption)
-              .foregroundStyle(.secondary)
-          }
-          .listRowBackground(theme.colors.background.card)
-
-          Toggle(isOn: $preferences.smartRewindChapterBarrier) {
-            PreferenceRow(
-              systemImage: "rectangle.split.2x1",
-              tint: .purple,
-              title: "Chapter Barrier",
-              subtitle: "Don't rewind past the start of the current chapter"
-            )
-          }
-          .listRowBackground(theme.colors.background.card)
-
-          Toggle(isOn: $preferences.smartRewindOnSessionStart) {
-            PreferenceRow(
-              systemImage: "play",
-              tint: .green,
-              title: "Rewind on Session Start",
-              subtitle: "Rewind \(Int(rewindMax))s when starting a new session"
-            )
-          }
-          .listRowBackground(theme.colors.background.card)
-
-          RewindPreviewCard(
-            minInterval: rewindMin,
-            maxInterval: rewindMax,
-            threshold: pauseThreshold
-          )
-          .listRowInsets(EdgeInsets())
-          .listRowBackground(theme.colors.background.card)
-        }
-      } header: {
-        Text("Smart Rewind")
-      } footer: {
-        Text(
-          "Rewind a small amount after a brief pause and more after long ones, scaling with how long you've been away."
-        )
-        .font(.caption)
-      }
-
-      Section {
-        Picker(selection: $preferences.smartRewindOnInterruptionInterval) {
-          ForEach(interruptionOptions, id: \.self) { value in
-            Text(secondsLabel(value)).tag(value)
-          }
-        } label: {
-          PreferenceRow(
-            systemImage: "phone",
-            tint: .pink,
-            title: "On Interruption",
-            subtitle: "Calls, alarms, other audio"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-      } header: {
-        Text("Audio Interruptions")
-      }
+      skipSection
+      smartRewindSection
+      interruptionSection
     }
     .scrollContentBackground(.hidden)
     .background(theme.colors.background.page.ignoresSafeArea())
@@ -163,6 +49,143 @@ struct SkipRewindPreferencesView: View {
         preferences.smartRewindMaxInterval = rewindMax
       }
       preferences.smartRewindAfterPauseThreshold = pauseThreshold
+    }
+  }
+
+  @ViewBuilder private var skipSection: some View {
+    Section {
+      SkipPresetCard(
+        backInterval: $preferences.skipBackwardInterval,
+        forwardInterval: $preferences.skipForwardInterval,
+        presets: skipPresets
+      )
+      .listRowInsets(EdgeInsets())
+      .listRowBackground(theme.colors.background.card)
+    } header: {
+      Text("Skip Forward & Back")
+    }
+  }
+
+  private var smartRewindSection: some View {
+    Section {
+      Toggle(isOn: autoRewindEnabled) {
+        PreferenceRow(
+          systemImage: "gobackward",
+          tint: .blue,
+          title: Text("Auto-rewind on Resume"),
+          subtitle: autoRewindSubtitle
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      if autoRewindEnabled.wrappedValue {
+        rewindRangeRow
+        pauseThresholdRow
+        rewindOptionToggles
+        rewindPreview
+      }
+    } header: {
+      Text("Smart Rewind")
+    } footer: {
+      Text(
+        "Rewind a small amount after a brief pause and more after long ones, scaling with how long you've been away."
+      )
+      .font(.caption)
+    }
+  }
+
+  @ViewBuilder private var rewindRangeRow: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text("Rewind Range")
+          .font(.subheadline)
+          .fontWeight(.medium)
+        Spacer()
+        Text(rangeLabel)
+          .font(.subheadline)
+          .fontWeight(.semibold)
+          .foregroundStyle(Color.accentColor)
+      }
+      RangeSlider(
+        low: $rewindMin,
+        high: $rewindMax,
+        bounds: rewindBounds
+      )
+    }
+    .listRowBackground(theme.colors.background.card)
+  }
+
+  @ViewBuilder private var pauseThresholdRow: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text("Rewind After Paused For")
+          .font(.subheadline)
+          .fontWeight(.medium)
+        Spacer()
+        Text(thresholdLabel(pauseThreshold) + "+")
+          .font(.subheadline)
+          .fontWeight(.semibold)
+          .foregroundStyle(Color.accentColor)
+      }
+      TickSlider(value: $pauseThreshold, ticks: pauseTicks)
+        .accessibilityLabel("Only rewind after a pause of")  // SIREN
+        .accessibilityValue(thresholdLabel(pauseThreshold))
+      Text("Only rewinds if paused for \(thresholdLabel(pauseThreshold))+")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+    .listRowBackground(theme.colors.background.card)
+  }
+
+  @ViewBuilder private var rewindOptionToggles: some View {
+    Toggle(isOn: $preferences.smartRewindChapterBarrier) {
+      PreferenceRow(
+        systemImage: "rectangle.split.2x1",
+        tint: .purple,
+        title: "Chapter Barrier",
+        subtitle: "Don't rewind past the start of the current chapter"
+      )
+    }
+    .listRowBackground(theme.colors.background.card)
+
+    Toggle(isOn: $preferences.smartRewindOnSessionStart) {
+      PreferenceRow(
+        systemImage: "play",
+        tint: .green,
+        title: "Rewind on Session Start",
+        subtitle: "Rewind \(Int(rewindMax))s when starting a new session"
+      )
+    }
+    .listRowBackground(theme.colors.background.card)
+  }
+
+  @ViewBuilder private var rewindPreview: some View {
+    RewindPreviewCard(
+      minInterval: rewindMin,
+      maxInterval: rewindMax,
+      threshold: pauseThreshold
+    )
+    .listRowInsets(EdgeInsets())
+    .listRowBackground(theme.colors.background.card)
+  }
+
+  @ViewBuilder private var interruptionSection: some View {
+    Section {
+      Picker(selection: $preferences.smartRewindOnInterruptionInterval) {
+        ForEach(interruptionOptions, id: \.self) { value in
+          Text(secondsLabel(value)).tag(value)
+        }
+      } label: {
+        PreferenceRow(
+          systemImage: "phone",
+          tint: .pink,
+          title: "On Interruption",
+          subtitle: "Calls, alarms, other audio"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+    } header: {
+      Text("Audio Interruptions")
     }
   }
 

@@ -239,77 +239,10 @@ struct TimerPickerSheet: View {
     }()
 
     VStack(spacing: 0) {
-      Button(action: {
-        model.selected = .custom(TimeInterval(model.customHours * 3600 + model.customMinutes * 60))
-      }) {
-        HStack {
-          Text("Custom time")
-            .font(.system(size: 16, weight: .medium))
-            .foregroundColor(.primary)
-          Spacer()
-          Text(formatCustomTime(hours: model.customHours, minutes: model.customMinutes))
-            .font(.system(size: 16, weight: .medium))
-            .foregroundColor(.secondary)
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity)
-        .interactiveTarget()
-      }
-      .buttonStyle(.plain)
+      customTimeButton
 
       if case .custom = model.selected {
-        VStack(spacing: 16) {
-          HStack {
-            HStack {
-              Picker("Hours", selection: $model.customHours) {
-                ForEach(0..<24, id: \.self) { i in
-                  Text("\(i)").tag(i)
-                }
-              }
-              #if os(iOS) && !targetEnvironment(macCatalyst)
-              .pickerStyle(.wheel)
-              #else
-              .pickerStyle(.menu)
-              #endif
-              .onChange(of: model.customHours) { oldValue, newValue in
-                if oldValue == 0 && newValue > 0 && model.customMinutes == 0 {
-                  model.customMinutes = 1
-                } else if oldValue > 0 && newValue == 0 && model.customMinutes == 0 {
-                  model.customMinutes = 1
-                }
-              }
-
-              Text(model.customHours == 1 ? "hour" : "hours")
-                .font(.system(size: 16))
-                .foregroundColor(.primary)
-            }
-
-            HStack {
-              Picker("Minutes", selection: $model.customMinutes) {
-                let range = model.customHours > 0 ? 0..<60 : 1..<60
-                ForEach(range, id: \.self) { i in
-                  Text("\(i)").tag(i)
-                }
-              }
-              #if os(iOS) && !targetEnvironment(macCatalyst)
-              .pickerStyle(.wheel)
-              #else
-              .pickerStyle(.menu)
-              #endif
-
-              Text(model.customMinutes == 1 ? "min" : "mins")
-                .font(.system(size: 16))
-                .foregroundColor(.primary)
-            }
-          }
-          .padding(.horizontal, 10)
-          #if os(iOS) && !targetEnvironment(macCatalyst)
-          .frame(height: 120)
-          #endif
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 8)
+        customTimePickers
       }
     }
     .overlay {
@@ -323,6 +256,89 @@ struct TimerPickerSheet: View {
         model.customMinutes = 0
       }
       model.selected = .custom(TimeInterval(new[0] * 3600 + new[1] * 60))
+    }
+  }
+
+  private var customTimeButton: some View {
+    Button(action: {
+      model.selected = .custom(TimeInterval(model.customHours * 3600 + model.customMinutes * 60))
+    }) {
+      HStack {
+        Text("Custom time")
+          .font(.system(size: 16, weight: .medium))
+          .foregroundColor(.primary)
+        Spacer()
+        Text(formatCustomTime(hours: model.customHours, minutes: model.customMinutes))
+          .font(.system(size: 16, weight: .medium))
+          .foregroundColor(.secondary)
+      }
+      .padding(.vertical, 12)
+      .padding(.horizontal, 8)
+      .frame(maxWidth: .infinity)
+      .interactiveTarget()
+    }
+    .buttonStyle(.plain)
+  }
+
+  private var customTimePickers: some View {
+    VStack(spacing: 16) {
+      HStack {
+        customHoursPicker
+
+        customMinutesPicker
+      }
+      .padding(.horizontal, 10)
+      #if os(iOS) && !targetEnvironment(macCatalyst)
+      .frame(height: 120)
+      #endif
+    }
+    .padding(.vertical, 12)
+    .padding(.horizontal, 8)
+  }
+
+  private var customHoursPicker: some View {
+    HStack {
+      Picker("Hours", selection: $model.customHours) {
+        ForEach(0..<24, id: \.self) { i in
+          Text("\(i)").tag(i)
+        }
+      }
+      #if os(iOS) && !targetEnvironment(macCatalyst)
+      .pickerStyle(.wheel)
+      #else
+      .pickerStyle(.menu)
+      #endif
+      .onChange(of: model.customHours) { oldValue, newValue in
+        if oldValue == 0 && newValue > 0 && model.customMinutes == 0 {
+          model.customMinutes = 1
+        } else if oldValue > 0 && newValue == 0 && model.customMinutes == 0 {
+          model.customMinutes = 1
+        }
+      }
+
+      Text(model.customHours == 1 ? "hour" : "hours")
+        .font(.system(size: 16))
+        .foregroundColor(.primary)
+    }
+  }
+
+  private var customMinutesPicker: some View {
+    HStack {
+      Picker("Minutes", selection: $model.customMinutes) {
+        let range = model.customHours > 0 ? 0..<60 : 1..<60
+        ForEach(range, id: \.self) { i in
+          Text("\(i)").tag(i)
+        }
+      }
+      #if os(iOS) && !targetEnvironment(macCatalyst)
+      .pickerStyle(.wheel)
+      #else
+      .pickerStyle(.menu)
+      #endif
+
+      Text(model.customMinutes == 1 ? "min" : "mins")
+        .font(.system(size: 16))
+        .foregroundColor(.primary)
     }
   }
 

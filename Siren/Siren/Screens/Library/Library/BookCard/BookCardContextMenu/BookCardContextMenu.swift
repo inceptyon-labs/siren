@@ -10,123 +10,150 @@ struct BookCardContextMenu: View {
   var body: some View {
     Group {
       ControlGroup {
-        Button(action: model.onPlayTapped) {
-          Label("Play", systemImage: "play.fill")
-        }
-
-        if model.actions.contains(.addToQueue) {
-          Button(action: model.onAddToQueueTapped) {
-            Label("Add to Queue", systemImage: "text.badge.plus")
-          }
-        } else if model.actions.contains(.removeFromQueue) {
-          Button(action: model.onRemoveFromQueueTapped) {
-            Label("Remove from Queue", systemImage: "text.line.last.and.arrowtriangle.forward")
-          }
-        }
-
-        if audiobookshelf.authentication.server?.permissions?.download == true {
-          switch model.downloadState {
-          case .notDownloaded:
-            Button(action: model.onDownloadTapped) {
-              Label("Download", systemImage: "arrow.down.circle")
-            }
-          case .downloading:
-            Button(action: model.onCancelDownloadTapped) {
-              Label("Cancel Download", systemImage: "stop.circle")
-            }
-          case .downloaded:
-            Button(role: .destructive, action: model.onRemoveDownloadTapped) {
-              Label("Remove Download", systemImage: "trash")
-            }
-            .tint(.red)
-          }
-        }
+        playButton
+        queueButton
+        downloadButton
       }
 
-      if !model.actions.isDisjoint(
-        with: [.markAsFinished, .resetProgress, .removeFromContinueListening]
-      ) {
-        Divider()
-      }
-
-      if model.actions.contains(.markAsFinished) {
-        Button(action: model.onMarkAsFinishedTapped) {
-          Label("Mark as Finished", systemImage: "checkmark.shield")
-        }
-      }
-
-      if model.actions.contains(.resetProgress) {
-        Button(action: model.onResetProgressTapped) {
-          Label("Reset Progress", systemImage: "arrow.counterclockwise")
-        }
-      }
-
-      if model.actions.contains(.removeFromContinueListening) {
-        Button(action: model.onRemoveFromContinueListeningTapped) {
-          Label("Remove from continue listening", systemImage: "eye.slash")
-        }
-      }
+      progressButtons
 
       Divider()
 
-      if audiobookshelf.authentication.server?.permissions?.update == true {
-        Button(action: model.onAddToCollectionTapped) {
-          Label("Add to Collection", systemImage: "square.stack.3d.up.fill")
-        }
-      }
+      listButtons
 
-      Button(action: model.onAddToPlaylistTapped) {
-        Label("Add to Playlist", systemImage: "text.badge.plus")
-      }
-
-      if model.authorInfo != nil || model.narratorInfo != nil || model.seriesInfo != nil {
-        Divider()
-      }
-
-      if let authorInfo = model.authorInfo {
-        NavigationLink(
-          value: NavigationDestination.author(id: authorInfo.id, name: authorInfo.name)
-        ) {
-          Button(
-            action: {},
-            label: {
-              Label("View Author", systemImage: "person.circle")
-              Text(authorInfo.name)
-            }
-          )
-          .allowsHitTesting(false)
-        }
-      }
-
-      if let narratorInfo = model.narratorInfo {
-        NavigationLink(value: NavigationDestination.narrator(name: narratorInfo.name)) {
-          Button(
-            action: {},
-            label: {
-              Label("View Narrator", systemImage: "person.wave.2")
-              Text(narratorInfo.name)
-            }
-          )
-          .allowsHitTesting(false)
-        }
-      }
-
-      if let seriesInfo = model.seriesInfo {
-        NavigationLink(
-          value: NavigationDestination.series(id: seriesInfo.id, name: seriesInfo.name)
-        ) {
-          Button(
-            action: {},
-            label: {
-              Label("View Series", systemImage: "books.vertical")
-              Text(seriesInfo.name)
-            }
-          )
-          .allowsHitTesting(false)
-        }
-      }
+      detailLinks
     }
     .onAppear(perform: model.onAppear)
+  }
+
+  private var playButton: some View {
+    Button(action: model.onPlayTapped) {
+      Label("Play", systemImage: "play.fill")
+    }
+  }
+
+  @ViewBuilder
+  private var queueButton: some View {
+    if model.actions.contains(.addToQueue) {
+      Button(action: model.onAddToQueueTapped) {
+        Label("Add to Queue", systemImage: "text.badge.plus")
+      }
+    } else if model.actions.contains(.removeFromQueue) {
+      Button(action: model.onRemoveFromQueueTapped) {
+        Label("Remove from Queue", systemImage: "text.line.last.and.arrowtriangle.forward")
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var downloadButton: some View {
+    if audiobookshelf.authentication.server?.permissions?.download == true {
+      switch model.downloadState {
+      case .notDownloaded:
+        Button(action: model.onDownloadTapped) {
+          Label("Download", systemImage: "arrow.down.circle")
+        }
+      case .downloading:
+        Button(action: model.onCancelDownloadTapped) {
+          Label("Cancel Download", systemImage: "stop.circle")
+        }
+      case .downloaded:
+        Button(role: .destructive, action: model.onRemoveDownloadTapped) {
+          Label("Remove Download", systemImage: "trash")
+        }
+        .tint(.red)
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var progressButtons: some View {
+    if !model.actions.isDisjoint(
+      with: [.markAsFinished, .resetProgress, .removeFromContinueListening]
+    ) {
+      Divider()
+    }
+
+    if model.actions.contains(.markAsFinished) {
+      Button(action: model.onMarkAsFinishedTapped) {
+        Label("Mark as Finished", systemImage: "checkmark.shield")
+      }
+    }
+
+    if model.actions.contains(.resetProgress) {
+      Button(action: model.onResetProgressTapped) {
+        Label("Reset Progress", systemImage: "arrow.counterclockwise")
+      }
+    }
+
+    if model.actions.contains(.removeFromContinueListening) {
+      Button(action: model.onRemoveFromContinueListeningTapped) {
+        Label("Remove from continue listening", systemImage: "eye.slash")
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var listButtons: some View {
+    if audiobookshelf.authentication.server?.permissions?.update == true {
+      Button(action: model.onAddToCollectionTapped) {
+        Label("Add to Collection", systemImage: "square.stack.3d.up.fill")
+      }
+    }
+
+    Button(action: model.onAddToPlaylistTapped) {
+      Label("Add to Playlist", systemImage: "text.badge.plus")
+    }
+  }
+
+  @ViewBuilder
+  private var detailLinks: some View {
+    if model.authorInfo != nil || model.narratorInfo != nil || model.seriesInfo != nil {
+      Divider()
+    }
+
+    if let authorInfo = model.authorInfo {
+      NavigationLink(
+        value: NavigationDestination.author(id: authorInfo.id, name: authorInfo.name)
+      ) {
+        Button(
+          action: {},
+          label: {
+            Label("View Author", systemImage: "person.circle")
+            Text(authorInfo.name)
+          }
+        )
+        .allowsHitTesting(false)
+      }
+    }
+
+    if let narratorInfo = model.narratorInfo {
+      NavigationLink(value: NavigationDestination.narrator(name: narratorInfo.name)) {
+        Button(
+          action: {},
+          label: {
+            Label("View Narrator", systemImage: "person.wave.2")
+            Text(narratorInfo.name)
+          }
+        )
+        .allowsHitTesting(false)
+      }
+    }
+
+    if let seriesInfo = model.seriesInfo {
+      NavigationLink(
+        value: NavigationDestination.series(id: seriesInfo.id, name: seriesInfo.name)
+      ) {
+        Button(
+          action: {},
+          label: {
+            Label("View Series", systemImage: "books.vertical")
+            Text(seriesInfo.name)
+          }
+        )
+        .allowsHitTesting(false)
+      }
+    }
   }
 }
 

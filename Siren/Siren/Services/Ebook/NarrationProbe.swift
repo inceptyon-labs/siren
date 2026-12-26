@@ -27,7 +27,7 @@ final class NarrationProbe {
       return nil
     }
 
-    let request = DownloadManager.shared.authorizedRequest(url: url, credentials: credentials)
+    let request = DownloadPlanner.authorizedRequest(url: url, credentials: credentials)
 
     do {
       let audioSize = try await RemoteEPUBDirectory(request: request).audioSize()

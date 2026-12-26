@@ -220,7 +220,7 @@ final class BookDetailsViewModel: BookDetailsView.Model {
         Audiobookshelf.shared.authentication.server?.id == serverID  // SIREN: not in another account's database
       {
         try? LocalBook(from: book).save()
-        downloadManager.backfillMissingCovers()
+        DownloadCovers.backfillMissingCovers()
       }
 
       await loadSessions()
@@ -523,6 +523,12 @@ final class BookDetailsViewModel: BookDetailsView.Model {
       updatedActions.insert(.downloadToWatch)
     }
 
+    shareItems = downloadedShareItems()
+
+    actions = updatedActions
+  }
+
+  private func downloadedShareItems() -> [BookShareItem] {
     var shareItems: [BookShareItem] = []
     if downloadState == .downloaded {
       if let ebookURL = localBook?.ebookLocalPath {
@@ -536,9 +542,7 @@ final class BookDetailsViewModel: BookDetailsView.Model {
         shareItems.append(BookShareItem(content: .audiobook(trackURLs), name: title))
       }
     }
-    self.shareItems = shareItems
-
-    actions = updatedActions
+    return shareItems
   }
 
   private func observeIsPlaying(_ current: BookPlayer.Model?) {

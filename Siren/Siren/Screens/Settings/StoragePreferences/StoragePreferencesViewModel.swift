@@ -80,8 +80,8 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
       DownloadManager.shared.deleteDownload(for: bookID)
     } else {
       // SIREN: the same safe folder names the downloads were saved under
-      try? FileManager.default.removeItem(at: DownloadManager.audiobookDirectory(serverID: serverID, bookID: bookID))
-      try? FileManager.default.removeItem(at: DownloadManager.ebookDirectory(serverID: serverID, bookID: bookID))
+      try? FileManager.default.removeItem(at: DownloadStorage.audiobookDirectory(serverID: serverID, bookID: bookID))
+      try? FileManager.default.removeItem(at: DownloadStorage.ebookDirectory(serverID: serverID, bookID: bookID))
 
       if let context = try? ModelContextProvider.shared.context(for: serverID) {
         let predicate = #Predicate<LocalBook> { $0.bookID == bookID }
@@ -155,52 +155,45 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
       let audiobooksDir = server.appendingPathComponent("audiobooks")
       let ebooksDir = server.appendingPathComponent("ebooks")
 
-      if let books = try? FileManager.default.contentsOfDirectory(at: audiobooksDir, includingPropertiesForKeys: nil) {
-        for book in books {
-          let size = book.directorySize
-          if size > 0 {
-            audiobooksBytes += size
-            audiobooksCount += 1
-          }
-        }
-      }
-
-      if let books = try? FileManager.default.contentsOfDirectory(at: ebooksDir, includingPropertiesForKeys: nil) {
-        for book in books {
-          let size = book.directorySize
-          if size > 0 {
-            ebooksBytes += size
-            ebooksCount += 1
-          }
-        }
-      }
+      addDownloads(contents(of: audiobooksDir), bytes: &audiobooksBytes, count: &audiobooksCount)
+      addDownloads(contents(of: ebooksDir), bytes: &ebooksBytes, count: &ebooksCount)
 
       let episodesDir = server.appendingPathComponent("episodes")
-      if let podcasts = try? FileManager.default.contentsOfDirectory(at: episodesDir, includingPropertiesForKeys: nil) {
-        for podcast in podcasts {
-          let episodes =
-            (try? FileManager.default.contentsOfDirectory(at: podcast, includingPropertiesForKeys: nil)) ?? []
-          for episode in episodes {
-            let size = episode.directorySize
-            if size > 0 {
-              podcastsBytes += size
-              podcastsCount += 1
-            }
-          }
-        }
+      for podcast in contents(of: episodesDir) {
+        addDownloads(contents(of: podcast), bytes: &podcastsBytes, count: &podcastsCount)
       }
 
-      let files =
-        (try? FileManager.default.contentsOfDirectory(at: server, includingPropertiesForKeys: [.fileSizeKey])) ?? []
-      for file in files where file.lastPathComponent.hasPrefix("AudiobookshelfData.sqlite") {
-        let values = try? file.resourceValues(forKeys: [.fileSizeKey])
-        databaseBytes += Int64(values?.fileSize ?? 0)
-      }
+      databaseBytes += databaseSize(in: server)
     }
 
     return (
       audiobooksBytes, audiobooksCount, ebooksBytes, ebooksCount, podcastsBytes, podcastsCount, databaseBytes
     )
+  }
+
+  private func contents(of directory: URL) -> [URL] {
+    (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+  }
+
+  private func addDownloads(_ items: [URL], bytes: inout Int64, count: inout Int) {
+    for item in items {
+      let size = item.directorySize
+      if size > 0 {
+        bytes += size
+        count += 1
+      }
+    }
+  }
+
+  private func databaseSize(in server: URL) -> Int64 {
+    var bytes: Int64 = 0
+    let files =
+      (try? FileManager.default.contentsOfDirectory(at: server, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+    for file in files where file.lastPathComponent.hasPrefix("AudiobookshelfData.sqlite") {
+      let values = try? file.resourceValues(forKeys: [.fileSizeKey])
+      bytes += Int64(values?.fileSize ?? 0)
+    }
+    return bytes
   }
 
   private func buildServerDownloads() -> [StoragePreferencesView.ServerDownloads] {

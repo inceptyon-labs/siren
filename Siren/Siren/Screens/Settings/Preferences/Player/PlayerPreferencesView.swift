@@ -6,178 +6,188 @@ struct PlayerPreferencesView: View {
 
   var body: some View {
     Form {
-      Section {
-        NarrationSpeedCard(speed: $preferences.defaultPlaybackSpeed)
-          .listRowInsets(EdgeInsets())
-          .listRowBackground(theme.colors.background.card)
-
-        Toggle(isOn: $preferences.timeRemainingAdjustsWithSpeed) {
-          PreferenceRow(
-            systemImage: "clock.arrow.circlepath",
-            tint: .orange,
-            title: "Adjusts Time Remaining",
-            subtitle: "Time displays scale with speed"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        Toggle(isOn: $preferences.chapterProgressionAdjustsWithSpeed) {
-          PreferenceRow(
-            systemImage: "slider.horizontal.below.rectangle",
-            tint: .pink,
-            title: "Adjusts Chapter Progression",
-            subtitle: "Chapter time displays scale with speed"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-      } header: {
-        Text("Narration Speed")
-      }
-
-      Section {
-        Toggle(isOn: $preferences.openPlayerOnLaunch) {
-          PreferenceRow(
-            systemImage: "play.circle",
-            tint: .green,
-            title: "Open Player on Launch",
-            subtitle: "Skip the home screen on reopen"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        Toggle(isOn: $preferences.assistedPlayer) {
-          PreferenceRow(
-            systemImage: "hand.tap",
-            tint: .mint,
-            title: "Assisted Player",
-            subtitle: "Large play and skip buttons only"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        Toggle(isOn: $preferences.keepScreenAwakeInPlayer) {
-          PreferenceRow(
-            systemImage: "sun.max",
-            tint: .yellow,
-            title: "Keep Screen Awake",
-            subtitle: "Prevent auto-lock while the player is open"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        Toggle(isOn: $preferences.mixWithOtherAudio) {
-          PreferenceRow(
-            systemImage: "speaker.wave.2",
-            tint: .blue,
-            title: "Mix with Other Audio",
-            subtitle: "Play alongside music from other apps"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        Toggle(isOn: $preferences.pauseAtZeroVolume) {
-          PreferenceRow(
-            systemImage: "speaker.slash",
-            tint: .red,
-            title: "Pause at Zero Volume",
-            subtitle: "Pause when muted and raise the volume when playing"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        Toggle(isOn: $preferences.positionSyncOffers) {
-          PreferenceRow(
-            systemImage: "book.pages",
-            tint: .orange,
-            title: "Offer to Catch Up",
-            subtitle: "Suggest skipping ahead when you've read further than you've listened"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-      } header: {
-        Text("Behavior")
-      }
-
-      Section {
-        NavigationLink {
-          UpNextPreferencesView()
-        } label: {
-          PreferenceRow(
-            systemImage: "forward.end.alt",
-            tint: .teal,
-            title: "Up Next",
-            subtitle: "Queue and Smart Continue"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        NavigationLink {
-          ControlsLayoutPreferencesView()
-        } label: {
-          PreferenceRow(
-            systemImage: "slider.horizontal.3",
-            tint: .orange,
-            title: Text("Controls & Layout"),
-            subtitle: controlsLayoutSubtitle
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        NavigationLink {
-          SkipRewindPreferencesView()
-        } label: {
-          PreferenceRow(
-            systemImage: "gobackward",
-            tint: .orange,
-            title: "Skip & Smart Rewind",
-            subtitle:
-              "Back \(Int(preferences.skipBackwardInterval))s · Forward \(Int(preferences.skipForwardInterval))s"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        NavigationLink {
-          SleepPreferencesView()
-        } label: {
-          PreferenceRow(
-            systemImage: "moon",
-            tint: .purple,
-            title: Text("Sleep Timer & Alarm"),
-            subtitle: sleepShakeSubtitle
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        NavigationLink {
-          PlaybackDisplayPreferencesView()
-        } label: {
-          PreferenceRow(
-            systemImage: "play.square",
-            tint: .indigo,
-            title: Text("Playback Display"),
-            subtitle: playbackDisplaySubtitle
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-
-        NavigationLink {
-          LockScreenPreferencesView()
-        } label: {
-          PreferenceRow(
-            systemImage: "lock",
-            tint: .blue,
-            title: "Lock Screen",
-            subtitle: preferences.lockScreenNextPreviousUsesChapters ? "Skip by chapters" : "Skip by seconds"
-          )
-        }
-        .listRowBackground(theme.colors.background.card)
-      } header: {
-        Text("Configure")
-      }
+      narrationSpeedSection
+      behaviorSection
+      configureSection
     }
     .scrollContentBackground(.hidden)
     .background(theme.colors.background.page.ignoresSafeArea())
     .navigationTitle("Player")
+  }
+
+  @ViewBuilder private var narrationSpeedSection: some View {
+    Section {
+      NarrationSpeedCard(speed: $preferences.defaultPlaybackSpeed)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(theme.colors.background.card)
+
+      Toggle(isOn: $preferences.timeRemainingAdjustsWithSpeed) {
+        PreferenceRow(
+          systemImage: "clock.arrow.circlepath",
+          tint: .orange,
+          title: "Adjusts Time Remaining",
+          subtitle: "Time displays scale with speed"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      Toggle(isOn: $preferences.chapterProgressionAdjustsWithSpeed) {
+        PreferenceRow(
+          systemImage: "slider.horizontal.below.rectangle",
+          tint: .pink,
+          title: "Adjusts Chapter Progression",
+          subtitle: "Chapter time displays scale with speed"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+    } header: {
+      Text("Narration Speed")
+    }
+  }
+
+  @ViewBuilder private var behaviorSection: some View {
+    Section {
+      Toggle(isOn: $preferences.openPlayerOnLaunch) {
+        PreferenceRow(
+          systemImage: "play.circle",
+          tint: .green,
+          title: "Open Player on Launch",
+          subtitle: "Skip the home screen on reopen"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      Toggle(isOn: $preferences.assistedPlayer) {
+        PreferenceRow(
+          systemImage: "hand.tap",
+          tint: .mint,
+          title: "Assisted Player",
+          subtitle: "Large play and skip buttons only"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      Toggle(isOn: $preferences.keepScreenAwakeInPlayer) {
+        PreferenceRow(
+          systemImage: "sun.max",
+          tint: .yellow,
+          title: "Keep Screen Awake",
+          subtitle: "Prevent auto-lock while the player is open"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      Toggle(isOn: $preferences.mixWithOtherAudio) {
+        PreferenceRow(
+          systemImage: "speaker.wave.2",
+          tint: .blue,
+          title: "Mix with Other Audio",
+          subtitle: "Play alongside music from other apps"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      Toggle(isOn: $preferences.pauseAtZeroVolume) {
+        PreferenceRow(
+          systemImage: "speaker.slash",
+          tint: .red,
+          title: "Pause at Zero Volume",
+          subtitle: "Pause when muted and raise the volume when playing"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      Toggle(isOn: $preferences.positionSyncOffers) {
+        PreferenceRow(
+          systemImage: "book.pages",
+          tint: .orange,
+          title: "Offer to Catch Up",
+          subtitle: "Suggest skipping ahead when you've read further than you've listened"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+    } header: {
+      Text("Behavior")
+    }
+  }
+
+  @ViewBuilder private var configureSection: some View {
+    Section {
+      NavigationLink {
+        UpNextPreferencesView()
+      } label: {
+        PreferenceRow(
+          systemImage: "forward.end.alt",
+          tint: .teal,
+          title: "Up Next",
+          subtitle: "Queue and Smart Continue"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      NavigationLink {
+        ControlsLayoutPreferencesView()
+      } label: {
+        PreferenceRow(
+          systemImage: "slider.horizontal.3",
+          tint: .orange,
+          title: Text("Controls & Layout"),
+          subtitle: controlsLayoutSubtitle
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      NavigationLink {
+        SkipRewindPreferencesView()
+      } label: {
+        PreferenceRow(
+          systemImage: "gobackward",
+          tint: .orange,
+          title: "Skip & Smart Rewind",
+          subtitle:
+            "Back \(Int(preferences.skipBackwardInterval))s · Forward \(Int(preferences.skipForwardInterval))s"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      NavigationLink {
+        SleepPreferencesView()
+      } label: {
+        PreferenceRow(
+          systemImage: "moon",
+          tint: .purple,
+          title: Text("Sleep Timer & Alarm"),
+          subtitle: sleepShakeSubtitle
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      NavigationLink {
+        PlaybackDisplayPreferencesView()
+      } label: {
+        PreferenceRow(
+          systemImage: "play.square",
+          tint: .indigo,
+          title: Text("Playback Display"),
+          subtitle: playbackDisplaySubtitle
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+
+      NavigationLink {
+        LockScreenPreferencesView()
+      } label: {
+        PreferenceRow(
+          systemImage: "lock",
+          tint: .blue,
+          title: "Lock Screen",
+          subtitle: preferences.lockScreenNextPreviousUsesChapters ? "Skip by chapters" : "Skip by seconds"
+        )
+      }
+      .listRowBackground(theme.colors.background.card)
+    } header: {
+      Text("Configure")
+    }
   }
 
   private var controlsLayoutSubtitle: Text {

@@ -2,6 +2,7 @@ import Foundation
 
 final class SectionDetailViewModel: SectionDetailView.Model {
   private let connectivityManager = WatchConnectivityManager.shared
+  private let positions = WatchPositionStore.shared
 
   init(section: WatchHomeSection) {
     super.init(sectionID: section.id, title: section.name)
@@ -23,7 +24,7 @@ final class SectionDetailViewModel: SectionDetailView.Model {
       return
     }
 
-    let progress = connectivityManager.progress
+    let progress = positions.progress
     let bookRows = section.books.map { book in
       var updatedBook = book
       if let currentTime = progress[book.id] {

@@ -3,6 +3,7 @@ import Foundation
 
 final class ContinueListeningViewModel: ContinueListeningView.Model {
   private let connectivityManager = WatchConnectivityManager.shared
+  private let positions = WatchPositionStore.shared
   private let localStorage = LocalBookStorage.shared
   private var cancellables = Set<AnyCancellable>()
 
@@ -20,7 +21,7 @@ final class ContinueListeningViewModel: ContinueListeningView.Model {
       }
       .store(in: &cancellables)
 
-    connectivityManager.$progress
+    positions.$progress
       .receive(on: DispatchQueue.main)
       .sink { [weak self] _ in
         self?.updateAllRows()
@@ -51,7 +52,7 @@ final class ContinueListeningViewModel: ContinueListeningView.Model {
   private func updateAllRows() {
     let localBooks = localStorage.books
     let downloadedBooks = localBooks.filter { $0.isDownloaded }
-    let progress = connectivityManager.progress
+    let progress = positions.progress
 
     let remoteBooks = connectivityManager.continueListeningBooks
 

@@ -28,31 +28,7 @@ struct LibraryPage: View {
       if model.isRoot && !model.search.searchText.isEmpty {
         SearchView(model: model.search)
       } else {
-        if model.isLoading && model.items.isEmpty {
-          ProgressView("Loading books...")
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if model.items.isEmpty, let error = model.loadError {
-          // SIREN
-          SirenLoadError(
-            title: model.kind == .podcasts ? "Couldn't Load Podcasts" : "Couldn't Load Books",
-            message: error,
-            onRetry: model.onAppear
-          )
-        } else if model.items.isEmpty, !model.isLoading, model.filters?.selectedFilter != nil {
-          ContentUnavailableView(
-            "No Books Found",
-            systemImage: "magnifyingglass",
-            description: Text("No books match your search.")
-          )
-        } else if model.items.isEmpty, !model.isLoading {
-          ContentUnavailableView(
-            "No Books Found",
-            systemImage: "books.vertical",
-            description: Text("Your library appears to be empty or no library is selected.")
-          )
-        } else {
-          libraryView
-        }
+        itemsOrPlaceholder
       }
     }
     .background(theme.colors.background.page.ignoresSafeArea())
@@ -68,184 +44,7 @@ struct LibraryPage: View {
       CollectionSelectorSheet(model: selector)
     }
     .toolbar {
-      if model.isSelecting {
-        ToolbarItem(placement: .topBarLeading) {
-          Button {
-            model.onCancelSelectTapped()
-          } label: {
-            Text("Cancel")
-          }
-          .tint(.primary)
-        }
-      } else if model.isRoot {
-        ToolbarItem(placement: .topBarLeading) {
-          Button {
-            model.onFilterButtonTapped()
-          } label: {
-            Label(
-              model.filters?.selectedFilter?.title ?? "All",
-              systemImage: model.filters?.selectedFilter?.title == nil
-                ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
-            )
-          }
-          .tint(.primary)
-        }
-      } else if model.actions.contains(.downloadAll) {  // SIREN: podcast pages don't have it
-        ToolbarItem(placement: .topBarTrailing) {
-          ConfirmationButton(
-            confirmation: .init(
-              title: "Download All Books",
-              message: "This will download all books in this collection. This may use significant storage space.",
-              action: "Download All"
-            ),
-            action: model.onDownloadAllTapped
-          ) {
-            Label("Download All", systemImage: "arrow.down.circle")
-          }
-          .tint(.primary)
-        }
-
-        if #available(iOS 26.0, *) {
-          ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        }
-      }
-
-      ToolbarItem(placement: .topBarTrailing) {
-        Menu {
-          Toggle(
-            isOn: Binding(
-              get: { preferences.libraryDisplayMode == .card },
-              set: { isOn in
-                if isOn && preferences.libraryDisplayMode != .card {
-                  model.onDisplayModeTapped()
-                }
-              }
-            )
-          ) {
-            Label("Grid View", systemImage: "square.grid.2x2")
-          }
-
-          Toggle(
-            isOn: Binding(
-              get: { preferences.libraryDisplayMode == .row },
-              set: { isOn in
-                if isOn && preferences.libraryDisplayMode != .row {
-                  model.onDisplayModeTapped()
-                }
-              }
-            )
-          ) {
-            Label("List View", systemImage: "rectangle.grid.1x2")
-          }
-
-          if !model.sortOptions.isEmpty {
-            Divider()
-
-            Menu("Sort By") {
-              ForEach(model.sortOptions, id: \.self) { sortBy in
-                if model.currentSort == sortBy {
-                  Button(
-                    sortBy.displayTitle,
-                    systemImage: model.ascending ? "chevron.up" : "chevron.down",
-                    action: { model.onSortOptionTapped(sortBy) }
-                  )
-                } else {
-                  Button(sortBy.displayTitle, action: { model.onSortOptionTapped(sortBy) })
-                }
-              }
-            }
-          }
-
-          if model.isSelecting {
-            Divider()
-
-            Button(action: model.onSelectAllTapped) {
-              Label(
-                model.selectedIDs.count == model.selectableCount ? "Unselect All" : "Select All",
-                systemImage: model.selectedIDs.count == model.selectableCount
-                  ? "circle" : "checkmark.circle"
-              )
-            }
-
-            if !model.selectedIDs.isEmpty {
-              Divider()
-
-              if model.actions.contains(.addToCollection) {
-                Button(action: { model.onAddSelectionTapped(mode: .collections) }) {
-                  Label("Add to Collection", systemImage: "square.stack.3d.up")
-                }
-              }
-
-              if model.actions.contains(.addToPlaylist) {
-                Button(action: { model.onAddSelectionTapped(mode: .playlists) }) {
-                  Label("Add to Playlist", systemImage: "music.note.list")
-                }
-              }
-            }
-          } else {
-            if model.actions.contains(.addToPlaylist),
-              !(model.isRoot && preferences.collapseSeriesInLibrary)
-            {
-              Divider()
-
-              Button(action: { model.onSelectTapped() }) {
-                Label("Select", systemImage: "checkmark.circle")
-              }
-            }
-
-            if model.showCollapseSeries {
-              Divider()
-
-              Toggle(isOn: $preferences.collapseSeriesInLibrary) {
-                Label("Collapse Series", systemImage: "rectangle.stack")
-              }
-              .onChange(of: preferences.collapseSeriesInLibrary) { _, _ in
-                model.onCollapseSeriesToggled()
-              }
-            }
-          }
-
-          if showsPlayAction || model.actions.contains(.resetProgress) || model.actions.contains(.markAsFinished) {
-            Divider()
-          }
-
-          if showsPlayAction {
-            Button(action: hasSelection ? model.onPlaySelectedTapped : model.onPlayAllTapped) {
-              Label(hasSelection ? "Play Selected" : "Play All", systemImage: "play.fill")
-            }
-
-            Button(action: model.onAddToQueueTapped) {
-              Label(
-                hasSelection ? "Queue Selected" : "Queue All",
-                systemImage: "text.badge.plus"
-              )
-            }
-          }
-
-          if model.actions.contains(.resetProgress) {
-            Button(action: model.onResetAllProgressTapped) {
-              Label(
-                hasSelection ? "Reset Selected Progress" : "Reset All Progress",
-                systemImage: "arrow.counterclockwise"
-              )
-            }
-          }
-
-          if model.actions.contains(.markAsFinished) {
-            Button(action: model.onMarkAllFinishedTapped) {
-              Label(
-                hasSelection ? "Mark Selected as Finished" : "Mark All as Finished",
-                systemImage: "checkmark.shield"
-              )
-            }
-          }
-        } label: {
-          Image(systemName: "ellipsis")
-            .accessibilityLabel("Library options")  // SIREN
-        }
-        .queueChoiceDialog($model.queueChoice, onSelect: model.onQueueChoiceSelected)
-        .tint(.primary)
-      }
+      toolbarItems
     }
     .onAppear {
       model.onAppear()
@@ -253,6 +52,84 @@ struct LibraryPage: View {
     .onChange(of: preferences.libraryFilter) { _, newFilter in
       guard model.isRoot else { return }
       model.onFilterPreferenceChanged(newFilter)
+    }
+  }
+
+  @ViewBuilder
+  private var itemsOrPlaceholder: some View {
+    if model.isLoading && model.items.isEmpty {
+      ProgressView("Loading books...")
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    } else if model.items.isEmpty, let error = model.loadError {
+      // SIREN
+      SirenLoadError(
+        title: model.kind == .podcasts ? "Couldn't Load Podcasts" : "Couldn't Load Books",
+        message: error,
+        onRetry: model.onAppear
+      )
+    } else if model.items.isEmpty, !model.isLoading, model.filters?.selectedFilter != nil {
+      ContentUnavailableView(
+        "No Books Found",
+        systemImage: "magnifyingglass",
+        description: Text("No books match your search.")
+      )
+    } else if model.items.isEmpty, !model.isLoading {
+      ContentUnavailableView(
+        "No Books Found",
+        systemImage: "books.vertical",
+        description: Text("Your library appears to be empty or no library is selected.")
+      )
+    } else {
+      libraryView
+    }
+  }
+
+  @ToolbarContentBuilder
+  private var toolbarItems: some ToolbarContent {
+    if let books = model.books, books.isSelecting {
+      ToolbarItem(placement: .topBarLeading) {
+        Button {
+          books.onCancelSelectTapped()
+        } label: {
+          Text("Cancel")
+        }
+        .tint(.primary)
+      }
+    } else if model.isRoot {
+      ToolbarItem(placement: .topBarLeading) {
+        Button {
+          model.onFilterButtonTapped()
+        } label: {
+          Label(
+            model.filters?.selectedFilter?.title ?? "All",
+            systemImage: model.filters?.selectedFilter?.title == nil
+              ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
+          )
+        }
+        .tint(.primary)
+      }
+    } else if let books = model.books, books.actions.contains(.downloadAll) {  // SIREN: podcast pages don't have it
+      ToolbarItem(placement: .topBarTrailing) {
+        ConfirmationButton(
+          confirmation: .init(
+            title: "Download All Books",
+            message: "This will download all books in this collection. This may use significant storage space.",
+            action: "Download All"
+          ),
+          action: books.onDownloadAllTapped
+        ) {
+          Label("Download All", systemImage: "arrow.down.circle")
+        }
+        .tint(.primary)
+      }
+
+      if #available(iOS 26.0, *) {
+        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+      }
+    }
+
+    ToolbarItem(placement: .topBarTrailing) {
+      LibraryOptionsMenu(model: model)
     }
   }
 
@@ -275,7 +152,7 @@ struct LibraryPage: View {
             onLoadMore: model.loadNextPageIfNeeded,
             isSelecting: model.isSelecting,
             selectedIDs: model.selectedIDs,
-            onToggleSelection: model.onToggleSelection
+            onToggleSelection: model.books?.onToggleSelection
           )
         } else {
           LibraryView(
@@ -286,7 +163,7 @@ struct LibraryPage: View {
             onLoadMore: model.loadNextPageIfNeeded,
             isSelecting: model.isSelecting,
             selectedIDs: model.selectedIDs,
-            onToggleSelection: model.onToggleSelection
+            onToggleSelection: model.books?.onToggleSelection
           )
           .searchable(
             text: $model.search.searchText,
@@ -317,14 +194,6 @@ struct LibraryPage: View {
     } else {
       return nil
     }
-  }
-
-  var hasSelection: Bool {
-    model.isSelecting && !model.selectedIDs.isEmpty
-  }
-
-  var showsPlayAction: Bool {
-    hasSelection || (model.actions.contains(.playAll) && !model.isSelecting && !model.items.isEmpty)
   }
 
   var navigationTitle: String {
@@ -398,27 +267,17 @@ extension LibraryPage {
       items.count { if case .book = $0 { true } else { false } }
     }
 
+    /// The model with the actions only books have, such as selecting and queueing. Nil for podcasts.
+    var books: LibraryPageModel? { self as? LibraryPageModel }
+
     func onAppear() {}
     func refresh() async {}
     func onSortOptionTapped(_ sortBy: SortBy) {}
     func onSearchChanged(_ searchText: String) {}
     func loadNextPageIfNeeded() {}
     func onDisplayModeTapped() {}
-    func onCollapseSeriesToggled() {}
-    func onDownloadAllTapped() {}
-    func onPlayAllTapped() {}
-    func onPlaySelectedTapped() {}
-    func onAddToQueueTapped() {}
-    func onQueueChoiceSelected(_ choice: QueueChoice, scope: QueueChoice.Scope) {}
-    func onResetAllProgressTapped() {}
-    func onMarkAllFinishedTapped() {}
     func onFilterButtonTapped() {}
     func onFilterPreferenceChanged(_ filter: FilterPicker.Model.Filter) {}
-    func onSelectTapped() {}
-    func onCancelSelectTapped() {}
-    func onSelectAllTapped() {}
-    func onToggleSelection(_ id: String) {}
-    func onAddSelectionTapped(mode: CollectionMode) {}
 
     init(
       isLoading: Bool = true,
