@@ -23,6 +23,12 @@ xcodebuild -project Siren/Siren.xcodeproj -scheme Siren -configuration Debug \
   -destination 'generic/platform=iOS Simulator' build
 ```
 
+and the unit tests of the `API`, `Models` and `SirenKit` packages (they need `jq` and an iPhone 17 simulator, or another named in `SIM_MODEL`):
+
+```bash
+scripts/test.sh
+```
+
 ## How the code is written
 
 - Two licenses, by folder (see [README.md](README.md#license)). New features go in new files under `Siren/Siren/SirenUI/` or `SirenKit/`. Keep changes to the MPL files small and mark them with `// SIREN:`, so fixes from upstream still apply.

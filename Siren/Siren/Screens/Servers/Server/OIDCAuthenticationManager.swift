@@ -19,6 +19,27 @@ final class OIDCAuthenticationManager {
   }
 
   func start(using session: WebAuthenticationSession) async throws -> String {
+    try await start { redirectURL, headers in
+      if #available(iOS 17.4, *) {
+        return try await session.authenticate(
+          using: redirectURL,
+          callback: .customScheme("siren"),  // SIREN: Siren identifiers
+          preferredBrowserSession: .shared,
+          additionalHeaderFields: headers
+        )
+      } else {
+        return try await session.authenticate(
+          using: redirectURL,
+          callbackURLScheme: "siren",  // SIREN: Siren identifiers
+          preferredBrowserSession: .shared
+        )
+      }
+    }
+  }
+
+  /// SIREN: `browser` opens the sign-in page with the given headers and returns the callback URL.
+  /// It's separate from `start(using:)` so tests can stand in for the browser.
+  func start(browser: (URL, [String: String]) async throws -> URL) async throws -> String {
     AppLogger.authentication.info(
       "Starting OIDC authentication for server: \(self.serverURL)"
     )
@@ -30,25 +51,10 @@ final class OIDCAuthenticationManager {
     let expectedState = URLComponents(url: redirectURL, resolvingAgainstBaseURL: false)?
       .queryItems?.first { $0.name == "state" }?.value
 
-    let callbackURL: URL
-
-    if #available(iOS 17.4, *) {
-      // SIREN: the redirect usually goes to the identity provider; the server's headers stay with
-      // the server
-      let isServerHost = redirectURL.host()?.lowercased() == URL(string: serverURL)?.host()?.lowercased()
-      callbackURL = try await session.authenticate(
-        using: redirectURL,
-        callback: .customScheme("siren"),  // SIREN: Siren identifiers
-        preferredBrowserSession: .shared,
-        additionalHeaderFields: isServerHost ? customHeaders : [:]
-      )
-    } else {
-      callbackURL = try await session.authenticate(
-        using: redirectURL,
-        callbackURLScheme: "siren",  // SIREN: Siren identifiers
-        preferredBrowserSession: .shared
-      )
-    }
+    // SIREN: the redirect usually goes to the identity provider; the server's headers stay with
+    // the server
+    let isServerHost = redirectURL.host()?.lowercased() == URL(string: serverURL)?.host()?.lowercased()
+    let callbackURL = try await browser(redirectURL, isServerHost ? customHeaders : [:])
 
     return try await handleAuthenticationResult(
       callbackURL: callbackURL,

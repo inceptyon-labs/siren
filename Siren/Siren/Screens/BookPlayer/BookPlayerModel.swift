@@ -131,7 +131,9 @@ final class BookPlayerModel: BookPlayer.Model {
     do {
       self.mediaProgress = try MediaProgress.getOrCreate(for: id, duration: duration)
     } catch {
-      fatalError("Failed to create MediaProgress for \(id): \(error)")
+      // SIREN: a full disk shouldn't crash the player
+      AppLogger.player.error("Failed to create MediaProgress for \(id): \(error)")
+      self.mediaProgress = MediaProgress(bookID: id, id: nil, duration: duration)
     }
 
     nowPlaying = NowPlayingManager(
@@ -1294,12 +1296,12 @@ extension BookPlayerModel {
         }
         updateNarrationProgress()
         try mediaProgress.save()
-
-        syncSessionProgress()
       } catch {
         AppLogger.player.error("Failed to update playback progress: \(error)")
         Toast(error: "Failed to update playback progress").show()
       }
+
+      syncSessionProgress()  // SIREN: the server still gets it if the save fails
 
       nowPlaying.update()
     }
@@ -1344,7 +1346,7 @@ extension BookPlayerModel {
       )
     }
 
-    try? mediaProgress.save()
+    logFailedSave(to: AppLogger.player) { try mediaProgress.save() }  // SIREN
 
     isPlaying = isNowPlaying
   }
@@ -1369,7 +1371,7 @@ extension BookPlayerModel {
       session.currentTime = mediaProgress.duration
       session.updatedAt = Date()
       session.pendingListeningTime = max(session.pendingListeningTime, 1)
-      try? session.save()
+      logFailedSave(to: AppLogger.player) { try session.save() }  // SIREN
     }
 
     if let localBook = item as? LocalBook {
@@ -1383,7 +1385,7 @@ extension BookPlayerModel {
     } else if let episodeID, let podcastID {
       Task {
         do {
-          try MediaProgress.markAsFinished(for: episodeID)
+          logFailedSave(to: AppLogger.player) { try MediaProgress.markAsFinished(for: episodeID) }  // SIREN
           let episodeProgressID = "\(podcastID)/\(episodeID)"
           try await audiobookshelf.progress.markAsFinished(bookID: episodeProgressID)
         } catch {

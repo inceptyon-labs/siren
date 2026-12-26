@@ -162,7 +162,7 @@ final class PodcastEpisodeContextMenuModel: PodcastEpisodeContextMenu.Model {
     let episodeProgressID = "\(podcastID)/\(episodeID)"
     Task {
       do {
-        try MediaProgress.markAsFinished(for: episodeID)
+        logFailedSave(to: AppLogger.viewModel) { try MediaProgress.markAsFinished(for: episodeID) }  // SIREN
         try await Audiobookshelf.shared.progress.markAsFinished(bookID: episodeProgressID)
         actions.remove(.markAsFinished)
         actions.insert(.resetProgress)

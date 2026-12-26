@@ -11,7 +11,8 @@ set -e
 #         version yet, so prod --tv only attaches the build; submit it from the version page.
 #   --preflight  run the release checks and exit; archives and uploads nothing.
 #
-# Preflight (refuses to continue): a clean git tree, the App Store Connect key and the App Store Connect app record.
+# Preflight (refuses to continue): a clean git tree, the App Store Connect key, the App Store Connect app record
+# and passing unit tests (scripts/test.sh).
 # A menu bumps MARKETING_VERSION (patch, minor or major) in the project; the app, Watch app, widgets and TV app share
 # it. The build number is a timestamp: the iOS target's "Set Build Number" phase sets it for the app, Watch app and
 # widgets, and this script passes one to the TV build. Signing goes through the Apple account signed in to Xcode: with
@@ -33,7 +34,7 @@ WHATS_NEW="docs/app-store/whats-new.txt"
 # release_preflight: runs every check, prints each failure, returns non-zero if any failed.
 release_preflight() {
     local fail=0 tool KEY_PATH
-    for tool in xcodebuild node git python3; do
+    for tool in xcodebuild node git python3 jq; do
         command -v $tool >/dev/null 2>&1 || { echo -e "${RED}✗ $tool not found${NC}"; fail=1; }
     done
     if [ ! -f .asc.local ]; then
@@ -48,6 +49,7 @@ release_preflight() {
         echo -e "${GREEN}✓ git tree clean${NC}"
     fi
     command -v node >/dev/null 2>&1 && { node scripts/asc.mjs check || fail=1; }
+    scripts/test.sh || fail=1
     return $fail
 }
 

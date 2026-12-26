@@ -1,4 +1,5 @@
 import Foundation
+import Logging  // SIREN
 import SwiftData
 
 @Model
@@ -74,7 +75,7 @@ extension PlaybackHistory {
       lastEntry.title = title
       lastEntry.position = position
       lastEntry.timestamp = Date()
-      try? context.save()
+      save(context)  // SIREN
       return
     }
 
@@ -85,8 +86,16 @@ extension PlaybackHistory {
       position: position
     )
     context.insert(entry)
-    try? context.save()
+    save(context)  // SIREN
     lastEntry = entry
+  }
+
+  private static func save(_ context: ModelContext) {  // SIREN
+    do {
+      try context.save()
+    } catch {
+      AppLogger.persistence.error("Failed to save playback history: \(error)")
+    }
   }
 
   private static var lastEntry: PlaybackHistory?

@@ -2,6 +2,7 @@ import API
 import Combine
 import Logging
 import Models
+import SirenKit  // SIREN
 import SwiftData
 import SwiftUI
 import WidgetKit
@@ -485,12 +486,17 @@ extension HomePageModel {
 
     do {
       let data = try await Audiobookshelf.shared.authentication.authorize()
-      try? MediaProgress.syncFromAPI(
-        userData: data.user,
-        currentPlayingBookID: PlayerManager.shared.current?.id
-      )
+      let unsent = logFailedSave(to: AppLogger.viewModel) {  // SIREN
+        try MediaProgress.syncFromAPI(
+          userData: data.user,
+          currentPlayingBookID: PlayerManager.shared.current?.id
+        )
+      }
+      OfflineProgress.send(unsent ?? [])  // SIREN
       downloadManager.removeCompleted()
-      try? Bookmark.syncFromAPI(userData: data.user, deleted: BookmarkSyncQueue.shared.pendingDeletes)
+      logFailedSave(to: AppLogger.viewModel) {  // SIREN
+        try Bookmark.syncFromAPI(userData: data.user, deleted: BookmarkSyncQueue.shared.pendingDeletes)
+      }
 
       BookmarkSyncQueue.shared.syncPending()
 

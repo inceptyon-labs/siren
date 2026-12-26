@@ -67,6 +67,8 @@ final class SirenProfiles {
     ) { _ in
       MainActor.assumeIsolated { SirenProfiles.shared.relockIfAway() }
     }
+    // The book playing belongs to the sign-in being left, however the switch was made.
+    Audiobookshelf.shared.onServerWillSwitch = { await Self.closePlayback() }
     // Every switch lands here, including ones made in the server list or by an invite link,
     // so Face ID and the kids lock can't be skipped by switching another way.
     let previous = Audiobookshelf.shared.onServerSwitched
@@ -203,7 +205,6 @@ final class SirenProfiles {
       let name = profiles.first { $0.id == id }?.name ?? ""
       guard await Self.authenticate(reason: String(localized: "Switch to \(name)'s profile")) else { return }
     }
-    await Self.closePlayback()
     approvedSwitch = id
     do {
       try await Audiobookshelf.shared.switchToServer(id)

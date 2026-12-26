@@ -60,6 +60,7 @@ public final class Audiobookshelf {
   }
 
   public func switchToServer(_ serverID: String) async throws {
+    if authentication.servers[serverID] != nil { await willSwitch(to: serverID) }  // SIREN
     try authentication.switchToServer(serverID)
 
     guard let server = authentication.server else {
@@ -70,6 +71,15 @@ public final class Audiobookshelf {
   }
 
   public var onServerSwitched: ((String, URL) -> Void)?
+
+  /// Runs before another sign-in becomes the active one, so what's playing is saved and closed
+  /// under the sign-in it belongs to.
+  public var onServerWillSwitch: (() async -> Void)?  // SIREN
+
+  func willSwitch(to serverID: String) async {  // SIREN
+    guard authentication.server?.id != serverID else { return }
+    await onServerWillSwitch?()
+  }
 
   public enum AudiobookshelfError: Error {
     case invalidURL

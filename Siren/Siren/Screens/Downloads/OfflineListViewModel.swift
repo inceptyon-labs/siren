@@ -473,7 +473,7 @@ extension OfflineListViewModel {
         do {
           let podcastID = episode.podcast?.podcastID ?? ""
           let episodeProgressID = "\(podcastID)/\(episode.episodeID)"
-          try MediaProgress.markAsFinished(for: episode.episodeID)
+          logFailedSave(to: AppLogger.viewModel) { try MediaProgress.markAsFinished(for: episode.episodeID) }  // SIREN
           try await audiobookshelf.progress.markAsFinished(bookID: episodeProgressID)
         } catch {
           AppLogger.viewModel.error("Failed to mark episode \(id) as finished: \(error)")

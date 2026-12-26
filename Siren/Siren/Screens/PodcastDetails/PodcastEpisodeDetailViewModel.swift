@@ -79,7 +79,7 @@ final class PodcastEpisodeDetailViewModel: PodcastEpisodeDetailView.Model {
           isCompleted = false
           self.progress = 0
         } else {
-          try MediaProgress.markAsFinished(for: episodeID)
+          logFailedSave(to: AppLogger.viewModel) { try MediaProgress.markAsFinished(for: episodeID) }  // SIREN
           try await Audiobookshelf.shared.progress.markAsFinished(bookID: episodeProgressID)
           isCompleted = true
           self.progress = 1.0

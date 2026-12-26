@@ -337,7 +337,7 @@ final class DownloadManager: NSObject, ObservableObject {
         track.relativePath == nil
       else { return }
       track.relativePath = URL(string: relativePath)
-      try? book.save()
+      logFailedSave(to: AppLogger.download) { try book.save() }  // SIREN
 
     case "ebooks":
       guard
@@ -345,7 +345,7 @@ final class DownloadManager: NSObject, ObservableObject {
         book.ebookFile == nil
       else { return }
       book.ebookFile = URL(string: relativePath)
-      try? book.save()
+      logFailedSave(to: AppLogger.download) { try book.save() }  // SIREN
 
     case "episodes" where components.count == 5:
       guard
@@ -354,7 +354,7 @@ final class DownloadManager: NSObject, ObservableObject {
         track.relativePath == nil
       else { return }
       track.relativePath = URL(string: relativePath)
-      try? episode.save()
+      logFailedSave(to: AppLogger.download) { try episode.save() }  // SIREN
 
     default:
       break
@@ -462,7 +462,7 @@ final class DownloadManager: NSObject, ObservableObject {
     if let existing = try? DownloadRequest.fetch(itemID: itemID), existing.kind != kind {
       kind = .book
       existing.kind = .book
-      try? existing.save()
+      logFailedSave(to: AppLogger.download) { try existing.save() }  // SIREN
     }
 
     guard active?.itemID != itemID else { return }
@@ -480,7 +480,7 @@ final class DownloadManager: NSObject, ObservableObject {
 
     AppLogger.download.info("Queueing \(kind.rawValue) download for book: \(itemID)")
 
-    try? DownloadRequest(
+    let newRequest = DownloadRequest(  // SIREN: named, so a failed save is logged
       itemID: itemID,
       kind: kind,
       podcastID: podcastID,
@@ -488,7 +488,8 @@ final class DownloadManager: NSObject, ObservableObject {
       coverURL: coverURL,
       duration: duration,
       size: size
-    ).save()
+    )
+    logFailedSave(to: AppLogger.download) { try newRequest.save() }
 
     if let request = try? DownloadRequest.fetch(itemID: itemID), request.hasFailed {
       request.failureCount = 0
@@ -887,7 +888,7 @@ final class DownloadManager: NSObject, ObservableObject {
     let ext = audioTrack.sanitizedExt
     let fileSize = audioTrack.metadata?.size ?? apiEpisode.size ?? 0
 
-    try? LocalPodcast(from: podcast).save()
+    logFailedSave(to: AppLogger.download) { try LocalPodcast(from: podcast).save() }  // SIREN
     guard let localPodcast = try? LocalPodcast.fetch(podcastID: podcastID) else { return }
 
     let localEpisode = LocalEpisode(
@@ -913,7 +914,7 @@ final class DownloadManager: NSObject, ObservableObject {
         Chapter(id: $0.id, start: $0.start, end: $0.end, title: $0.title)
       }
     )
-    try? localEpisode.save()
+    logFailedSave(to: AppLogger.download) { try localEpisode.save() }  // SIREN
   }
 
   func cancelDownload(for bookID: String) {
@@ -984,9 +985,9 @@ final class DownloadManager: NSObject, ObservableObject {
         book.tracks.allSatisfy({ $0.relativePath == nil }),
         PlayerManager.shared.current?.id != itemID
       {
-        try? book.delete()
+        logFailedSave(to: AppLogger.download) { try book.delete() }  // SIREN
       } else {
-        try? book.save()
+        logFailedSave(to: AppLogger.download) { try book.save() }  // SIREN
       }
 
     case .episode:
@@ -999,7 +1000,7 @@ final class DownloadManager: NSObject, ObservableObject {
       )
 
       if PlayerManager.shared.current?.id != itemID {
-        try? episode.delete()
+        logFailedSave(to: AppLogger.download) { try episode.delete() }  // SIREN
       }
     }
   }
@@ -1023,7 +1024,7 @@ final class DownloadManager: NSObject, ObservableObject {
 
   private func deleteRequest(for itemID: String) {
     guard let request = try? DownloadRequest.fetch(itemID: itemID) else { return }
-    try? request.delete()
+    logFailedSave(to: AppLogger.download) { try request.delete() }  // SIREN
   }
 
   func handleBackgroundSessionEvents(identifier: String, completionHandler: @escaping () -> Void) {
@@ -1193,7 +1194,7 @@ extension DownloadManager {
         clearDownloadedPaths(of: book)
       } else {
         NarrationImporter.shared.removeNarration(from: book)
-        try? book.delete()
+        logFailedSave(to: AppLogger.download) { try book.delete() }  // SIREN
       }
     }
 
@@ -1222,7 +1223,7 @@ extension DownloadManager {
       if book.localCoverURL == nil {
         book.coverFile = nil
       }
-      try? book.save()
+      logFailedSave(to: AppLogger.download) { try book.save() }  // SIREN
     }
 
     AppLogger.download.info("Deleted ebook download for book: \(bookID)")
@@ -1246,9 +1247,9 @@ extension DownloadManager {
       if PlayerManager.shared.current?.id == episodeID {
         episode.track?.relativePath = nil
         episode.coverFile = nil
-        try? episode.save()
+        logFailedSave(to: AppLogger.download) { try episode.save() }  // SIREN
       } else {
-        try? episode.delete()
+        logFailedSave(to: AppLogger.download) { try episode.delete() }  // SIREN
       }
     }
 
@@ -1262,7 +1263,7 @@ extension DownloadManager {
     }
     book.ebookFile = nil
     book.coverFile = nil
-    try? book.save()
+    logFailedSave(to: AppLogger.download) { try book.save() }  // SIREN
   }
 
   func removeCompleted() {
@@ -1292,7 +1293,7 @@ extension DownloadManager {
     }
 
     for request in (try? DownloadRequest.fetchAll()) ?? [] {
-      try? request.delete()
+      logFailedSave(to: AppLogger.download) { try request.delete() }  // SIREN
     }
 
     do {
@@ -1312,7 +1313,7 @@ extension DownloadManager {
       }
       for episode in (try? LocalEpisode.fetchAll()) ?? [] {
         episode.track?.relativePath = nil
-        try? episode.save()
+        logFailedSave(to: AppLogger.download) { try episode.save() }  // SIREN
       }
 
       downloadStates = downloadStates.mapValues { _ in .notDownloaded }
@@ -1410,7 +1411,7 @@ extension DownloadManager {
       throw URLError(.badURL)
     }
 
-    try? LocalBook(from: book).save()
+    logFailedSave(to: AppLogger.download) { try LocalBook(from: book).save() }  // SIREN
 
     var files: [DownloadFile] = []
     var totalBytes: Int64 = 0

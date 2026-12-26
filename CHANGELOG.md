@@ -8,12 +8,14 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - Popular Audiobooks, in Search: the top 50 right now, overall or in 18 genres, from Apple Books' lists with Audible's ratings. With ReadMeABook connected, request one from the list; books you have open from it. For a book Audible sells under another title, Find searches for it, and the one you request takes its place on the list
 - Already Read: press and hold a book in Popular Audiobooks, Search › Request, Home's recommendations or a book's series list to mark one you read somewhere else. Its cover turns full color, it says Read instead of Request, it's no longer recommended, and Next in Series skips it. Each profile has its own marks, kept in iCloud. They don't change anything on Audiobookshelf
 - In Popular Audiobooks, the covers of books in your library are inked in as far as you've listened
+- Address in Use, on a server's Alternative URL screen, chooses which of its two addresses Siren uses
 - Without Siren Pro, Home shows the first three "Because you liked" picks from your own library
 
 ### Changed
 - Ink in as you listen draws covers much better: titles and authors are readable, artwork is drawn in cleaner pen lines with shading, and the large covers on Home, in the player and on a book's page are sharper
 - Covers show their color, over a faint gray picture, while their drawing is made
 - Search › Request has larger covers, with each book's rating and Request button on one line
+- If your server's main address is HTTPS and its alternative is HTTP, Siren no longer switches to the alternative by itself. To allow it, open the server under Connections › Alternative URL and turn on Switch Automatically
 - Connections, under your profile on Home, lists every server Siren uses with its status: Audiobookshelf, ReadMeABook and Athena. It replaces Servers and Book Requests in that menu
 
 ### Fixed
@@ -22,6 +24,10 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - Athena's suggestions show the book with the exact title, not another that starts the same way (*Dune Messiah* for *Dune*)
 - In Search › Request, a book you've already requested shows where the request stands again, in a row of normal height
 - A kids profile can no longer request books from Search. Requests were already off everywhere else in one
+- Reading progress and finished marks made offline are sent to the server when you're back online. The next refresh of Home used to delete them if the book had no progress on the server yet
+- Listening time no longer gets stuck on the device after you switch from one streamed book to another
+- When the device can't save, such as when its storage is full, Siren says your place wasn't saved on it and still sends it to the server. Opening a book then no longer crashes the app
+- Switching accounts under Connections, or opening an invite link, while a book is playing saves your place to your own account, not the one you switch to
 
 ## [1.0.2] - 2026-12-19
 

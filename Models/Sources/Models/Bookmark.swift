@@ -93,13 +93,13 @@ extension Bookmark {
       context.insert(self)
     }
 
-    try? context.save()
+    try context.save()  // SIREN
   }
 
   public func delete() throws {
     let context = ModelContextProvider.shared.context
     context.delete(self)
-    try? context.save()
+    try context.save()  // SIREN
   }
 
   /// Takes in the server's bookmarks. A local one with a change not sent yet keeps it, and one
@@ -120,6 +120,6 @@ extension Bookmark {
       }
     }
 
-    try? context.save()
+    try context.save()  // SIREN
   }
 }

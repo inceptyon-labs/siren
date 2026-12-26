@@ -419,7 +419,8 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       token: token,
       customHeaders: server.customHeaders,
       alternativeURL: server.alternativeURL,
-      isUsingAlternativeURL: server.isUsingAlternativeURL
+      isUsingAlternativeURL: server.isUsingAlternativeURL,
+      allowsHTTPFallback: server.allowsHTTPFallback  // SIREN
     )
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
@@ -956,13 +957,15 @@ extension WatchConnectivityManager: WCSessionDelegate {
       let existingUpdatedAt = (try? MediaProgress.fetch(bookID: bookID))?.lastUpdate ?? .distantPast
       if watchUpdatedAt > existingUpdatedAt {
         let safeDuration = max(duration, 1)
-        try? MediaProgress.updateProgress(
-          for: bookID,
-          currentTime: currentTime,
-          duration: safeDuration,
-          progress: min(1, max(0, currentTime / safeDuration)),
-          lastUpdate: watchUpdatedAt
-        )
+        logFailedSave(to: AppLogger.watchConnectivity) {  // SIREN
+          try MediaProgress.updateProgress(
+            for: bookID,
+            currentTime: currentTime,
+            duration: safeDuration,
+            progress: min(1, max(0, currentTime / safeDuration)),
+            lastUpdate: watchUpdatedAt
+          )
+        }
       }
 
       pendingLocalSessions[id] = dict
@@ -1069,13 +1072,15 @@ extension WatchConnectivityManager: WCSessionDelegate {
         let reportedAt = updatedAt ?? Date()
         let local = try? MediaProgress.fetch(bookID: bookID)
         if local.map({ reportedAt > $0.lastUpdate }) ?? true {
-          try? MediaProgress.updateProgress(
-            for: bookID,
-            currentTime: currentTime,
-            duration: safeDuration,
-            progress: min(1, max(0, currentTime / safeDuration)),
-            lastUpdate: reportedAt
-          )
+          logFailedSave(to: AppLogger.watchConnectivity) {  // SIREN
+            try MediaProgress.updateProgress(
+              for: bookID,
+              currentTime: currentTime,
+              duration: safeDuration,
+              progress: min(1, max(0, currentTime / safeDuration)),
+              lastUpdate: reportedAt
+            )
+          }
         }
 
         try await Audiobookshelf.shared.sessions.sync(

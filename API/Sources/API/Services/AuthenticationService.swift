@@ -236,6 +236,7 @@ public final class AuthenticationService: ObservableObject {
   public func updateAlternativeURL(_ serverID: String, url: URL?) {
     guard let server = servers[serverID] else { return }
     server.alternativeURL = url
+    if url == nil { server.allowsHTTPFallback = false }  // SIREN
     connections[serverID] = Connection(server)
     refreshRedactedHosts()
     if self.server?.id == serverID {
@@ -246,6 +247,13 @@ public final class AuthenticationService: ObservableObject {
   public func setUsingAlternativeURL(_ serverID: String, isUsing: Bool) {
     guard let server = servers[serverID] else { return }
     server.urlMode = isUsing ? .alternative : .primary
+    connections[serverID] = Connection(server)
+  }
+
+  public func setAllowsHTTPFallback(_ serverID: String, allows: Bool) {  // SIREN
+    guard let server = servers[serverID] else { return }
+    server.allowsHTTPFallback = allows
+    if !allows, server.urlMode == .fallback, server.isAlternativeLessSecure { server.urlMode = .primary }
     connections[serverID] = Connection(server)
   }
 
@@ -321,7 +329,8 @@ public final class AuthenticationService: ObservableObject {
         customHeaders: customHeaders,
         alias: existingServer.alias,
         alternativeURL: existingServer.alternativeURL,
-        isUsingAlternativeURL: existingServer.urlMode == .alternative
+        isUsingAlternativeURL: existingServer.urlMode == .alternative,
+        allowsHTTPFallback: existingServer.allowsHTTPFallback  // SIREN
       )
 
       var allConnections = connections
@@ -524,6 +533,7 @@ public final class AuthenticationService: ObservableObject {
         customHeaders: customHeaders
       )
       updateAlias(connectionID, alias: alias)
+      await audiobookshelf.willSwitch(to: connectionID)  // SIREN
       try switchToServer(connectionID)
       return connectionID
 
@@ -538,6 +548,7 @@ public final class AuthenticationService: ObservableObject {
 
       _ = try await refreshToken(for: server)
 
+      await audiobookshelf.willSwitch(to: connection.id)  // SIREN
       restoreConnection(Connection(server))
       return connection.id
 

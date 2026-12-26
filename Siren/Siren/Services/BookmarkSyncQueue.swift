@@ -77,7 +77,7 @@ final class BookmarkSyncQueue {
       bookmark.createdAt = Date(
         timeIntervalSince1970: TimeInterval(createdBookmark.createdAt / 1000)
       )
-      try bookmark.save()
+      logFailedSave(to: AppLogger.player) { try bookmark.save() }  // SIREN
 
       AppLogger.player.info("Successfully synced bookmark: \(title)")
     } catch {
@@ -134,7 +134,7 @@ final class BookmarkSyncQueue {
         _ = try await Audiobookshelf.shared.bookmarks.update(bookmark: apiBookmark)
 
         bookmark.status = .synced
-        try bookmark.save()
+        logFailedSave(to: AppLogger.player) { try bookmark.save() }  // SIREN
 
         AppLogger.player.info("Successfully updated bookmark: \(newTitle)")
       } catch {

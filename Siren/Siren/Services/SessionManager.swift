@@ -218,7 +218,7 @@ extension SessionManager {
     )
     playbackSession.tracks =
       audiobookshelfSession.audioTracks?.map(Track.init) ?? updatedItem.orderedTracks
-    try playbackSession.save()
+    logFailedSave(to: AppLogger.session) { try playbackSession.save() }  // SIREN
     current = playbackSession
 
     UserDefaults.standard.set(0, forKey: retryCountKey)
@@ -260,7 +260,7 @@ extension SessionManager {
       displayAuthor: item.details
     )
     session.tracks = item.orderedTracks
-    try? session.save()
+    logFailedSave(to: AppLogger.session) { try session.save() }  // SIREN
     current = session
     AppLogger.session.info("Started local session: \(session.id)")
   }
@@ -277,7 +277,7 @@ extension SessionManager {
     }
     let isCurrent = session === current
 
-    try session.save()
+    logFailedSave(to: AppLogger.session) { try session.save() }  // SIREN
 
     if session.isRemote {
       if session.pendingListeningTime > 0 {
@@ -351,7 +351,7 @@ extension SessionManager {
           "Successfully closed and synced local session: \(session.id)"
         )
       } catch {
-        try session.save()
+        logFailedSave(to: AppLogger.session) { try session.save() }  // SIREN
         AppLogger.session.error(
           "Failed to sync local session: \(error). Session will be synced on next app startup."
         )
@@ -372,7 +372,7 @@ extension SessionManager {
 
     session.currentTime = currentTime
     session.updatedAt = min(now, endOfSessionDay)
-    try session.save()
+    logFailedSave(to: AppLogger.session) { try session.save() }  // SIREN
 
     guard session.pendingListeningTime >= 20, now.timeIntervalSince(lastSyncAt) >= 10 else {
       return
@@ -396,7 +396,7 @@ extension SessionManager {
     )
     session.timeListening += timeListening
     session.pendingListeningTime -= timeListening
-    try session.save()
+    logFailedSave(to: AppLogger.session) { try session.save() }  // SIREN
   }
 
   /// Sends every session still holding listening time for the active sign-in, now. For logout,
@@ -426,7 +426,7 @@ extension SessionManager {
     try await audiobookshelf.sessions.syncLocalSession(SessionSync(session))
     session.timeListening += session.pendingListeningTime
     session.pendingListeningTime = 0
-    try session.save()
+    logFailedSave(to: AppLogger.session) { try session.save() }  // SIREN
   }
 
   private func syncRemoteSession(_ session: PlaybackSession) async throws {
@@ -460,7 +460,7 @@ extension SessionManager {
         displayAuthor: session.displayAuthor
       )
       newSession.tracks = session.tracks
-      try? newSession.save()
+      logFailedSave(to: AppLogger.session) { try newSession.save() }  // SIREN
       current = newSession
       AppLogger.session.info("Day changed, started new local session: \(newSession.id)")
     }

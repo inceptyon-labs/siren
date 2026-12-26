@@ -164,13 +164,13 @@ extension LocalBook {
     let context = ModelContextProvider.shared.context
 
     guard modelContext == nil else {
-      try? context.save()
+      try context.save()  // SIREN
       return
     }
 
     guard let existingItem = try LocalBook.fetch(bookID: bookID) else {
       context.insert(self)
-      try? context.save()
+      try context.save()  // SIREN
       return
     }
 
@@ -221,13 +221,13 @@ extension LocalBook {
       context.delete(self)
     }
 
-    try? context.save()
+    try context.save()  // SIREN
   }
 
   public func delete() throws {
     let context = ModelContextProvider.shared.context
     context.delete(self)
-    try? context.save()
+    try context.save()  // SIREN
   }
 
   public static func updateDisplayOrders(_ bookIDsInOrder: [String]) throws {
@@ -237,7 +237,7 @@ extension LocalBook {
         book.displayOrder = index
       }
     }
-    try? context.save()
+    try context.save()  // SIREN
   }
 
   public var orderedChapters: [Chapter] {

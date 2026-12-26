@@ -664,7 +664,7 @@ final class EbookReaderViewModel: EbookReaderView.Model {
     guard let bookID else { return }
 
     do {
-      try MediaProgress.markAsFinished(for: bookID)
+      logFailedSave(to: AppLogger.viewModel) { try MediaProgress.markAsFinished(for: bookID) }  // SIREN
       try await audiobookshelf.progress.markAsFinished(bookID: bookID)
     } catch {
       AppLogger.viewModel.error("Failed to mark ebook as finished: \(error)")
@@ -789,11 +789,9 @@ final class EbookReaderViewModel: EbookReaderView.Model {
 
     let ebookLocation = try? location?.jsonString()
 
-    try? MediaProgress.updateEbookProgress(
-      for: bookID,
-      ebookProgress: progress,
-      ebookLocation: ebookLocation
-    )
+    logFailedSave(to: AppLogger.viewModel) {  // SIREN
+      try MediaProgress.updateEbookProgress(for: bookID, ebookProgress: progress, ebookLocation: ebookLocation)
+    }
 
     let now = Date()
     if let lastUpdate = lastProgressUpdate,

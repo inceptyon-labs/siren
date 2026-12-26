@@ -156,7 +156,8 @@ final class NarrationImporter {
     book.tracks = tracks
     book.chapters = chapters
     book.duration = offset
-    try book.save()
+    // SIREN: not thrown, because a failed import deletes the audio `book` now points to
+    logFailedSave(to: AppLogger.download) { try book.save() }
 
     AppLogger.download.info("Imported narration for \(bookID): \(tracks.count) tracks, \(chapters.count) chapters")
     return true

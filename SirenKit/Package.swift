@@ -33,5 +33,6 @@ let package = Package(
       name: "SirenInk",
       swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]
     ),
+    .testTarget(name: "SirenKitTests", dependencies: ["SirenKit"]),
   ]
 )

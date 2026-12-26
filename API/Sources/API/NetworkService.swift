@@ -198,6 +198,8 @@ final class NetworkService: @unchecked Sendable {
       }
 
       let nextMode: Server.URLMode = previousMode == .primary ? .fallback : .primary
+      // SIREN: the sign-in goes from HTTPS to HTTP only if the person allowed it
+      if nextMode == .fallback, await server.isAlternativeLessSecure, await !server.allowsHTTPFallback { throw error }
       await MainActor.run { server.urlMode = nextMode }
 
       AppLogger.network.info(

@@ -21,6 +21,8 @@ public final class MediaProgress {
 
   public var remaining: TimeInterval { max(0, duration - currentTime) }
 
+  private var hasProgress: Bool { isFinished || progress > 0 || (ebookProgress ?? 0) > 0 }  // SIREN
+
   public init(
     bookID: String,
     id: String? = nil,
@@ -197,20 +199,21 @@ extension MediaProgress {
       context.insert(self)
     }
 
-    try? context.save()
-
+    // SIREN: before the save, so the screen shows the current position even if it fails
     if progress > 0 {
       MediaProgress.cache[bookID] = progress
     } else if let progress = ebookProgress {
       MediaProgress.cache[bookID] = progress
     }
+
+    try context.save()  // SIREN
   }
 
   public func delete() throws {
     let context = ModelContextProvider.shared.context
     context.delete(self)
-    try? context.save()
     MediaProgress.cache.removeValue(forKey: self.bookID)
+    try context.save()  // SIREN: after the cache, which changes even if this fails
   }
 
   public static func getOrCreate(
@@ -242,6 +245,7 @@ extension MediaProgress {
     progress: Double,
     lastUpdate: Date = Date()
   ) throws {
+    defer { cache[bookID] = progress }  // SIREN: even if the save fails
     if let existingProgress = try MediaProgress.fetch(bookID: bookID) {
       existingProgress.currentTime = currentTime
       existingProgress.duration = duration
@@ -262,7 +266,6 @@ extension MediaProgress {
       )
       try newProgress.save()
     }
-    cache[bookID] = progress
   }
 
   public static func updateEbookProgress(
@@ -314,8 +317,10 @@ extension MediaProgress {
     cache[bookID] = 1.0
   }
 
+  /// Returns the rows holding progress that never reached the server, for the caller to send.
   @MainActor
-  public static func syncFromAPI(userData: User, currentPlayingBookID: String? = nil) throws {
+  @discardableResult  // SIREN
+  public static func syncFromAPI(userData: User, currentPlayingBookID: String? = nil) throws -> [MediaProgress] {
     let context = ModelContextProvider.shared.context
 
     let allLocalProgress = try MediaProgress.fetchAll()
@@ -349,6 +354,7 @@ extension MediaProgress {
       }
     }
 
+    var unsent: [MediaProgress] = []  // SIREN
     for localProgress in allLocalProgress {
       if !remoteBookIDs.contains(localProgress.bookID) {
         if let currentPlayingBookID, localProgress.bookID == currentPlayingBookID {
@@ -359,11 +365,18 @@ extension MediaProgress {
           continue
         }
 
+        // SIREN: only the server gives a row its id, so this one was made here and never got there
+        if localProgress.id == nil, localProgress.hasProgress {
+          unsent.append(localProgress)
+          continue
+        }
+
         context.delete(localProgress)
         cache.removeValue(forKey: localProgress.bookID)
       }
     }
 
-    try? context.save()
+    try context.save()  // SIREN
+    return unsent
   }
 }

@@ -79,13 +79,13 @@ extension DownloadRequest {
       context.insert(self)
     }
 
-    try? context.save()
+    try context.save()  // SIREN
   }
 
   public func delete() throws {
     let context = ModelContextProvider.shared.context
     context.delete(self)
-    try? context.save()
+    try context.save()  // SIREN
   }
 }
 

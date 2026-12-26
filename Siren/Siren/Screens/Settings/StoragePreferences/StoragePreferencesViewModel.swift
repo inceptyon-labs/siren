@@ -55,7 +55,7 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
           }
         }
 
-        try? context.save()
+        logFailedSave(to: AppLogger.general) { try context.save() }  // SIREN
       }
 
       try? await Task.sleep(for: .seconds(0.5))
@@ -87,7 +87,7 @@ final class StoragePreferencesViewModel: StoragePreferencesView.Model {
         let predicate = #Predicate<LocalBook> { $0.bookID == bookID }
         if let book = try? context.fetch(FetchDescriptor<LocalBook>(predicate: predicate)).first {
           context.delete(book)
-          try? context.save()
+          logFailedSave(to: AppLogger.general) { try context.save() }  // SIREN
         }
       }
     }

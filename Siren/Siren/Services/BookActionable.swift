@@ -12,7 +12,8 @@ public protocol BookActionable {
 @MainActor
 extension BookActionable {
   public func markAsFinished() async throws {
-    try MediaProgress.markAsFinished(for: bookID)
+    // SIREN: the server still gets the mark if the save fails
+    logFailedSave(to: AppLogger.general) { try MediaProgress.markAsFinished(for: bookID) }
 
     try await Audiobookshelf.shared.progress.markAsFinished(bookID: bookID)
 

@@ -43,12 +43,15 @@ final class SessionsContentModel: SessionsContent.Model {
           duration: duration
         )
 
-        try MediaProgress.updateProgress(
-          for: bookID,
-          currentTime: session.currentTime,
-          duration: duration,
-          progress: progress
-        )
+        // SIREN: the player still moves there if the save fails
+        logFailedSave(to: AppLogger.viewModel) {
+          try MediaProgress.updateProgress(
+            for: bookID,
+            currentTime: session.currentTime,
+            duration: duration,
+            progress: progress
+          )
+        }
 
         if let player = PlayerManager.shared.current as? BookPlayerModel, player.id == bookID {
           player.seekToTime(session.currentTime)

@@ -26,6 +26,12 @@ let package = Package(
         .product(name: "NukeUI", package: "Nuke"),
         .product(name: "Pulse", package: "Pulse"),
       ],
-    )
+    ),
+    // SIREN: the services aren't Sendable, and the app that calls them builds in Swift 5 mode too
+    .testTarget(
+      name: "APITests",
+      dependencies: ["API", .product(name: "Logging", package: "swift-log")],
+      swiftSettings: [.swiftLanguageMode(.v5)]
+    ),
   ]
 )

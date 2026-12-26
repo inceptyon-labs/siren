@@ -1,3 +1,4 @@
+import API  // SIREN
 import Combine
 import SwiftUI
 
@@ -34,6 +35,11 @@ struct AlternativeURLView: View {
       }
       .listRowBackground(theme.colors.background.card)
 
+      if let server = model.savedServer, !model.hasUnsavedChanges {  // SIREN
+        SirenAddressChoice(server: server)
+          .listRowBackground(theme.colors.background.card)
+      }
+
       if model.hasUnsavedChanges {
         Section {
           Button(action: model.onSaveURL) {
@@ -64,6 +70,7 @@ extension AlternativeURLView {
     var savedURL: String
     var isValidating: Bool
     var error: String?
+    var savedServer: Server?  // SIREN
 
     var hasUnsavedChanges: Bool {
       url.trimmingCharacters(in: .whitespacesAndNewlines) != savedURL

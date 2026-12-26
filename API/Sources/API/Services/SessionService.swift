@@ -158,6 +158,8 @@ public final class SessionService {
 
     do {
       _ = try await networkService.send(request)
+    } catch let error as NetworkError {
+      throw error  // SIREN: callers need the status code; a 404 means the server closed the session
     } catch {
       throw Audiobookshelf.AudiobookshelfError.networkError(
         "Failed to sync session: \(error.localizedDescription)"

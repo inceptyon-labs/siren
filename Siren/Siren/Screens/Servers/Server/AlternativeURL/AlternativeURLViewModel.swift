@@ -8,6 +8,7 @@ final class AlternativeURLViewModel: AlternativeURLView.Model {
   init(server: Server) {
     self.server = server
     super.init(url: server.alternativeURL?.absoluteString ?? "")
+    savedServer = server  // SIREN
   }
 
   override func onSaveURL() {
