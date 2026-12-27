@@ -4,6 +4,8 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-27
+
 ### Added
 - Popular Audiobooks, in Search: the top 50 right now, overall or in 18 genres, from Apple Books' lists with Audible's ratings. With ReadMeABook connected, request one from the list; books you have open from it. For a book Audible sells under another title, Find searches for it, and the one you request takes its place on the list
 - Already Read: press and hold a book in Popular Audiobooks, Search › Request, Home's recommendations or a book's series list to mark one you read somewhere else. Its cover turns full color, it says Read instead of Request, it's no longer recommended, and Next in Series skips it. Each profile has its own marks, kept in iCloud. They don't change anything on Audiobookshelf
