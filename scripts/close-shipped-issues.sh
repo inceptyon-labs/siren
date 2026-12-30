@@ -26,7 +26,8 @@ SINCE="${3:-$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude "v$VERS
 say() { echo "issues: $*"; }
 if [ -z "$SINCE" ]; then say "no earlier v* tag to start from; pass a since-ref. Nothing posted."; exit 0; fi
 command -v gh >/dev/null 2>&1 || { say "gh not installed; nothing posted."; exit 0; }
-REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null) || { say "not a GitHub repo, or gh isn't signed in; nothing posted."; exit 0; }
+# Named from origin: on its own, gh picks the "upstream" remote, which is someone else's project.
+REPO=$(gh repo view "$(git remote get-url origin)" --json nameWithOwner --jq .nameWithOwner 2>/dev/null) || { say "not a GitHub repo, or gh isn't signed in; nothing posted."; exit 0; }
 
 NUMBERS=$(git log --format=%B "$SINCE..HEAD" \
   | grep -oiE '\b(fix(e[sd])?|close[sd]?|resolve[sd]?|refs?)[: ]+#[0-9]+' \
@@ -57,7 +58,7 @@ for n in $NUMBERS; do
     continue
   fi
   if [ "${DRY_RUN:-0}" = "1" ]; then
-    say "#$n ($state): would comment$([ "$state" = "open" ] && echo " and close")."
+    say "$REPO#$n ($state): would comment$([ "$state" = "open" ] && echo " and close")."
     continue
   fi
   gh issue comment "$n" -R "$REPO" --body "$BODY" >/dev/null 2>"$ERR" || { undone "comment failed."; continue; }
