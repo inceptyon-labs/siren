@@ -11,6 +11,7 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - The Trim Silence menu shows how much time it has saved, and says when it trims less because Voice Boost or the Equalizer is on. Those lines were missing
 - While a book plays or downloads, the player's ⋯ menu no longer ignores some taps
 - Trim Silence cuts each pause at the right moment instead of up to 0.05 s late, so pauses come out shorter and more even. At faster speeds, Strong no longer skips some pauses at random
+- A PDF no longer loses your place on the server when you reopen it or turn your iPhone or iPad
 
 ## [1.0.5] - 2026-12-29
 

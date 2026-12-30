@@ -27,6 +27,7 @@ final class EbookReaderViewModel: EbookReaderView.Model {
   var navigator: (any Navigator)?
   var lastProgressUpdate: Date?
   var hasUnsyncedProgress = false
+  private var progressSync: Task<Void, Never>?
   let audiobookshelf = Audiobookshelf.shared
   var publicationIndex = PublicationIndex()
   var positions: [Locator] { publicationIndex.positions }
@@ -267,7 +268,12 @@ extension EbookReaderViewModel: EPUBNavigatorDelegate, PDFNavigatorDelegate {
   func navigator(_ navigator: Navigator, locationDidChange locator: Locator) {
     updateProgress()
     updateCurrentChapterIndex()
-    syncProgressToServer(progress)
+    // A PDF reports page 1 and then the page it was on, each time its view is made. Only the last counts.
+    progressSync?.cancel()
+    progressSync = Task {
+      guard !Task.isCancelled else { return }
+      syncProgressToServer(progress)
+    }
     if let vc = navigator as? UIViewController {
       autoScroller.updateCurrentScrollView(in: vc.view)
     }
