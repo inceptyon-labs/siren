@@ -29,7 +29,7 @@ final class SirenTrimSilence {
   static var isStrong: Bool { UserDefaults.standard.bool(forKey: SirenSettings.trimSilenceStrong) }
 
   /// Silence kept at the start of a pause and before the next word (in the book's time), and the
-  /// least a jump must save (in real time).
+  /// least a jump must save (in real time, at 1× or slower).
   private struct Level {
     var keepStart: Double
     var keepEnd: Double
@@ -90,7 +90,10 @@ final class SirenTrimSilence {
     let target = pause.upperBound - level.keepEnd
     let jump = target - time
     let saving = jump / rate - restart
-    guard saving >= level.leastSaving else { return }
+    // A pause goes by sooner at a faster speed, so a jump may save less there. Not with an audio tap:
+    // its restart is too long for a small saving.
+    let leastSaving = item.audioMix == nil ? level.leastSaving / max(rate, 1) : level.leastSaving
+    guard saving >= leastSaving else { return }
 
     isJumping = true
     item.seek(to: CMTime(seconds: target, preferredTimescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero) {

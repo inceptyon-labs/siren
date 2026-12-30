@@ -4,6 +4,9 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 
 ## [Unreleased]
 
+### Fixed
+- Trim Silence shortens more pauses when you listen faster than 1×. Normal could leave every pause alone at 1.8×
+
 ## [1.0.4] - 2026-12-27
 
 ### Added
