@@ -9,17 +9,12 @@ struct SirenLivePlayer: View {
 
   @ObservedObject private var preferences = UserPreferences.shared
   @AppStorage(SirenSettings.playerArt) private var playerArt: PlayerArt = .cover
-  @AppStorage(SirenSettings.voiceBoost) private var voiceBoost = false
-  @AppStorage(SirenSettings.trimSilence) private var trimSilence = false
-  @AppStorage(SirenSettings.trimSilenceStrong) private var trimStrong = false
-  @AppStorage(SirenSettings.trimSilenceSaved) private var trimSaved = 0.0
   @AppStorage(SirenSettings.recaps) private var recapsOn = true
   @State private var recaps = SirenRecaps.shared
   @State private var art: PlayerArt = .cover
   @State private var showingSend = false
   /// The book's files and chapters, when it's downloaded and the voice print is chosen.
   @State private var voiceSource: SirenVoicePrint.Source?
-  @ObservedObject private var authentication = Audiobookshelf.shared.authentication
 
   var body: some View {
     SirenPlayerView(
@@ -32,7 +27,13 @@ struct SirenLivePlayer: View {
       recap: recap,
       art: $art
     ) {
-      moreMenu
+      SirenPlayerMenu(
+        model: model,
+        download: model.downloadState.progress == nil ? model.downloadState : .downloading(progress: 0),
+        showingSend: $showingSend,
+        onGoToBook: onGoToBook
+      )
+      .equatable()
     }
     .task(id: VoiceKey(bookID: model.id, art: playerArt, download: model.downloadState)) { await loadVoicePrint() }
     .onAppear {
@@ -119,73 +120,6 @@ struct SirenLivePlayer: View {
 
   private var playback: SirenPlayback {
     SirenPlayback(player: model, preferences: preferences)
-  }
-
-  private enum TrimLevel { case off, normal, strong }
-
-  private var trimLevel: Binding<TrimLevel> {
-    Binding {
-      trimSilence ? (trimStrong ? .strong : .normal) : .off
-    } set: {
-      trimSilence = $0 != .off
-      if $0 != .off { trimStrong = $0 == .strong }
-    }
-  }
-
-  /// Trim silence only works on downloaded books; once it has saved a minute, it says how much.
-  /// While voice boost or the equalizer is on, it says it trims less: their audio tap takes almost
-  /// a second to restart after each jump, so pauses stay about 1.1 s long.
-  private var trimLabel: String {
-    if trimSilence, voiceBoost { return String(localized: "Trims less with Voice Boost on") }
-    if trimSilence, model.equalizer.isEnabled { return String(localized: "Trims less with Equalizer on") }
-    guard trimSaved >= 60 else { return String(localized: "Downloaded books") }
-    let saved = Duration.seconds(trimSaved).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
-    return String(localized: "Saved \(saved)")
-  }
-
-  @ViewBuilder private var moreMenu: some View {
-    if model.podcastID == nil {
-      Button("Go to Book", systemImage: "book") { onGoToBook(model.id) }
-    }
-    if model.podcastID == nil, authentication.isSirenAdmin {
-      Button("Send…", systemImage: "paperplane") { showingSend = true }
-    }
-    if !ProcessInfo.processInfo.isMacCatalystApp {
-      Button("Car Mode", systemImage: "car") { SirenCarMode.shared.open() }
-    }
-    Button("Queue", systemImage: "list.number") { model.isQueuePresented = true }
-    if model.history != nil {
-      Button("History", systemImage: "clock.arrow.circlepath", action: model.onHistoryTapped)
-    }
-    Button("Volume", systemImage: "speaker.wave.2") { model.volume.isPresented = true }
-    Button("Equalizer", systemImage: "slider.vertical.3") { model.equalizer.isPresented = true }
-    Toggle("Voice Boost", systemImage: "person.wave.2", isOn: $voiceBoost)
-    Menu {
-      Picker("Trim Silence", selection: trimLevel) {
-        Text("Off").tag(TrimLevel.off)
-        Text("Normal").tag(TrimLevel.normal)
-        Text("Strong").tag(TrimLevel.strong)
-      }
-      .pickerStyle(.inline)
-    } label: {
-      Label {
-        Text("Trim Silence")
-        Text(trimLabel)
-      } icon: {
-        Image(systemName: "waveform.badge.minus")
-      }
-    }
-    if SirenRecaps.isSupported {
-      Toggle(isOn: $recapsOn) {
-        Label {
-          Text("Recaps")
-          Text("When you come back to a book")
-        } icon: {
-          Image(systemName: "text.quote")
-        }
-      }
-    }
-    Button("Player Settings", systemImage: "gearshape") { model.isSettingsPresented = true }
   }
 }
 
