@@ -90,7 +90,9 @@ extension EbookReaderViewModel {
     }
 
     let ebookProgress = mediaProgress?.ebookProgress.flatMap { $0 > 0 ? $0 : nil }
-    let progress = ebookProgress ?? MediaProgress.progress(for: bookID)
+    // Not read yet: start where the audiobook is, or at the beginning once it's finished.
+    let audioProgress = mediaProgress?.isFinished == true ? 0 : MediaProgress.progress(for: bookID)
+    let progress = ebookProgress ?? audioProgress
     let location = await publication.locate(progression: progress)
     AppLogger.viewModel.info("Restored from ebookProgress: \(progress)")
     return location

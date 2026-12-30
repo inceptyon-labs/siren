@@ -12,6 +12,7 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 - While a book plays or downloads, the player's ⋯ menu no longer ignores some taps
 - Trim Silence cuts each pause at the right moment instead of up to 0.05 s late, so pauses come out shorter and more even. At faster speeds, Strong no longer skips some pauses at random
 - A PDF no longer loses your place on the server when you reopen it or turn your iPhone or iPad
+- The ebook of an audiobook you've finished opens at the beginning, not the end, if you haven't started reading it
 
 ## [1.0.5] - 2026-12-29
 
