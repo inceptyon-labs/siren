@@ -2,7 +2,7 @@
 
 # Siren
 
-An Audiobookshelf client for iPhone, iPad and Apple Watch, for a household that shares one server. It plays, downloads and syncs books from your own Audiobookshelf server. It also requests books you don't have and shows when they arrive, sends a book to someone in your house, and suggests what to listen to next.
+An Audiobookshelf client for iPhone, iPad and Apple Watch, for a household that shares one server. It plays, downloads and syncs books from your own Audiobookshelf server, and has a reader for the ebooks on it (EPUB, PDF and CBZ comics). It also requests books you don't have and shows when they arrive, sends a book to someone in your house, and suggests what to listen to next.
 
 Siren is on the App Store as [Siren Audiobooks](https://apps.apple.com/us/app/siren-audiobooks/id6838914918). Support and the privacy policy are at [inceptyon.io/siren](https://inceptyon.io/siren/support).
 

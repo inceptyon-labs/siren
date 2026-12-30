@@ -10,9 +10,10 @@
 //     The build also goes to the external group "External" and into Beta App Review, which uses the Test Information
 //     and review details already set in TestFlight.
 //   asc.mjs release <version> <build> <whats-new.txt>
-//     Finds or creates the version, attaches the build, sets What's New, and submits it for review,
-//     released automatically on approval. The first version only gets its build: it goes in from the version page,
-//     with the in-app purchases added there, and the command exits 3.
+//     Finds or creates the version, attaches the build, sets What's New (on iOS, also the description and keywords
+//     from docs/app-store/, when they're there), and submits it for review, released automatically on approval.
+//     The first version only gets its build: it goes in from the version page, with the in-app purchases added there,
+//     and the command exits 3.
 import fs from "node:fs";
 import os from "node:os";
 import crypto from "node:crypto";
@@ -62,6 +63,13 @@ async function api(method, route, data) {
 const findApp = async () => (await api("GET", `v1/apps?filter[bundleId]=${BUNDLE_ID}`)).data[0];
 const missing = `no App Store Connect app for ${BUNDLE_ID}. Create it first: Apps > + > New App, platform iOS, bundle ID ${BUNDLE_ID}.`;
 const notes = (file) => fs.readFileSync(file, "utf8").trim().slice(0, 4000);
+
+// The iOS listing text kept in docs/app-store/ (gitignored). It can only change along with a new version.
+function listing() {
+  const files = { description: "description.txt", keywords: "keywords.txt" };
+  const found = Object.entries(files).map(([field, file]) => [field, path.join(root, "docs/app-store", file)]).filter(([, file]) => fs.existsSync(file));
+  return Object.fromEntries(found.map(([field, file]) => [field, fs.readFileSync(file, "utf8").trim()]));
+}
 
 // Testers aren't emailed about new builds: each one is set not to notify as soon as it appears,
 // before processing makes it available.
@@ -151,7 +159,8 @@ async function release(version, build, file) {
       continue;
     }
     const loc = (await api("GET", `v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data.find((l) => l.attributes.locale === "en-US");
-    await api("PATCH", `v1/appStoreVersionLocalizations/${loc.id}`, { type: "appStoreVersionLocalizations", id: loc.id, attributes: { whatsNew } });
+    await api("PATCH", `v1/appStoreVersionLocalizations/${loc.id}`, { type: "appStoreVersionLocalizations", id: loc.id,
+      attributes: { whatsNew, ...(platform === "IOS" ? listing() : {}) } });
     await api("PATCH", `v1/appStoreVersions/${v.id}`, { type: "appStoreVersions", id: v.id, attributes: { releaseType: "AFTER_APPROVAL" } });
 
     const open = (await api("GET", `v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=${platform}&filter[state]=READY_FOR_REVIEW`)).data[0];
