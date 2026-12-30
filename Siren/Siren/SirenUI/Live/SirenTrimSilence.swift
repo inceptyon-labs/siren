@@ -5,8 +5,8 @@ import Combine
 /// pauses `SirenAudioScan` finds ahead of where you're listening. A jump restarts the sound after
 /// about 0.16 s (0.9 s while the equalizer or voice boost is on, which run on an audio tap). That
 /// wait is silent and counts toward the silence kept at the start of the pause, so the jump comes
-/// sooner. Only pauses long enough to come out ahead are trimmed. Normal leaves a pause about 0.6 s
-/// long and Strong about 0.35 s, with less room before the next word; with the equalizer or voice
+/// sooner. Only pauses long enough to come out ahead are trimmed. Normal leaves a pause about 0.5 s
+/// long and Strong about 0.3 s, with less room before the next word; with the equalizer or voice
 /// boost on, about 1.2 s and 1.1 s. Streamed books play as they are: the player
 /// can't see far enough ahead in them to cut a pause without clipping the next word.
 @MainActor
@@ -42,9 +42,13 @@ final class SirenTrimSilence {
   private static let restartWithTap = 0.9
   /// Silence always kept at the start of a pause, so the last word isn't cut short.
   private static let leastKeepStart = 0.05
+  /// How often to look for a pause coming up, in real seconds.
+  private static let interval = 0.05
 
   private weak var player: AVQueuePlayer?
   private var timer: Timer?
+  /// Goes off when the next jump is due, if that's before the next look.
+  private var jumpTimer: Timer?
   private var isJumping = false
   private var heldUntil = Date.distantPast
   private var unsaved = 0.0
@@ -56,8 +60,9 @@ final class SirenTrimSilence {
   func setEnabled(_ on: Bool) {
     timer?.invalidate()
     timer = nil
+    jumpTimer?.invalidate()
     guard on else { return save() }
-    let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] timer in
+    let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] timer in
       MainActor.assumeIsolated {
         guard let self else { return timer.invalidate() }
         self.step()
@@ -73,6 +78,7 @@ final class SirenTrimSilence {
   }
 
   private func step() {
+    jumpTimer?.invalidate()
     guard let player, player.timeControlStatus == .playing else { return save() }
     guard !isJumping, Date() >= heldUntil, let item = player.currentItem,
       let file = (item.asset as? AVURLAsset)?.url, file.isFileURL
@@ -85,8 +91,12 @@ final class SirenTrimSilence {
     // The jump is in the book's seconds; the restart is real time.
     let rate = Double(max(player.defaultRate, 0.1))
     let keepStart = max(level.keepStart - restart * rate, Self.leastKeepStart)
-    guard let pause = SirenAudioScan.shared.pause(in: file, at: time), time >= pause.lowerBound + keepStart
-    else { return }
+    guard let pause = SirenAudioScan.shared.pause(in: file, endingAfter: time) else { return }
+    let wait = (pause.lowerBound + keepStart - time) / rate
+    guard wait <= 0 else {
+      if wait < Self.interval { step(after: wait) }
+      return
+    }
     let target = pause.upperBound - level.keepEnd
     let jump = target - time
     let saving = jump / rate - restart
@@ -106,6 +116,15 @@ final class SirenTrimSilence {
         if unsaved >= 5 { save() }
       }
     }
+  }
+
+  /// Steps again when a jump is due. Everything is checked again then, in case you paused or moved.
+  private func step(after wait: Double) {
+    let timer = Timer(timeInterval: max(wait, 0.002), repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated { self?.step() }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    jumpTimer = timer
   }
 
   private func save() {

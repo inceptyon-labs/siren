@@ -35,8 +35,8 @@ final class SirenAudioScan {
     directoryHint: .isDirectory
   )
 
-  /// The pause around `time` in the file, if that part has been read.
-  func pause(in file: URL, at time: Double) -> Range<Double>? {
+  /// The pause around `time` in the file, or else the next one, as far as it has been read.
+  func pause(in file: URL, endingAfter time: Double) -> Range<Double>? {
     guard let key = Self.key(file), let scan = scan(key) else { return nil }
     let pauses = scan.pauses
     var low = 0
@@ -45,7 +45,7 @@ final class SirenAudioScan {
       let mid = (low + high) / 2
       if pauses[mid].upperBound <= time { low = mid + 1 } else { high = mid }
     }
-    return low < pauses.count && pauses[low].contains(time) ? pauses[low] : nil
+    return low < pauses.count ? pauses[low] : nil
   }
 
   /// The file's loudness every `bin` seconds so far (nil where not read yet).
