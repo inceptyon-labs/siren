@@ -4,6 +4,8 @@ All notable changes to Siren are recorded here. Siren forked from upstream commi
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-30
+
 ### Changed
 - When you're streaming a book, the Trim Silence menu says it only works on downloaded books and has a Download button. Trimming starts when the download finishes, without restarting the book
 
