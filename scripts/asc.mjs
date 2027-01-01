@@ -14,6 +14,8 @@
 //     from docs/app-store/, when they're there), and submits it for review, released automatically on approval.
 //     The first version only gets its build: it goes in from the version page, with the in-app purchases added there,
 //     and the command exits 3.
+//     While another version is still in review or waiting to be released, App Store Connect won't take a new one, so
+//     this stops (exit 4) with the command to run once that version is out.
 import fs from "node:fs";
 import os from "node:os";
 import crypto from "node:crypto";
@@ -140,6 +142,9 @@ async function testflight(build, file) {
   }
 }
 
+// Versions past review and release; any other version holds up a new one.
+const OUT = ["READY_FOR_SALE", "READY_FOR_DISTRIBUTION", "REPLACED_WITH_NEW_VERSION", "REMOVED_FROM_SALE", "DEVELOPER_REMOVED_FROM_SALE"];
+
 async function release(version, build, file) {
   const app = (await findApp()) ?? fail(missing);
   const whatsNew = notes(file);
@@ -148,6 +153,14 @@ async function release(version, build, file) {
     const b = await processed(app, build, platform);
     const versions = (await api("GET", `v1/apps/${app.id}/appStoreVersions?filter[platform]=${platform}&limit=50`)).data;
     let v = versions.find((x) => x.attributes.versionString === version);
+    const pending = !v && versions.find((x) => !OUT.includes(x.attributes.appStoreState));
+    if (pending) {
+      const state = pending.attributes.appStoreState.toLowerCase().replaceAll("_", " ");
+      console.log(`asc: ${platform} ${pending.attributes.versionString} is ${state}, and App Store Connect takes one version at a time.`);
+      console.log(`asc: build ${build} is uploaded and on TestFlight. Once ${pending.attributes.versionString} is out, submit ${version} with:`);
+      console.log(`asc:   ASC_PLATFORMS=${platform} node scripts/asc.mjs release ${version} ${build} ${file}`);
+      process.exit(4);
+    }
     v ??= (await api("POST", "v1/appStoreVersions", { type: "appStoreVersions", attributes: { platform, versionString: version, releaseType: "AFTER_APPROVAL" },
       relationships: { app: { data: { type: "apps", id: app.id } } } })).data;
     await api("PATCH", `v1/appStoreVersions/${v.id}/relationships/build`, { type: "builds", id: b.id });

@@ -211,15 +211,16 @@ echo -e "${BLUE}[4/4] TestFlight${NC}"
 ASC_PLATFORMS="$PLATFORM" node scripts/asc.mjs testflight "$BUILD" "$NOTES"
 if [ "$LANE" = "release" ]; then
     echo -e "${BLUE}App Store review${NC}"
-    # 3: the first version, left for the version page.
+    # 3: the first version, left for the version page. 4: another version is still in review.
     set +e; ASC_PLATFORMS="$PLATFORM" node scripts/asc.mjs release "$VERSION" "$BUILD" "$WHATS_NEW"; status=$?; set -e
-    [ $status -eq 0 ] || [ $status -eq 3 ] || exit $status
+    [ $status -eq 0 ] || [ $status -eq 3 ] || [ $status -eq 4 ] || exit $status
     # Tell the reporters: comment on the issues this release fixes ("Fixes #N" in a commit), with the version, and
     # close the open ones. Not for Apple TV, which isn't on the App Store yet.
     if [ "$TV" = "0" ]; then
         echo -e "${BLUE}Issues fixed in ${VERSION}${NC}"
-        BUILD="$BUILD" scripts/close-shipped-issues.sh "$VERSION" \
-            "It's on TestFlight now and reaches the App Store once Apple approves it."
+        WHERE="It's on TestFlight now and reaches the App Store once Apple approves it."
+        [ $status -eq 4 ] && WHERE="It's on TestFlight now. It hasn't been submitted to the App Store yet."
+        BUILD="$BUILD" scripts/close-shipped-issues.sh "$VERSION" "$WHERE"
     fi
 fi
 
